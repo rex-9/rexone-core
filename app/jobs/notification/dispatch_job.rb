@@ -7,7 +7,8 @@ class Notification::DispatchJob < ApplicationJob
       notification = Notification.find_by(event: event) || Notification.find_by(id: event)
       return unless notification
 
-      context = (notification.in_app_data || {}).merge("link" => notification.link).compact
+      template_metadata = notification.metadata.to_h
+      context = template_metadata.merge("link" => notification.link).compact
 
       recipients(audience.symbolize_keys).find_each do |user|
         title = notification.render_text(notification.in_app_title.presence || notification.name, user: user, context: context)
@@ -30,7 +31,7 @@ class Notification::DispatchJob < ApplicationJob
           email_data[:cta_url] = email_link
           email_data[:cta_text] = notification.cta_text if notification.cta_text.present?
         end
-        email_data.merge!((notification.in_app_data || {}).symbolize_keys)
+        email_data.merge!(template_metadata.symbolize_keys)
 
         NotificationService::Center.notify(
           user_id: user.id,
@@ -42,10 +43,10 @@ class Notification::DispatchJob < ApplicationJob
           push_body: push_body,
           link: notification.link,
           clients: notification.clients,
-          data: {
+          data: template_metadata.symbolize_keys.merge(
             type: notification.event,
             cta_text: notification.cta_text
-          }.compact.merge(notification.in_app_data || {}),
+          ).compact,
           send_socket: channels.include?(NotificationConstants::Channel::SOCKET),
           send_push: channels.include?(NotificationConstants::Channel::PUSH),
           send_email: channels.include?(NotificationConstants::Channel::EMAIL),

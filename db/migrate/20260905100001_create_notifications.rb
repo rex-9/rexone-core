@@ -15,7 +15,6 @@ class CreateNotifications < ActiveRecord::Migration[8.1]
       # In-App / Socket
       t.string :in_app_title
       t.text :in_app_body
-      t.jsonb :in_app_data, default: {}
 
       # Push
       t.string :push_title

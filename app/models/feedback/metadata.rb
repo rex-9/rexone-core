@@ -7,12 +7,6 @@ class Feedback
     # Client application version active when feedback was submitted.
     attribute :app_version, :string
 
-    # App view or component name where feedback was initiated.
-    attribute :screen, :string
-
-    # Client-side router path or URL when the user submitted feedback.
-    attribute :route, :string
-
     # User's language/locale preference (e.g. "en-US", "my-MM").
     attribute :locale, :string
 

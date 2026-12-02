@@ -1,34 +1,24 @@
 # frozen_string_literal: true
 
 # app/models/notification/metadata.rb
-# Deterministic metadata contract for Notification templates and dispatches.
+# Deterministic metadata contract for Notification templates.
+# Every attribute declared here is a strict subset of UserNotification::Metadata
+# so template metadata can be safely forwarded during Notification::DispatchJob.
 class Notification
   class Metadata < ApplicationMetadata
-    # Notification template type or event classifier (e.g. "payment_succeeded", "welcome").
-    attribute :type, :string
+    # Originator source label for dispatches created from this template (e.g. "marketing", "admin_portal").
+    attribute :source, :string
 
-    # Recipient user's display name for email/push interpolation.
-    attribute :user_name, :string
-
-    # Recipient user's email address.
-    attribute :user_email, :string
-
-    # Associated product name if transaction-related.
+    # Associated product name for template interpolation and dispatch context.
     attribute :product_name, :string
 
-    # Formatted expiration or renewal date string.
+    # Formatted expiration or renewal date string for template interpolation.
     attribute :active_until, :string
 
-    # Formatted monetary transaction amount.
+    # Formatted monetary amount for template interpolation.
     attribute :amount, :string
 
-    # ISO currency code (e.g. "USD", "EUR").
+    # ISO currency code (e.g. "USD", "MMK").
     attribute :currency, :string
-
-    # Deep link or action target URL for client navigation.
-    attribute :link, :string
-
-    # Correlated notification record UUID.
-    attribute :notification_id, :string
   end
 end

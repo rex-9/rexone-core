@@ -23,8 +23,8 @@ module Chat
       # Error details if the generation failed.
       attribute :error, :string
 
-      # Token usage statistics from provider (prompt_tokens, completion_tokens, total_tokens).
-      attribute :usage, default: -> { {} }
+      # Provider token usage payload (e.g. prompt_tokens, completion_tokens, total_tokens).
+      attribute :usage
 
       # Specific model identifier used for inference (e.g. "gemini-2.5-flash", "gpt-4o").
       attribute :model, :string

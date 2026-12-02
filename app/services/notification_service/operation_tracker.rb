@@ -9,17 +9,12 @@ module NotificationService
           user_id: attributes.fetch(:user_id),
           operation_id: attributes.fetch(:operation_id)
         )
-        clients = if attributes[:link].to_s.start_with?("/admin")
+        clients = if attributes[:link].to_s.start_with?(NotificationConstants::Link::ADMIN_PREFIX)
           NotificationConstants::Client::ADMIN_PORTAL
         else
           attributes[:clients] || notification.clients.presence || NotificationConstants::Client::DEFAULT
         end
-        metadata = (attributes[:data] || {}).merge(
-          operation_id: attributes.fetch(:operation_id),
-          operation_type: attributes.fetch(:operation_type),
-          operation_status: status,
-          link: attributes[:link]
-        ).compact
+        metadata = (attributes[:data] || {}).compact
         notification.assign_attributes(
           title: attributes.fetch(:title),
           message: error.presence || attributes.fetch(:message),
@@ -36,10 +31,14 @@ module NotificationService
           SocketService::Client.broadcast(
             user_id: notification.user_id,
             id: notification.id,
+            notification_id: notification.notification_id,
             title: notification.title,
             message: notification.message,
             link: notification.link,
             clients: notification.clients,
+            operation_id: notification.operation_id,
+            operation_type: notification.operation_type,
+            operation_status: notification.operation_status,
             data: notification.metadata.to_h,
             read_at: notification.read_at,
             created_at: notification.created_at.iso8601

@@ -26,20 +26,23 @@ module NotificationService
 
       def notify(user_id:, user_email: nil, title: nil, message: nil, push_title: nil, push_body: nil, link: nil, clients: nil, data: {}, operation_id: nil, operation_type: nil, operation_status: nil, send_socket: false, send_push: false, send_email: false, email_template: nil, email_template_data: {}, template_id: nil, push_template_id: nil, **kwargs)
         results = {}
-        data = data.dup
-        clients ||= Notification.find_by(id: template_id)&.clients if template_id.present?
+        data = data.symbolize_keys
+        if template_id.present?
+          template_record = Notification.find_by(id: template_id)
+          clients ||= template_record&.clients
+          if template_record
+            template_metadata = template_record.metadata.to_h.symbolize_keys
+            data = template_metadata.merge(data)
+            if template_record.cta_text.present? && data[:cta_text].blank?
+              data[:cta_text] = template_record.cta_text
+            end
+          end
+        end
         clients = notification_clients(clients, link)
         push_requested = send_push && clients.include?(NotificationConstants::Client::MOBILE) && (push_title.present? || title.present? || push_template_id.present?)
         # Every push has one canonical persisted in-app notification. This gives
         # every client the same UserNotification ID for open analytics.
         send_socket ||= push_requested
-        operation_data = {
-          operation_id: operation_id,
-          operation_type: operation_type,
-          operation_status: operation_status,
-          link: link
-        }.compact
-        data = data.merge(operation_data)
 
         # 1. Socket (WebSocket + In-App Database Persistence)
         if send_socket
@@ -83,10 +86,14 @@ module NotificationService
               {
                 user_id: user_id,
                 id: user_notification.id,
+                notification_id: user_notification.notification_id,
                 title: user_notification.title,
                 message: user_notification.message,
                 link: user_notification.link,
                 clients: user_notification.clients,
+                operation_id: user_notification.operation_id,
+                operation_type: user_notification.operation_type,
+                operation_status: user_notification.operation_status,
                 data: user_notification.metadata.to_h,
                 read_at: user_notification.read_at,
                 created_at: user_notification.created_at.iso8601
@@ -105,6 +112,10 @@ module NotificationService
         # 2. Push notification
         if push_requested
           push_data = data.merge(
+            operation_id: operation_id,
+            operation_type: operation_type,
+            operation_status: operation_status,
+            link: link,
             AnalyticsConstants::Parameter::NOTIFICATION_ID => user_notification&.id
           ).compact
           results[:push] = enqueue(
@@ -116,14 +127,14 @@ module NotificationService
               title: push_title.presence || title,
               message: push_body.presence || message || title,
               link: link,
-              data: push_data
+              data: data
             )
           ) do
             {
               user_id: user_id,
               title: push_title.presence || title,
               body: push_body.presence || message || title,
-              data: push_data.merge(link: link).compact,
+              data: push_data,
               template_id: push_template_id
             }.compact
           end
@@ -150,7 +161,7 @@ module NotificationService
               {
                 to: user_email,
                 template_id: email_template,
-                template_data: email_template_data.merge({ link: email_link, cta_url: email_link }.compact)
+                template_data: data.merge(email_template_data.symbolize_keys).merge({ link: email_link, cta_url: email_link }.compact)
               }
             else
               resolved_subject = email_template_data[:subject].presence ||
@@ -490,7 +501,7 @@ module NotificationService
       private
 
       def notification_clients(clients, link)
-        return NotificationConstants::Client::ADMIN_PORTAL if link.to_s.start_with?("/admin")
+        return NotificationConstants::Client::ADMIN_PORTAL if link.to_s.start_with?(NotificationConstants::Link::ADMIN_PREFIX)
 
         values = Array(clients.presence || NotificationConstants::Client::DEFAULT).map(&:to_s).uniq
         values.presence || NotificationConstants::Client::DEFAULT

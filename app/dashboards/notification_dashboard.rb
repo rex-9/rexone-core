@@ -24,7 +24,6 @@ class NotificationDashboard < Administrate::BaseDashboard
     email_template_id: Field::String,
     event: Field::String,
     in_app_body: Field::Text,
-    in_app_data: Field::String.with_options(searchable: false),
     in_app_title: Field::String,
     link: Field::String,
     metadata: Field::String.with_options(searchable: false),
@@ -75,7 +74,6 @@ class NotificationDashboard < Administrate::BaseDashboard
     email_template_id
     event
     in_app_body
-    in_app_data
     in_app_title
     link
     cta_text
@@ -114,7 +112,6 @@ class NotificationDashboard < Administrate::BaseDashboard
     email_template_id
     event
     in_app_body
-    in_app_data
     in_app_title
     link
     cta_text

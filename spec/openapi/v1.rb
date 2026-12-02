@@ -244,7 +244,7 @@ module Openapi
         user_version: object(
           required: [ :version ],
           version: { type: :string, example: "1.2.0", description: "Client marketing semver x.y.z" },
-          version_code: { type: :integer, minimum: 1, nullable: true, example: 84, description: "Optional client build number" }
+          build_number: { type: :integer, minimum: 1, nullable: true, example: 84, description: "Optional client build number" }
         )
       ),
       admin_version_request: object(
@@ -256,7 +256,8 @@ module Openapi
           is_force_update: { type: :boolean, example: false },
           status: { type: :string, enum: VersionConstants::Status::ALL, example: "draft" },
           ios_build_number: { type: :integer, minimum: 1, nullable: true, example: 90 },
-          android_build_number: { type: :integer, minimum: 1, nullable: true, example: 84 }
+          android_build_number: { type: :integer, minimum: 1, nullable: true, example: 84 },
+          metadata: ref(:client_version_metadata)
         )
       ),
       admin_chat_room_request: object(
@@ -560,6 +561,7 @@ module Openapi
           pattern: "^(?:/(?:home|profile|payment|ai)|https://.+)$",
           description: "Optional shared in-app route or absolute HTTPS external destination."
         },
+        cta_text: { type: :string, nullable: true },
         clients: {
           type: :array,
           minItems: 1,
@@ -569,9 +571,9 @@ module Openapi
           description: "Clients allowed to receive this in-app notification, such as web or mobile."
         },
         admin: { type: :boolean },
+        metadata: ref(:notification_metadata),
         in_app_title: { type: :string, nullable: true },
         in_app_body: { type: :string, nullable: true },
-        in_app_data: { type: :object, additionalProperties: true },
         push_title: { type: :string, nullable: true },
         push_body: { type: :string, nullable: true },
         push_template_id: { type: :string, nullable: true },
@@ -819,13 +821,7 @@ module Openapi
         max_tokens: { type: :integer, nullable: true },
         assistant_message_id: UUID.merge(nullable: true),
         error: { type: :string, nullable: true },
-        usage: {
-          type: :object,
-          nullable: true,
-          description: "Provider token-usage object returned for an assistant response.",
-          additionalProperties: true,
-          example: { prompt_tokens: 42, completion_tokens: 18, total_tokens: 60 }
-        },
+        usage: { type: :object, nullable: true, additionalProperties: true, description: "Provider token usage counters." },
         model: { type: :string, nullable: true, description: "Provider model identifier used for the response." },
         tts_status: { type: :string, enum: STATUSES, nullable: true, description: "Async TTS state for assistant messages." },
         tts_error: { type: :string, nullable: true, description: "Last TTS failure message when tts_status is failed or processing." }
@@ -853,13 +849,10 @@ module Openapi
       ),
       client_version_metadata: object(
         release_notes: { type: :string, nullable: true },
-        min_os_version: { type: :string, nullable: true },
-        force_update: { type: :boolean, default: false }
+        min_os_version: { type: :string, nullable: true }
       ),
       feedback_metadata: object(
         app_version: { type: :string, nullable: true },
-        screen: { type: :string, nullable: true },
-        route: { type: :string, nullable: true },
         locale: { type: :string, nullable: true },
         user_agent: { type: :string, nullable: true },
         viewport: { type: :string, nullable: true }
@@ -881,14 +874,21 @@ module Openapi
         topic: { type: :string, nullable: true },
         context_summary: { type: :string, nullable: true }
       ),
+      notification_metadata: object(
+        source: { type: :string, nullable: true },
+        product_name: { type: :string, nullable: true },
+        active_until: { type: :string, nullable: true },
+        amount: { type: :string, nullable: true },
+        currency: { type: :string, nullable: true }
+      ),
       user_notification_metadata: object(
-        operation_id: { type: :string, nullable: true },
-        operation_type: { type: :string, nullable: true },
-        operation_status: { type: :string, nullable: true },
-        link: { type: :string, nullable: true },
         type: { type: :string, nullable: true },
         source: { type: :string, nullable: true },
         user_name: { type: :string, nullable: true },
+        time: { type: :string, nullable: true },
+        cta_text: { type: :string, nullable: true },
+        error: { type: :string, nullable: true },
+        assets: { type: :array, items: { type: :object, additionalProperties: true }, nullable: true },
         product_name: { type: :string, nullable: true },
         active_until: { type: :string, nullable: true },
         amount: { type: :string, nullable: true },
@@ -898,8 +898,11 @@ module Openapi
         size_bytes: { type: :integer, nullable: true },
         url: { type: :string, format: :uri, nullable: true },
         message_id: UUID.merge(nullable: true),
+        message_ids: { type: :array, items: UUID, nullable: true },
         room_id: UUID.merge(nullable: true),
-        notification_id: UUID.merge(nullable: true)
+        order_id: { type: :string, nullable: true },
+        channel: { type: :string, nullable: true },
+        thumbnail: { nullable: true, description: "Thumbnail preview payload or URL." }
       ),
       response_status: object(
         required: %i[code success message],
@@ -1448,7 +1451,7 @@ module Openapi
           post: operation(
             tags: "Versions",
             summary: "Record the current user's version for this platform",
-            description: "Authenticated upsert of Client::UserVersion for the current user and X-Platform. Requires create_user_versions. version is required marketing semver; version_code is optional.",
+            description: "Authenticated upsert of Client::UserVersion for the current user and X-Platform. Requires create_user_versions. version is required marketing semver; build_number is optional.",
             body: ref(:user_version_request),
             success: 201,
             errors: [ 401, 403, 422 ]

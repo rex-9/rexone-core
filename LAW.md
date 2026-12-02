@@ -191,6 +191,9 @@ The following foundational principles apply universally across all three reposit
 - **Public API & OpenAPI / Swagger Transparency**:
   - REST and WebSocket interfaces MUST explicitly document every allowable metadata property and its data type in OpenAPI / Swagger specifications (`spec/openapi/v1.rb`).
   - Generic untyped declarations like `{ type: :object, description: "Arbitrary JSONB metadata" }` or unstructured dictionaries are strictly forbidden. Clients, SDKs, and developers must have total deterministic visibility into exact schema shapes.
+- **Zero Column Duplication & Main-Column Supremacy**:
+  - NEVER duplicate an existing main database column inside a `metadata` JSONB payload (e.g. `client_versions.is_force_update`, `feedbacks.page`, or indexed `user_notifications.operation_id` / `operation_type` / `operation_status`).
+  - Expandable `metadata` columns stay on domain tables strictly for contextual, variable, or channel-agnostic attributes (e.g. `cta_text`, `release_notes`, `min_os_version`, `viewport`, `locale`) that propagate cleanly across every channel (In-App, Push, Email), while canonical structural, filterable, and operational lifecycle fields live exclusively as indexed top-level columns consistently across Core, Web, and Mobile.
 - **Provider Gateway Boundary**:
   - Domain metadata classes encapsulate internal domain contracts and lifecycle tracking.
   - External provider payloads (e.g. Stripe, OpenAI, Google Play, Apple App Store) must be deterministically mapped, filtered, and stripped of internal metadata keys before dispatch. Provider concerns must never pollute domain metadata schemas.

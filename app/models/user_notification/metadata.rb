@@ -4,18 +4,6 @@
 # Deterministic metadata contract for UserNotification inbox entries.
 class UserNotification
   class Metadata < ApplicationMetadata
-    # Async operation or job correlation UUID (e.g. for media compression or AI task tracking).
-    attribute :operation_id, :string
-
-    # Category of background operation ('asset_compression', 'speech_generation', 'ai_pipeline').
-    attribute :operation_type, :string
-
-    # Status of background operation ('processing', 'completed', 'failed').
-    attribute :operation_status, :string
-
-    # Deep link for user navigation upon interaction.
-    attribute :link, :string
-
     # Notification classification type (e.g. 'asset_compressed', 'payment_succeeded').
     attribute :type, :string
 
@@ -70,9 +58,6 @@ class UserNotification
     # Correlated chat room UUID.
     attribute :room_id, :string
 
-    # Correlated parent notification UUID.
-    attribute :notification_id, :string
-
     # Associated purchase or store order ID.
     attribute :order_id, :string
 
@@ -81,8 +66,5 @@ class UserNotification
 
     # Thumbnail preview data or URL.
     attribute :thumbnail
-
-    validates :operation_type, inclusion: { in: NotificationConstants::OperationType::ALL }, allow_nil: true
-    validates :operation_status, inclusion: { in: NotificationConstants::OperationStatus::ALL }, allow_nil: true
   end
 end

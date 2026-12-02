@@ -283,13 +283,14 @@ module Chat
         chunks = Chat::TextService.chunk(response_text)
         split_id = chunks.size > 1 ? SecureRandom.uuid : nil
         assistant_messages = []
-        usage = result[AiConstants::UsageKeys::USAGE] || {}
+        usage = result[AiConstants::UsageKeys::USAGE]
         model = result[AiConstants::ResponseKeys::MODEL] || user_message.ai_profile&.model
 
         Chat::Message.transaction do
           chunks.each_with_index do |chunk_text, index|
             metadata = {
               status: Chat::Message::STATUSES[:completed],
+              usage: usage,
               model: model
             }
             if split_id
@@ -297,7 +298,6 @@ module Chat
               metadata[:chunk_index] = index
               metadata[:total_chunks] = chunks.size
             end
-            metadata[:usage] = usage if index == 0
 
             msg = user_message.room.messages.create!(
               role: AiConstants::ChatRole::ASSISTANT,

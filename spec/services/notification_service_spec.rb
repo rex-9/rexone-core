@@ -90,6 +90,62 @@ RSpec.describe NotificationService::Center do
     )
   end
 
+  it "propagates notification template metadata and cta_text across socket, push, and email channels" do
+    user = create(:user)
+    template = create(
+      :notification,
+      event: "promo_offer",
+      cta_text: "Claim Offer",
+      link: "/payment",
+      clients: NotificationConstants::Client::DEFAULT,
+      metadata: { source: "campaign", product_name: "Pro Plan", amount: "$19.99", currency: "USD" }
+    )
+
+    described_class.notify(
+      user_id: user.id,
+      user_email: user.email,
+      template_id: template.id,
+      title: "Special Offer",
+      message: "Save 20% today",
+      push_title: "Special Offer",
+      push_body: "Save 20% today",
+      link: template.link,
+      send_socket: true,
+      send_push: true,
+      send_email: true,
+      email_template: "welcome",
+      email_template_data: { user_name: user.name }
+    )
+
+    user_notification = user.user_notifications.last
+    expect(user_notification.metadata.to_h).to include(
+      "source" => "campaign",
+      "product_name" => "Pro Plan",
+      "amount" => "$19.99",
+      "currency" => "USD",
+      "cta_text" => "Claim Offer"
+    )
+    expect(Notification::DeliverJob).to have_been_enqueued.with(
+      channel: :socket,
+      payload: hash_including(
+        data: hash_including("source" => "campaign", "product_name" => "Pro Plan", "cta_text" => "Claim Offer")
+      )
+    )
+    expect(Notification::DeliverJob).to have_been_enqueued.with(
+      channel: :push,
+      payload: hash_including(
+        data: hash_including(source: "campaign", product_name: "Pro Plan", cta_text: "Claim Offer")
+      )
+    )
+    expect(Notification::DeliverJob).to have_been_enqueued.with(
+      channel: :email,
+      payload: hash_including(
+        template_id: "welcome",
+        template_data: hash_including(source: "campaign", product_name: "Pro Plan", cta_text: "Claim Offer", user_name: user.name)
+      )
+    )
+  end
+
   it "returns false instead of interrupting the caller when enqueueing fails" do
     allow(Notification::DeliverJob).to receive(:perform_later).and_raise("queue unavailable")
     expect(described_class.email(email: "user@example.com", subject: "Hi", body: "Body")).to be(false)

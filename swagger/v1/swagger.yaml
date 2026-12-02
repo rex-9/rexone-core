@@ -374,7 +374,7 @@ components:
               type: string
               example: 1.2.0
               description: Client marketing semver x.y.z
-            version_code:
+            build_number:
               type: integer
               minimum: 1
               nullable: true
@@ -421,6 +421,8 @@ components:
               minimum: 1
               nullable: true
               example: 84
+            metadata:
+              "$ref": "#/components/schemas/client_version_metadata"
           required: []
       required:
         - version
@@ -1209,6 +1211,9 @@ components:
           nullable: true
           pattern: "^(?:/(?:home|profile|payment|ai)|https://.+)$"
           description: Optional shared in-app route or absolute HTTPS external destination.
+        cta_text:
+          type: string
+          nullable: true
         clients:
           type: array
           minItems: 1
@@ -1224,15 +1229,14 @@ components:
             web or mobile.
         admin:
           type: boolean
+        metadata:
+          "$ref": "#/components/schemas/notification_metadata"
         in_app_title:
           type: string
           nullable: true
         in_app_body:
           type: string
           nullable: true
-        in_app_data:
-          type: object
-          additionalProperties: true
         push_title:
           type: string
           nullable: true
@@ -1851,12 +1855,8 @@ components:
         usage:
           type: object
           nullable: true
-          description: Provider token-usage object returned for an assistant response.
           additionalProperties: true
-          example:
-            prompt_tokens: 42
-            completion_tokens: 18
-            total_tokens: 60
+          description: Provider token usage counters.
         model:
           type: string
           nullable: true
@@ -1949,20 +1949,11 @@ components:
         min_os_version:
           type: string
           nullable: true
-        force_update:
-          type: boolean
-          default: false
       required: []
     feedback_metadata:
       type: object
       properties:
         app_version:
-          type: string
-          nullable: true
-        screen:
-          type: string
-          nullable: true
-        route:
           type: string
           nullable: true
         locale:
@@ -2022,21 +2013,28 @@ components:
           type: string
           nullable: true
       required: []
+    notification_metadata:
+      type: object
+      properties:
+        source:
+          type: string
+          nullable: true
+        product_name:
+          type: string
+          nullable: true
+        active_until:
+          type: string
+          nullable: true
+        amount:
+          type: string
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+      required: []
     user_notification_metadata:
       type: object
       properties:
-        operation_id:
-          type: string
-          nullable: true
-        operation_type:
-          type: string
-          nullable: true
-        operation_status:
-          type: string
-          nullable: true
-        link:
-          type: string
-          nullable: true
         type:
           type: string
           nullable: true
@@ -2045,6 +2043,21 @@ components:
           nullable: true
         user_name:
           type: string
+          nullable: true
+        time:
+          type: string
+          nullable: true
+        cta_text:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true
+        assets:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
           nullable: true
         product_name:
           type: string
@@ -2076,14 +2089,25 @@ components:
           type: string
           format: uuid
           nullable: true
+        message_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+          nullable: true
         room_id:
           type: string
           format: uuid
           nullable: true
-        notification_id:
+        order_id:
           type: string
-          format: uuid
           nullable: true
+        channel:
+          type: string
+          nullable: true
+        thumbnail:
+          nullable: true
+          description: Thumbnail preview payload or URL.
       required: []
     response_status:
       type: object
@@ -4194,7 +4218,7 @@ paths:
       description:
         Authenticated upsert of Client::UserVersion for the current user
         and X-Platform. Requires create_user_versions. version is required marketing
-        semver; version_code is optional.
+        semver; build_number is optional.
       security:
         - bearerAuth: []
       requestBody:
@@ -15537,7 +15561,7 @@ paths:
     post:
       tags:
         - Admin / AI
-      summary: Sync AI model prices from upstream and return updated providers
+      summary: Sync AI model prices from upstream and return updated configuration
       parameters:
         - name: X-Locale
           in: header

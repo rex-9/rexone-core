@@ -16,14 +16,18 @@ module SocketService
     # }
     # (via streamed from notification_user_0917b97f-b7cb-4d03-a6fb-f36ba1421731)
 
-    def broadcast(user_id:, message:, data: {}, id: nil, title: nil, link: nil, clients: nil, read_at: nil, created_at: nil)
+    def broadcast(user_id:, message:, data: {}, id: nil, notification_id: nil, title: nil, link: nil, clients: nil, operation_id: nil, operation_type: nil, operation_status: nil, read_at: nil, created_at: nil)
       payload = {
         id: id,
+        notification_id: notification_id,
         type: NotificationConstants::NotificationType::NOTIFICATION,
         title: title,
         message: message,
         link: link,
         clients: clients,
+        operation_id: operation_id,
+        operation_type: operation_type,
+        operation_status: operation_status,
         data: data,
         read_at: read_at,
         created_at: created_at || Time.current.iso8601

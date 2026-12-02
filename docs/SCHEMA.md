@@ -62,13 +62,13 @@ end
      - `Client::Version` -> [`Client::Version::Metadata`](app/models/client/version/metadata.rb)
      - `Feedback` -> [`Feedback::Metadata`](app/models/feedback/metadata.rb)
      - `UserNotification` -> [`UserNotification::Metadata`](app/models/user_notification/metadata.rb)
-     - `Notification` -> [`Notification::Metadata`](app/models/notification/metadata.rb), [`Notification::InAppData`](app/models/notification/in_app_data.rb)
+     - `Notification` -> [`Notification::Metadata`](app/models/notification/metadata.rb)
      - `Payment::Coupon` -> [`Payment::Coupon::Metadata`](app/models/payment/coupon/metadata.rb)
      - `Payment::Purchase` -> [`Payment::Purchase::Metadata`](app/models/payment/purchase/metadata.rb), [`Payment::PaymentMethodDetails`](app/models/payment/payment_method_details.rb)
      - `Payment::Subscription` -> [`Payment::Subscription::Metadata`](app/models/payment/subscription/metadata.rb), [`Payment::PaymentMethodDetails`](app/models/payment/payment_method_details.rb)
      - `Ai::Run` -> [`Ai::Run::Metadata`](app/models/ai/run/metadata.rb)
-     - `Client::Log` -> [`Client::Log::Metadata`](app/models/client/log/metadata.rb)
      - `Ai::Profile` -> [`Ai::Profile::Settings`](app/models/ai/profile/settings.rb)
+     - `Client::Log` -> [`Client::Log::Metadata`](app/models/client/log/metadata.rb)
      - `Chat::Message` -> [`Chat::Message::Metadata`](app/models/chat/message/metadata.rb)
      - `Chat::Room` -> [`Chat::Room::Metadata`](app/models/chat/room/metadata.rb)
    - **Zero Sequence/Reordering Collisions**: Multi-column sequence unique indexes on ordering/positional columns are banned to prevent drag-and-drop / re-indexing deadlocks.
@@ -660,7 +660,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 | `id`                | `uuid`     |    ❌    | `gen_random_uuid()`  | Primary Key                         |
 | `user_id`           | `uuid`     |    ❌    | —                    | FK to `users.id`                    |
 | `title`             | `string`   |    ✔️    | `"New Conversation"` | Conversation summary / thread title |
-| `metadata`          | `jsonb`    |    ✔️    | `{}`                 | Settings, system context (`Chat::Room::Metadata`) |
+| `metadata`          | `jsonb`    |    ✔️    | `{}`                 | Structured room metadata (`Chat::Room::Metadata`: `topic`, `context_summary`) |
 | `created_by_id`     | `uuid`     |    ✔️    | `NULL`               | Auditing: Creator                   |
 | `updated_by_id`     | `uuid`     |    ✔️    | `NULL`               | Auditing: Modifier                  |
 | `discarded_by_id`   | `uuid`     |    ✔️    | `NULL`               | Auditing: Discarder                 |
@@ -691,7 +691,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 | `ai_profile_id`     | `uuid`     |    ✔️    | `NULL`              | Optional FK to `ai_profiles.id` used for provider/model/prompt controls                                                        |
 | `role`              | `string`   |    ❌    | —                   | Role: `user` or `assistant`                                                                                                    |
 | `content`           | `text`     |    ❌    | —                   | Message text content                                                                                                           |
-| `metadata`          | `jsonb`    |    ✔️    | `{}`                | Structured metadata (`Chat::Message::Metadata`: `ai_status`, `model`, `usage`, `temperature`, `tts_status`, `error`, `split_id`, `chunk_index`, `total_chunks`) |
+| `metadata`          | `jsonb`    |    ✔️    | `{}`                | Structured metadata (`Chat::Message::Metadata`: `status`, `system_prompt`, `temperature`, `max_tokens`, `assistant_message_id`, `error`, `usage`, `model`, `tts_status`, `tts_error`, `chunk_index`, `total_chunks`, `split_id`) |
 | `created_by_id`     | `uuid`     |    ✔️    | `NULL`              | Auditing: Creator                                                                                                              |
 | `updated_by_id`     | `uuid`     |    ✔️    | `NULL`              | Auditing: Modifier                                                                                                             |
 | `discarded_by_id`   | `uuid`     |    ✔️    | `NULL`              | Auditing: Discarder                                                                                                            |
@@ -736,7 +736,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 | `history_max_messages` | `integer`  |    ❌    | `20`                | Chat history window                        |
 | `timeout_seconds`      | `integer`  |    ❌    | `30`                | Provider HTTP timeout                      |
 | `system_prompt`        | `text`     |    ✔️    | `NULL`              | Server-controlled instruction prompt       |
-| `settings`             | `jsonb`    |    ❌    | `{}`                | Structured sampling controls (`Ai::Profile::Settings`) |
+| `settings`             | `jsonb`    |    ❌    | `{}`                | Structured sampling controls (`Ai::Profile::Settings`: `top_p`, `presence_penalty`, `frequency_penalty`, `stop_sequences`) |
 | `created_by_id`        | `uuid`     |    ✔️    | `NULL`              | Auditing: Creator                          |
 | `updated_by_id`        | `uuid`     |    ✔️    | `NULL`              | Auditing: Modifier                         |
 | `discarded_by_id`      | `uuid`     |    ✔️    | `NULL`              | Auditing: Discarder                        |
@@ -919,7 +919,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 | `os`                | `string`   |    ✔️    | `NULL`              | Operating system                                                                                                                                   |
 | `device`            | `string`   |    ✔️    | `NULL`              | Client hardware                                                                                                                                    |
 | `page`              | `string`   |    ✔️    | `NULL`              | Source page URL or route                                                                                                                           |
-| `metadata`          | `jsonb`    |    ❌    | `{}`                | Validated key-value hash (`Feedback::Metadata`: `app_version`, `screen`, `route`, `locale`, `user_agent`) |
+| `metadata`          | `jsonb`    |    ❌    | `{}`                | Validated key-value hash (`Feedback::Metadata`: `app_version`, `locale`, `user_agent`, `viewport`) |
 | `created_by_id`     | `uuid`     |    ✔️    | `NULL`              | Auditing: Creator                                                                                                                                  |
 | `updated_by_id`     | `uuid`     |    ✔️    | `NULL`              | Auditing: Modifier                                                                                                                                 |
 | `discarded_by_id`   | `uuid`     |    ✔️    | `NULL`              | Auditing: Discarder                                                                                                                                |
@@ -1015,10 +1015,9 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 | `cta_text`          | `string`   |    ✔️    | `NULL`              | Call-to-action button text for destination link            |
 | `clients`           | `string[]` |    ❌    | `['web', 'mobile']` | Target client platforms (`web`, `mobile`)                  |
 | `admin`             | `boolean`  |    ❌    | `true`              | Indicates if notification is available for admin broadcast |
-| `metadata`          | `jsonb`    |    ❌    | `{}`                | Validated key-value hash (`Notification::Metadata`)        |
+| `metadata`          | `jsonb`    |    ✔️    | `{}`                | Validated key-value hash (`Notification::Metadata`: `source`, `product_name`, `active_until`, `amount`, `currency`) |
 | `in_app_title`      | `string`   |    ✔️    | `NULL`              | In-app notification title template                         |
 | `in_app_body`       | `text`     |    ✔️    | `NULL`              | In-app notification body template                          |
-| `in_app_data`       | `jsonb`    |    ❌    | `{}`                | Validated key-value hash (`Notification::InAppData`)       |
 | `push_title`        | `string`   |    ✔️    | `NULL`              | Push notification title template                           |
 | `push_body`         | `text`     |    ✔️    | `NULL`              | Push notification body template                            |
 | `push_template_id`  | `string`   |    ✔️    | `NULL`              | Provider-agnostic push template ID                         |
@@ -1057,7 +1056,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 | `message`           | `text`     |    ❌    | —                   | Immutable rendered body message                                       |
 | `link`              | `string`   |    ✔️    | `NULL`              | Deep link target URL or app route                                     |
 | `clients`           | `string[]` |    ❌    | `['web', 'mobile']` | Target client platforms (`web`, `mobile`)                             |
-| `metadata`          | `jsonb`    |    ❌    | `{}`                | Validated key-value hash (`UserNotification::Metadata`, including `type`, `time`, `user_name`, `user_email`, `cta_text`, `action`, `target_type`, `target_id`, `icon`, `sound`, `error`, `assets`, `operation_id`, `operation_type`, `operation_status`) |
+| `metadata`          | `jsonb`    |    ❌    | `{}`                | Validated key-value hash (`UserNotification::Metadata`, including `type`, `source`, `user_name`, `time`, `cta_text`, `error`, `assets`, `product_name`, `active_until`, `amount`, `currency`, `asset_id`, `status`, `size_bytes`, `url`, `message_id`, `message_ids`, `room_id`, `order_id`, `channel`, `thumbnail`) |
 | `operation_id`      | `string`   |    ✔️    | `NULL`              | Optional background operation correlation ID                          |
 | `operation_type`    | `string`   |    ✔️    | `NULL`              | Optional background operation type                                    |
 | `operation_status`  | `string`   |    ✔️    | `NULL`              | Optional background operation status                                  |
@@ -1102,7 +1101,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 | `released_at`          | `datetime` |    ✔️    | `NULL`              | Set on first publish if blank; future value = scheduled. UTC.                                                 |
 | `ios_build_number`     | `integer`  |    ✔️    | `NULL`              | Informational iOS `CFBundleVersion`; unique among kept when present. Not used for `must_update`.              |
 | `android_build_number` | `integer`  |    ✔️    | `NULL`              | Informational Android `versionCode`; unique among kept when present. Not used for `must_update`.              |
-| `metadata`             | `jsonb`    |    ❌    | `{}`                | Validated key-value hash (`Client::Version::Metadata`: `release_notes`, `min_os_version`, `force_update`) |
+| `metadata`             | `jsonb`    |    ✔️    | `{}`                | Validated key-value hash (`Client::Version::Metadata`: `release_notes`, `min_os_version`)                     |
 | `created_by_id`        | `uuid`     |    ✔️    | `NULL`              | Auditing: Creator                                                                                             |
 | `updated_by_id`        | `uuid`     |    ✔️    | `NULL`              | Auditing: Modifier                                                                                            |
 | `discarded_by_id`      | `uuid`     |    ✔️    | `NULL`              | Auditing: Discarder                                                                                           |
@@ -1135,7 +1134,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 | `user_id`           | `uuid`     |    ❌    | —                   | FK to `users.id`                                                 |
 | `platform`          | `string`   |    ❌    | —                   | Frozen enum: `web`, `android`, `ios` (`AuthConstants::Platform`) |
 | `number`            | `string`   |    ❌    | —                   | Client marketing semver last reported                            |
-| `build_number`      | `integer`  |    ✔️    | `NULL`              | Client `version_code` snapshot; informational only               |
+| `build_number`      | `integer`  |    ✔️    | `NULL`              | Client `build_number` snapshot; informational only               |
 | `version_id`        | `uuid`     |    ✔️    | `NULL`              | Matching `Client::Version` if `number` matches a version         |
 | `last_seen_at`      | `datetime` |    ❌    | —                   | Last successful authenticated check (UTC)                        |
 | `created_by_id`     | `uuid`     |    ✔️    | `NULL`              | Auditing: Creator                                                |

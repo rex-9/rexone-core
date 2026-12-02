@@ -93,6 +93,40 @@ RSpec.describe "V1 Feedbacks API", type: :request do
 
       expect(response).to have_http_status(:unprocessable_content)
     end
+
+    it "accepts canonical Feedback::Metadata keys and rejects unrecognized metadata keys" do
+      post "/v1/feedbacks", params: {
+        feedback: {
+          content: "Feedback testing from web dialog",
+          rating: 8,
+          page: "/admin/users?dialog=feedback",
+          metadata: {
+            locale: "en-US",
+            user_agent: "Mozilla/5.0",
+            viewport: "1440x900"
+          }
+        }
+      }
+
+      expect(response).to have_http_status(:created)
+      expect(response_data.dig("attributes", "metadata")).to include(
+        "locale" => "en-US",
+        "user_agent" => "Mozilla/5.0",
+        "viewport" => "1440x900"
+      )
+
+      post "/v1/feedbacks", params: {
+        feedback: {
+          content: "Feedback with rogue metadata",
+          rating: 8,
+          metadata: {
+            pathname: "/admin/users"
+          }
+        }
+      }
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
   end
 
   describe "GET /v1/feedbacks" do

@@ -12,7 +12,6 @@ class NotificationSerializer < ApplicationSerializer
              :admin,
              :in_app_title,
              :in_app_body,
-             :in_app_data,
              :metadata,
              :push_title,
              :push_body,

@@ -2,10 +2,10 @@
 
 class Client::UserVersionService
   class << self
-    def create(user:, platform:, number:, version_code:)
+    def create(user:, platform:, number:, build_number:)
       record = Client::UserVersion.find_or_initialize_by(user_id: user.id, platform: platform)
       record.number = number
-      record.build_number = parse_version_code(version_code)
+      record.build_number = parse_build_number(build_number)
       record.version = Client::Version.lookup_by_number(number)
       record.last_seen_at = Time.current
       record.save!
@@ -14,7 +14,7 @@ class Client::UserVersionService
 
     private
 
-    def parse_version_code(value)
+    def parse_build_number(value)
       return if value.blank?
 
       parsed = Integer(value, exception: false)

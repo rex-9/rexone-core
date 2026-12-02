@@ -456,7 +456,7 @@ Every semi-structured payload stored in JSONB columns (`metadata`, `payment_meth
 
 ### Background processing & Concurrency Architecture
 
-Solid Queue is part of the application architecture, not an afterthought. RexOne leverages a **hybrid Fiber + Thread concurrency model** powered by Ruby Fibers (`async`), Rails 8 fiber isolation (`config.active_support.isolation_level = :fiber`), and Solid Queue 1.7.0:
+Solid Queue is part of the application architecture, not an afterthought. RexOne leverages a **hybrid Fiber + Thread concurrency model** powered by Ruby Fibers (`async`), Rails 8 fiber isolation (`config.active_support.isolation_level = :fiber`), and Solid Queue 1.7.2:
 
 | Work                                          | Queue                   | Concurrency Engine                  | Why                                                                                                                             |
 | --------------------------------------------- | ----------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |

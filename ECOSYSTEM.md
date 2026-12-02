@@ -740,16 +740,16 @@ All semi-structured metadata attributes across the ecosystem adhere to determini
    - **Strict Whitelisting & Rogue Key Rejection**: `ApplicationMetadata.from_h` dynamically validates all incoming keys against declared model attributes, rejecting unrecognized rogue keys with validation errors on save.
    - **ActiveJob & Hash Interoperability**: `ApplicationMetadata` provides custom `ActiveJob::Serializers::ObjectSerializer` for seamless background job delivery, along with full hash delegation (`[]`, `[]=`, `key?`, `dig`, `to_h`, `merge`, `symbolize_keys`).
    - **Format-Discriminated Media Contracts**: Polymorphic media metadata contracts dispatch automatically by format and type (`Asset::VideoMetadata`, `Asset::AudioMetadata`, `Asset::ImageMetadata`, `Asset::SubtitleMetadata`, and general fallback [`Asset::Metadata`](app/models/asset/metadata.rb)).
-   - Domain sub-models govern all JSONB columns: `Client::Log::Metadata`, `Client::Version::Metadata`, `Feedback::Metadata`, `UserNotification::Metadata`, `Notification::Metadata`, `Notification::InAppData`, `Payment::Coupon::Metadata`, `Payment::Purchase::Metadata`, `Payment::PaymentMethodDetails`, `Ai::Run::Metadata`, `Ai::Profile::Settings`, `Chat::Message::Metadata`, `Chat::Room::Metadata`, `Asset::Metadata`.
+   - Domain sub-models govern all JSONB columns: `Client::Log::Metadata`, `Client::Version::Metadata`, `Feedback::Metadata`, `UserNotification::Metadata`, `Notification::Metadata`, `Payment::Coupon::Metadata`, `Payment::Purchase::Metadata`, `Payment::Subscription::Metadata`, `Payment::PaymentMethodDetails`, `Ai::Run::Metadata`, `Ai::Profile::Settings`, `Chat::Message::Metadata`, `Chat::Room::Metadata`, `Asset::Metadata`.
    - **Single Source of Truth (SSOT)**: Sub-models declare all typed attributes and introspection (`attribute_names`), completely eliminating redundant duplicate constant dictionaries (`module Metadata`), dual maintenance, and key drift.
    - Structural validations enforce that metadata payloads are valid key-value objects and numerical dimensions (width, height, bitrate, duration) are non-negative integers.
 
 2. **Frontend Type Contracts (`rexone-web`)**:
-   - Generic `Record<string, unknown>` and `any` types for domain metadata have been replaced with concrete, strongly typed TypeScript interfaces: `IAssetMetadata`, `IAdminAiRunMetadata`, `ICouponMetadata`, `IPaymentMethodDetails`, `IPaymentMetadata`, `INotificationMetadata`, `IFeedbackMetadata`, and `IClientVersionMetadata`.
+   - Generic `Record<string, unknown>` and `any` types for domain metadata have been replaced with concrete, strongly typed TypeScript interfaces: `IAssetMetadata`, `IAdminAiProfileSettings`, `IAdminAiRunMetadata`, `ICouponMetadata`, `IPaymentMethodDetails`, `IPaymentMetadata`, `INotificationTemplateMetadata`, `INotificationMetadata`, `IFeedbackMetadata`, `IClientVersionMetadata`, `IChatRoomMetadata`, `IChatMessageMetadata`, and `ILogMetadata`.
    - Form payloads and API client methods strictly consume these typed structures.
 
 3. **Mobile Type Contracts (`rexone_mobile`)**:
-   - Centralized constant keys (`AssetKeys`, `PaymentKeys`, `AiKeys`, `NotificationKeys`, `FeedbackKeys`) govern all serialization and deserialization, matching backend namespaces with 100% key fidelity.
+   - Strongly typed Dart metadata models (`AssetMetadata`, `CouponMetadata`, `NotificationMetadata`, `FeedbackMetadata`, `AiRoomMetadata`, `AiMessageMetadata`, `LogMetadata`) and centralized constant keys (`AssetKeys`, `PaymentKeys`, `AiKeys`, `NotificationKeys`, `FeedbackKeys`, `LogKeys`) govern all serialization and deserialization, matching backend namespaces with 100% key fidelity.
 
 ---
 

@@ -485,7 +485,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_21_000002) do
     t.jsonb "metadata", default: {}
     t.string "in_app_title"
     t.text "in_app_body"
-    t.jsonb "in_app_data", default: {}
     t.string "push_title"
     t.text "push_body"
     t.string "push_template_id"

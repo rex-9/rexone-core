@@ -7,7 +7,7 @@ class V1::Client::UserVersionsController < V1::ApplicationController
       user: current_user,
       platform: platform_session,
       number: user_version_params[:version],
-      version_code: user_version_params[:version_code]
+      build_number: user_version_params[:build_number]
     )
     created = record.previously_new_record?
 
@@ -31,7 +31,7 @@ class V1::Client::UserVersionsController < V1::ApplicationController
   private
 
   def user_version_params
-    params.require(:user_version).permit(:version, :version_code)
+    params.require(:user_version).permit(:version, :build_number)
   end
 
   def user_version_message(key, **options)

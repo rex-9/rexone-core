@@ -19,6 +19,7 @@ module NotificationConstants
     PROFILE = "/profile".freeze
     PAYMENT = "/payment".freeze
     AI = "/ai".freeze
+    ADMIN_PREFIX = "/admin".freeze
     HTTPS_PREFIX = "https://".freeze
 
     TEMPLATE_LINKS = [ HOME, PROFILE, PAYMENT, AI ].freeze
