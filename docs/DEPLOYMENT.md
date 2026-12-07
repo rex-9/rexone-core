@@ -114,16 +114,16 @@ To safely run multiple projects (e.g. `rexone`, `client-b`, `internal-tools`) on
 | :-------------------------- | :-------------------------------- | :------------------------------ | :------------------------------------------- |
 | **Coolify Project Tag**     | `prod-rexone`                     | `uat-rexone`                    | `rexone-storage`                             |
 | **Docker Network**          | `prod-rexone-net`                 | `uat-rexone-net`                | Joined to both networks                      |
-| **Database Container**      | `prod-rexone-db`                  | `uat-rexone-db`                 | —                                            |
-| **Database Name**           | `rexone_production`               | `rexone_uat`                    | —                                            |
-| **Database Volume**         | `prod-rexone-postgres-data`       | `uat-rexone-postgres-data`      | —                                            |
-| **Garage Container**        | —                                 | —                               | `rexone-garage`                              |
-| **Garage Volumes**          | —                                 | —                               | `rexone-garage-meta`<br>`rexone-garage-data` |
-| **Garage Folder Partition** | `prod/` (`S3_FOLDER_PREFIX=prod`) | `uat/` (`S3_FOLDER_PREFIX=uat`) | —                                            |
-| **API Container**           | `prod-rexone-api`                 | `uat-rexone-api`                | —                                            |
-| **Solid Queue Worker**      | `prod-rexone-waka`                | `uat-rexone-waka`               | —                                            |
-| **Media Worker**            | `prod-rexone-media`               | `uat-rexone-media`              | —                                            |
-| **Web Container**           | `prod-rexone-web`                 | `uat-rexone-web`                | —                                            |
+| **Database Container**      | `prod-rexone-db`                  | `uat-rexone-db`                 | -                                            |
+| **Database Name**           | `rexone_production`               | `rexone_uat`                    | -                                            |
+| **Database Volume**         | `prod-rexone-postgres-data`       | `uat-rexone-postgres-data`      | -                                            |
+| **Garage Container**        | -                                 | -                               | `rexone-garage`                              |
+| **Garage Volumes**          | -                                 | -                               | `rexone-garage-meta`<br>`rexone-garage-data` |
+| **Garage Folder Partition** | `prod/` (`S3_FOLDER_PREFIX=prod`) | `uat/` (`S3_FOLDER_PREFIX=uat`) | -                                            |
+| **API Container**           | `prod-rexone-api`                 | `uat-rexone-api`                | -                                            |
+| **Solid Queue Worker**      | `prod-rexone-waka`                | `uat-rexone-waka`               | -                                            |
+| **Media Worker**            | `prod-rexone-media`               | `uat-rexone-media`              | -                                            |
+| **Web Container**           | `prod-rexone-web`                 | `uat-rexone-web`                | -                                            |
 
 ---
 
@@ -183,7 +183,7 @@ EOF
 sudo systemctl enable --now fail2ban
 ```
 
-3. **UFW Firewall Hardening** — Allow only `22`, `80`, and `443`. Never open `8000`, `5432`, `3000`, `3100`, or `3101` (because Docker manipulates `iptables` directly, production Compose also omits host `ports:` and uses `expose:`):
+3. **UFW Firewall Hardening** - Allow only `22`, `80`, and `443`. Never open `8000`, `5432`, `3000`, `3100`, or `3101` (because Docker manipulates `iptables` directly, production Compose also omits host `ports:` and uses `expose:`):
 
 ```bash
 sudo ufw default deny incoming
@@ -194,7 +194,7 @@ sudo ufw allow 443/tcp
 sudo ufw --force enable
 ```
 
-4. **Install & Lock Down Coolify Privately** — After running `curl -fsSL https://cdn.coollabs.io/coolify/install.sh | sudo bash`, use a **Termius Local Port Forward** (`127.0.0.1:8000` → `127.0.0.1:8000`) to open `http://127.0.0.1:8000`, create the admin user, set Instance Domain to `https://coolify.<domain>` (DNS Only during initial TLS issuance, then optionally Proxied behind Cloudflare Access Zero Trust), disable public registration, and enable 2FA.
+4. **Install & Lock Down Coolify Privately** - After running `curl -fsSL https://cdn.coollabs.io/coolify/install.sh | sudo bash`, use a **Termius Local Port Forward** (`127.0.0.1:8000` → `127.0.0.1:8000`) to open `http://127.0.0.1:8000`, create the admin user, set Instance Domain to `https://coolify.<domain>` (DNS Only during initial TLS issuance, then optionally Proxied behind Cloudflare Access Zero Trust), disable public registration, and enable 2FA.
 
 ### 3.3 Create Docker Networks
 

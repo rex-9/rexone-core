@@ -1,13 +1,13 @@
-# RexOne Ecosystem — Visual Walkthrough
+# RexOne Ecosystem - Visual Walkthrough
 
 > A visual, feature-by-feature tour of the RexOne ecosystem: **RexOne Core**, **RexOne Web**, and **RexOne Mobile**.
 
 **Live Demo & Repositories**
 
-- [Live Web Demo](https://rexone.rex9.me) — Production Web preview (`rexone.rex9.me`)
-- [rexone-core](https://github.com/rex-9/rexone-core) — Rails 8.1 API and platform engine
-- [rexone-web](https://github.com/rex-9/rexone-web) — React 19 + TypeScript 7 + Vite 8 browser client
-- [rexone-mobile](https://github.com/rex-9/rexone-mobile) — Flutter 3 + Dart mobile client
+- [Live Web Demo](https://rexone.rex9.me) - Production Web preview (`rexone.rex9.me`)
+- [rexone-core](https://github.com/rex-9/rexone-core) - Rails 8.1 API and platform engine
+- [rexone-web](https://github.com/rex-9/rexone-web) - React 19 + TypeScript 7 + Vite 8 browser client
+- [rexone-mobile](https://github.com/rex-9/rexone-mobile) - Flutter 3 + Dart mobile client
 
 RexOne is not three independent projects. It is one product foundation split into clear responsibilities: Core owns identity, authorization, business rules, persistence, providers, background work, and operational truth; Web and Mobile consume the same versioned contracts and real-time events while owning their platform-specific user experience.
 
@@ -62,9 +62,9 @@ RexOne delivers this entire tri-platform foundation on **Day One**:
 ## Contents
 
 1. [Ecosystem at a glance](#1-ecosystem-at-a-glance)
-   - [1.1 Landing Page — Modular Presentation & Rapid Rebranding](#11-landing-page--modular-presentation--rapid-rebranding)
-   - [1.2 Home Page — Minimal Business Hub & Protected Portals](#12-home-page--minimal-business-hub--protected-portals)
-2. [Smart Authentication — Zero Decision Fatigue](#2-smart-authentication--zero-decision-fatigue)
+   - [1.1 Landing Page - Modular Presentation & Rapid Rebranding](#11-landing-page--modular-presentation--rapid-rebranding)
+   - [1.2 Home Page - Minimal Business Hub & Protected Portals](#12-home-page--minimal-business-hub--protected-portals)
+2. [Smart Authentication - Zero Decision Fatigue](#2-smart-authentication--zero-decision-fatigue)
 3. [Profile and account identity](#3-profile-and-account-identity)
 4. [IAM and RBAC](#4-iam-and-rbac)
 5. [Commerce, subscriptions and entitlements](#5-commerce-subscriptions-and-entitlements)
@@ -147,22 +147,22 @@ flowchart TB
 
 Core deliberately keeps responsibilities conventional: controllers define HTTP contracts, models hold data rules, services isolate business/provider boundaries, jobs own deferred work, and serializers own response representation. Web follows pages/components → controllers → domain services → Axios; Mobile follows module pages → GetX controllers → feature/shared services → Core.
 
-## 1.1 Landing Page — Modular Presentation & Rapid Rebranding
+## 1.1 Landing Page - Modular Presentation & Rapid Rebranding
 
 The public front door demonstrates how the visual layer is decoupled from business logic. Located in `rexone-web/src/modules/landing`, the landing page is composed of modular, plug-and-play sections: Hero, Greetings, Skills, Projects, Testimonials, and Contact.
 
-<!-- SCREENSHOT:LND01 — Landing Page -->
+<!-- SCREENSHOT:LND01 - Landing Page -->
 <p align="center">
   <img src="./images/walkthrough/landing/landing-web.jpg" alt="RexOne Landing Page" width="100%">
 </p>
 
 All visual elements, colors, and typography hook into the reusable design system in `rexone-web/src/design/`. Product teams can completely rebrand the application by modifying `brand.config.json` and running `./scripts/rebrand.sh`, instantly updating logos, typography, metadata, and color themes across Web, Mobile, and Core without touching domain code.
 
-## 1.2 Home Page — Minimal Business Hub & Protected Portals
+## 1.2 Home Page - Minimal Business Hub & Protected Portals
 
 Upon authentication, the user lands on the Home dashboard hub (`rexone-web/src/design/pages/home/`).
 
-<!-- SCREENSHOT:HOM01 — Home Page -->
+<!-- SCREENSHOT:HOM01 - Home Page -->
 <p align="center">
   <img src="./images/walkthrough/home/home-web.png" alt="RexOne Home Page Hub (Web)" width="73%">
   <img src="./images/walkthrough/home/home-mobile.png" alt="RexOne Home Page Hub (Mobile)" width="25%">
@@ -177,7 +177,7 @@ Designed as a clean, flexible launchpad ready to adapt to any business requireme
 
 ---
 
-# 2. Smart Authentication — Zero Decision Fatigue
+# 2. Smart Authentication - Zero Decision Fatigue
 
 Authentication is the first system worth showing because it demonstrates the ecosystem philosophy clearly: **the user should not have to understand the account state before the software does**.
 
@@ -185,10 +185,10 @@ Instead of beginning with separate “Sign in” and “Sign up” decisions, or
 
 ## 2.1 One entry point, state-driven next step
 
-<!-- SCREENSHOT:A01 — Web Initial/Auth dialog + Mobile initial email/identifier screen -->
+<!-- SCREENSHOT:A01 - Web Initial/Auth dialog + Mobile initial email/identifier screen -->
 <p align="center">
-  <img src="./images/walkthrough/auth/a01-web.png" alt="A01 Web — initial identifier entry & Google SSO" width="73%">
-  <img src="./images/walkthrough/auth/a01-mobile.png" alt="A01 Mobile — initial identifier entry & Google SSO" width="25%">
+  <img src="./images/walkthrough/auth/a01-web.png" alt="A01 Web - initial identifier entry & Google SSO" width="73%">
+  <img src="./images/walkthrough/auth/a01-mobile.png" alt="A01 Mobile - initial identifier entry & Google SSO" width="25%">
 </p>
 
 ### Unified Identifier & OAuth Gateway
@@ -218,34 +218,34 @@ flowchart TD
     OTP --> Session
 ```
 
-## 2.2 Existing account — six-digit passcode
+## 2.2 Existing account - six-digit passcode
 
-<!-- SCREENSHOT:A02 — existing user passcode -->
+<!-- SCREENSHOT:A02 - existing user passcode -->
 <p align="center">
-  <img src="./images/walkthrough/auth/a02-web.png" alt="A02 Web — six-digit sign-in passcode" width="73%">
-  <img src="./images/walkthrough/auth/a02-mobile.png" alt="A02 Mobile — six-digit sign-in passcode" width="25%">
+  <img src="./images/walkthrough/auth/a02-web.png" alt="A02 Web - six-digit sign-in passcode" width="73%">
+  <img src="./images/walkthrough/auth/a02-mobile.png" alt="A02 Mobile - six-digit sign-in passcode" width="25%">
 </p>
 
 The credentials are intentionally kept out of persistent client storage and URL parameters. Web keeps sensitive passcode state in memory while still allowing the dialog step itself to be URL-addressable. Mobile likewise keeps credentials out of route arguments and persistent storage.
 
 Core can return retry/cooldown information so the clients react to server-authoritative security state rather than inventing independent retry rules.
 
-## 2.3 New account — passcode creation and confirmation
+## 2.3 New account - passcode creation and confirmation
 
-<!-- SCREENSHOT:A03 — signup passcode create/confirm; choose the stronger of the two states -->
+<!-- SCREENSHOT:A03 - signup passcode create/confirm; choose the stronger of the two states -->
 <p>
-  <img src="./images/walkthrough/auth/a03-web.png" alt="A03 Web — create or confirm passcode" width="73%">
-  <img src="./images/walkthrough/auth/a03-mobile.png" alt="A03 Mobile — create or confirm passcode" width="25%">
+  <img src="./images/walkthrough/auth/a03-web.png" alt="A03 Web - create or confirm passcode" width="73%">
+  <img src="./images/walkthrough/auth/a03-mobile.png" alt="A03 Mobile - create or confirm passcode" width="25%">
 </p>
 
 New users create a six-digit numeric passcode and confirm it before the account proceeds. The Web client provides dedicated create/confirm dialogs; Mobile follows the same contract with native controls.
 
 ## 2.4 Email confirmation and resend cooldown
 
-<!-- SCREENSHOT:A04 — confirmation OTP -->
+<!-- SCREENSHOT:A04 - confirmation OTP -->
 <p>
-  <img src="./images/walkthrough/auth/a04-web.png" alt="A04 Web — email confirmation OTP" width="73%">
-  <img src="./images/walkthrough/auth/a04-mobile.png" alt="A04 Mobile — email confirmation OTP" width="25%">
+  <img src="./images/walkthrough/auth/a04-web.png" alt="A04 Web - email confirmation OTP" width="73%">
+  <img src="./images/walkthrough/auth/a04-mobile.png" alt="A04 Mobile - email confirmation OTP" width="25%">
 </p>
 
 Email confirmation uses a six-digit verification code with guarded resend behavior. A user who leaves midway through signup does not have to reconstruct the old flow later: after account discovery, an unconfirmed account is routed directly back to verification.
@@ -254,10 +254,10 @@ That **drop-off recovery** is part of the authentication contract rather than an
 
 ## 2.5 Forgot passcode / reset flow
 
-<!-- SCREENSHOT:A06 — forgot/reset passcode -->
+<!-- SCREENSHOT:A06 - forgot/reset passcode -->
 <p>
-  <img src="./images/walkthrough/auth/a05-web.png" alt="A06 Web — forgot or reset passcode" width="73%">
-  <img src="./images/walkthrough/auth/a05-mobile.png" alt="A06 Mobile — forgot or reset passcode" width="25%">
+  <img src="./images/walkthrough/auth/a05-web.png" alt="A06 Web - forgot or reset passcode" width="73%">
+  <img src="./images/walkthrough/auth/a05-mobile.png" alt="A06 Mobile - forgot or reset passcode" width="25%">
 </p>
 
 Password/passcode recovery is a first-class flow with server-issued reset verification and client-side guarded transitions. The same authentication shell also handles replaced or expired sessions consistently.
@@ -295,10 +295,10 @@ This keeps native and browser use independent without allowing an unlimited coll
 
 # 3. Profile and account identity
 
-<!-- SCREENSHOT:P01 — profile -->
+<!-- SCREENSHOT:P01 - profile -->
 <p align="center">
-  <img src="./images/walkthrough/profile/p01-web.png" alt="P01 Web — profile/account settings" width="73%">
-  <img src="./images/walkthrough/profile/p01-mobile.png" alt="P01 Mobile — profile/account screen" width="25%">
+  <img src="./images/walkthrough/profile/p01-web.png" alt="P01 Web - profile/account settings" width="73%">
+  <img src="./images/walkthrough/profile/p01-mobile.png" alt="P01 Mobile - profile/account screen" width="25%">
 </p>
 
 The account model stays shared while each client uses platform-appropriate interaction.
@@ -332,18 +332,18 @@ A single IAM introspection request returns role and permission groupings so clie
 
 ## 4.1 Permission-aware admin navigation
 
-<!-- SCREENSHOT:I01 — Web admin sidebar showing scoped navigation -->
+<!-- SCREENSHOT:I01 - Web admin sidebar showing scoped navigation -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad01-web.png" alt="I01 — permission-aware Web admin navigation" width="100%">
+  <img src="./images/walkthrough/admin/ad01-web.png" alt="I01 - permission-aware Web admin navigation" width="100%">
 </p>
 
 Web evaluates admin permissions through `usePermissions` and protects both routes and actions. Read permission controls page access; create/update/delete permissions control their corresponding actions. A normal `user` role cannot leak permissions into `/admin/*`.
 
 ## 4.2 Role and permission management
 
-<!-- SCREENSHOT:I02 — role edit / permissions matrix -->
+<!-- SCREENSHOT:I02 - role edit / permissions matrix -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad-role-detail-web.png" alt="I02 — role details and granular permission matrix" width="100%">
+  <img src="./images/walkthrough/admin/ad-role-detail-web.png" alt="I02 - role details and granular permission matrix" width="100%">
 </p>
 
 The screenshot makes the RBAC model understandable at a glance: a role is not merely a label; it is a collection of explicit resource/action permissions enforced again by Core.
@@ -356,19 +356,19 @@ RexOne connects product presentation, Stripe Checkout, durable webhook processin
 
 ## 5.1 Product catalogue & pricing plans
 
-<!-- SCREENSHOT:C01 — products -->
+<!-- SCREENSHOT:C01 - products -->
 <p align="center">
-  <img src="./images/walkthrough/commerce/c01-web.png" alt="C01 Web — product catalogue" width="73%">
-  <img src="./images/walkthrough/commerce/c01-mobile.png" alt="C01 Mobile — product catalogue" width="25%">
+  <img src="./images/walkthrough/commerce/c01-web.png" alt="C01 Web - product catalogue" width="73%">
+  <img src="./images/walkthrough/commerce/c01-mobile.png" alt="C01 Mobile - product catalogue" width="25%">
 </p>
 
 Web and Mobile retrieve the same Core product catalogue and distinguish one-time payments, monthly subscriptions, and free tiers. Products are created and managed directly in the client admin portal and synced with Stripe via automated webhooks.
 
 ### Active Entitlements & Purchased Products State
 
-<!-- SCREENSHOT:C03 — active entitlements & purchased products -->
+<!-- SCREENSHOT:C03 - active entitlements & purchased products -->
 <p align="center">
-  <img src="./images/walkthrough/commerce/c03-web.png" alt="C03 Web — Active Entitlements and Purchased Products" width="73%">
+  <img src="./images/walkthrough/commerce/c03-web.png" alt="C03 Web - Active Entitlements and Purchased Products" width="73%">
 </p>
 
 Once checkout webhooks are fulfilled, the client pricing and plan selection interface dynamically transitions to reflect the user's real-time entitlements and subscription lifecycle:
@@ -379,20 +379,20 @@ Once checkout webhooks are fulfilled, the client pricing and plan selection inte
 
 ## 5.2 Stripe Checkout handoff
 
-<!-- SCREENSHOT:C02 — checkout handoff -->
+<!-- SCREENSHOT:C02 - checkout handoff -->
 <p align="center">
-  <img src="./images/walkthrough/commerce/c02-web.png" alt="C02 Web — Stripe Checkout handoff" width="73%">
-  <img src="./images/walkthrough/commerce/c02-mobile.png" alt="C02 Mobile — Stripe Checkout WebView" width="25%">
+  <img src="./images/walkthrough/commerce/c02-web.png" alt="C02 Web - Stripe Checkout handoff" width="73%">
+  <img src="./images/walkthrough/commerce/c02-mobile.png" alt="C02 Mobile - Stripe Checkout WebView" width="25%">
 </p>
 
 Web redirects into Stripe Checkout; Mobile opens Checkout inside a WebView. Neither client owns Stripe secrets or webhook fulfillment. Core creates/reuses Stripe customers, creates Checkout Sessions, persists payment state, and processes supported Stripe webhooks asynchronously.
 
 ## 5.3 Promotional coupons, discounts and checkout activation
 
-<!-- SCREENSHOT:C04_CP — checkout coupon redemption -->
+<!-- SCREENSHOT:C04_CP - checkout coupon redemption -->
 <p align="center">
-  <img src="./images/walkthrough/commerce/c04-web.png" alt="C04 Web — Checkout Promo Code Validation & Dynamic Discount" width="73%">
-  <img src="./images/walkthrough/commerce/c04-mobile.png" alt="C04 Mobile — Native Checkout Promo Code Application" width="25%">
+  <img src="./images/walkthrough/commerce/c04-web.png" alt="C04 Web - Checkout Promo Code Validation & Dynamic Discount" width="73%">
+  <img src="./images/walkthrough/commerce/c04-mobile.png" alt="C04 Mobile - Native Checkout Promo Code Application" width="25%">
 </p>
 
 Web and Mobile support dynamic promotional and referral coupon redemption directly within the checkout sheet:
@@ -403,7 +403,7 @@ Web and Mobile support dynamic promotional and referral coupon redemption direct
 
 ## 5.4 Administrative Coupons Governance & Redemption Ledger
 
-<!-- SCREENSHOT:AD_CP — Admin Coupons & Redemption Ledger -->
+<!-- SCREENSHOT:AD_CP - Admin Coupons & Redemption Ledger -->
 <p align="center">
   <img src="./images/walkthrough/admin/ad-coupons-web.png" alt="Admin Coupons Governance Dashboard" width="49%">
   <img src="./images/walkthrough/admin/ad-coupon-redemptions-web.png" alt="Admin Coupon Redemption Audit Ledger" width="49%">
@@ -415,7 +415,7 @@ Full administrative oversight across the promotional campaign lifecycle:
 
 ## 5.5 Administrative Transactions and Subscriptions
 
-<!-- SCREENSHOT:C04 — Admin Transactions & Subscriptions -->
+<!-- SCREENSHOT:C04 - Admin Transactions & Subscriptions -->
 <p align="center">
   <img src="./images/walkthrough/admin/ad-transactions-web.png" alt="Admin Transactions Dashboard" width="49%">
   <img src="./images/walkthrough/admin/ad-subscriptions-web.png" alt="Admin Subscriptions Dashboard" width="49%">
@@ -458,10 +458,10 @@ AI is intentionally non-blocking. A user message can be persisted immediately, p
 
 ## 6.1 Persistent multi-room AI chat & Asynchronous Background Execution
 
-<!-- SCREENSHOT:AI01 — AI chat -->
+<!-- SCREENSHOT:AI01 - AI chat -->
 <p align="center">
-  <img src="./images/walkthrough/ai/ai01-web.png" alt="AI01 Web — AI workspace" width="73%">
-  <img src="./images/walkthrough/ai/ai01-mobile.png" alt="AI01 Mobile — AI assistant" width="25%">
+  <img src="./images/walkthrough/ai/ai01-web.png" alt="AI01 Web - AI workspace" width="73%">
+  <img src="./images/walkthrough/ai/ai01-mobile.png" alt="AI01 Mobile - AI assistant" width="25%">
 </p>
 
 Both clients support persistent rooms/history, multi-provider model profiles (DeepSeek, Google Gemini), and a visible queued/processing state:
@@ -492,12 +492,12 @@ sequenceDiagram
 
 The same architecture keeps provider latency and retries away from the initial request.
 
-## 6.3 Speech — live STT and TTS
+## 6.3 Speech - live STT and TTS
 
-<!-- SCREENSHOT:AI02 — speech interaction; use the closest equivalent on Web and Mobile -->
+<!-- SCREENSHOT:AI02 - speech interaction; use the closest equivalent on Web and Mobile -->
 <p>
-  <img src="./images/walkthrough/ai/ai02-web.png" alt="AI02 Web — speech / TTS / live recognition state" width="73%">
-  <img src="./images/walkthrough/ai/ai02-mobile.png" alt="AI02 Mobile — live voice dictation or TTS state" width="25%">
+  <img src="./images/walkthrough/ai/ai02-web.png" alt="AI02 Web - speech / TTS / live recognition state" width="73%">
+  <img src="./images/walkthrough/ai/ai02-mobile.png" alt="AI02 Mobile - live voice dictation or TTS state" width="25%">
 </p>
 
 Core supports direct MP3 TTS streaming, queued TTS work, batch speech-to-text, and live audio WebSocket streaming. Mobile can stream normalized PCM chunks through `SpeechLiveChannel`, visualize live voice levels, and play generated audio without base64 wrapping. Web also consumes raw binary MP3 streams and integrates live audio recognition.
@@ -522,37 +522,37 @@ Core coordinates:
 
 ## 7.1 In-app notification experience
 
-<!-- SCREENSHOT:N01 — notification inbox / center if currently exposed on both clients -->
+<!-- SCREENSHOT:N01 - notification inbox / center if currently exposed on both clients -->
 <p align="center">
-  <img src="./images/walkthrough/notifications/n01-web.png" alt="N01 Web — Topbar Notification Center Popover" width="73%">
-  <img src="./images/walkthrough/notifications/n01-mobile.png" alt="N01 Mobile — notification inbox" width="25%">
+  <img src="./images/walkthrough/notifications/n01-web.png" alt="N01 Web - Topbar Notification Center Popover" width="73%">
+  <img src="./images/walkthrough/notifications/n01-mobile.png" alt="N01 Mobile - notification inbox" width="25%">
 </p>
 
 Each persisted `UserNotification` is an immutable receipt of what the user actually received, so later edits to an admin template do not rewrite history. In Web, clicking the topbar notification bell triggers the notification center popover, presenting real-time unread counts, status filters (All, Unread, Read), bulk "Mark all as read" actions, and interactive deep-link navigation directly into the target operational or chat room resource. Mobile renders a matching native notification inbox with unread badges and contextual swipe-to-dismiss actions.
 
 ## 7.2 Native push notification
 
-<!-- SCREENSHOT:N02 — Mobile push notification -->
+<!-- SCREENSHOT:N02 - Mobile push notification -->
 <p align="center">
-  <img src="./images/walkthrough/notifications/n02-mobile.png" alt="N02 Mobile — OneSignal push notification" width="34%">
+  <img src="./images/walkthrough/notifications/n02-mobile.png" alt="N02 Mobile - OneSignal push notification" width="34%">
 </p>
 
 Mobile identifies the signed-in user to OneSignal, syncs tags, clears provider identity on logout, and routes notification clicks back into the app. Open events are tracked using the persisted Core notification identity.
 
 ## 7.3 Admin notification dispatch
 
-<!-- SCREENSHOT:N03 — Web admin notification dispatch/create -->
+<!-- SCREENSHOT:N03 - Web admin notification dispatch/create -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad06-web.png" alt="N03 — notification broadcast administration" width="100%">
+  <img src="./images/walkthrough/admin/ad06-web.png" alt="N03 - notification broadcast administration" width="100%">
 </p>
 
 Admin notifications can target roles, specific users, or the confirmed audience and fan out across enabled in-app, push, and email channels. Each resulting delivery keeps an independent retry boundary.
 
 ## 7.4 Dispatched user notifications audit (`/admin/user-notifications`)
 
-<!-- SCREENSHOT:N04 — Dispatched user notifications across all users -->
+<!-- SCREENSHOT:N04 - Dispatched user notifications across all users -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad-user-notifications-web.png" alt="N04 — User Notifications Dispatch Audit and Management" width="100%">
+  <img src="./images/walkthrough/admin/ad-user-notifications-web.png" alt="N04 - User Notifications Dispatch Audit and Management" width="100%">
 </p>
 
 Inspect and govern individual in-app notification receipts dispatched across all registered users. Administrators can monitor real-time delivery channels (Web, Mobile badges), filter by recipient, platform, or read status (Unread, Read), audit dispatch timestamps, and manage soft-deletion through the dedicated Recycle Bin tab.
@@ -565,10 +565,10 @@ RexOne’s feedback system follows the same “remove unnecessary decisions from
 
 ## 8.1 In-place feedback
 
-<!-- SCREENSHOT:F01 — feedback modal / bottom sheet -->
+<!-- SCREENSHOT:F01 - feedback modal / bottom sheet -->
 <p align="center">
-  <img src="./images/walkthrough/feedback/f01-web.png" alt="F01 Web — In-Place Dark Mode Feedback Dialog" width="73%">
-  <img src="./images/walkthrough/feedback/f01-mobile.png" alt="F01 Mobile — in-place feedback" width="25%">
+  <img src="./images/walkthrough/feedback/f01-web.png" alt="F01 Web - In-Place Dark Mode Feedback Dialog" width="73%">
+  <img src="./images/walkthrough/feedback/f01-mobile.png" alt="F01 Mobile - in-place feedback" width="25%">
 </p>
 
 The user can give a short message and/or feeling score without navigating to a bureaucratic support form. Clients automatically attach contextual telemetry such as route/screen, platform, app version, and relevant device/browser information.
@@ -577,9 +577,9 @@ Core can classify feedback into categories such as bug, feature request, improve
 
 ## 8.2 Feedback triage
 
-<!-- SCREENSHOT:F02 — feedback admin -->
+<!-- SCREENSHOT:F02 - feedback admin -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad09-web.png" alt="F02 — feedback triage in Web admin" width="100%">
+  <img src="./images/walkthrough/admin/ad09-web.png" alt="F02 - feedback triage in Web admin" width="100%">
 </p>
 
 The admin view turns lightweight user input into an actionable operational stream with classification, priority, status, and captured context.
@@ -592,17 +592,17 @@ Core provides a unified asset model over Garage S3, Cloudinary, or local storage
 
 ## 9.1 Asset Control Center
 
-<!-- SCREENSHOT:M01 — asset table -->
+<!-- SCREENSHOT:M01 - asset table -->
 <p align="center">
-  <img src="./images/walkthrough/media/m01-web.png" alt="M01 — Asset Control Center" width="100%">
+  <img src="./images/walkthrough/media/m01-web.png" alt="M01 - Asset Control Center" width="100%">
 </p>
 
 The Web admin client supports batch upload, filtering, recycle-bin workflows, edit, discard/restore, permanent purge, and real-time status updates.
 
 ## 9.2 Storage and VPS capacity
 
-<!-- SCREENSHOT:M02 — storage stats -->
-<img src="./images/walkthrough/media/m02-garage.png" alt="M02 — Garage storage and VPS capacity" width="100%">
+<!-- SCREENSHOT:M02 - storage stats -->
+<img src="./images/walkthrough/media/m02-garage.png" alt="M02 - Garage storage and VPS capacity" width="100%">
 
 Super admins can inspect bucket/VPS capacity and per-environment Garage usage (`dev/`, `uat/`, `prod/`). Regular admins do not request or render this sensitive infrastructure telemetry.
 
@@ -630,15 +630,15 @@ flowchart LR
 
 Heavy image/video/audio processing runs in an isolated media worker so API requests and general transactional jobs are not forced to share the same compute path.
 
-## 9.4 Audio/video streaming — Test Lab diagnostics & cross-platform media delivery
+## 9.4 Audio/video streaming - Test Lab diagnostics & cross-platform media delivery
 
 Until this branch, the visual story of media was strongest on the **ingest and processing** side: upload an asset, persist its metadata, optimize it in the isolated media worker, generate thumbnails/subtitles where relevant, and surface live processing state to administrators.
 
 The streaming work closes the other half of that lifecycle: **delivery** across Web and Mobile.
 
-<!-- SCREENSHOT:M03-WEB — Test Lab with Core-backed stored audio/video playback, SRT subtitles, and telemetry -->
+<!-- SCREENSHOT:M03-WEB - Test Lab with Core-backed stored audio/video playback, SRT subtitles, and telemetry -->
 <p align="center">
-  <img src="./images/walkthrough/media/m03-web.png" alt="M03 Web — Test Lab diagnostics and Core-backed stored audio/video playback with SRT subtitles" width="100%">
+  <img src="./images/walkthrough/media/m03-web.png" alt="M03 Web - Test Lab diagnostics and Core-backed stored audio/video playback with SRT subtitles" width="100%">
 </p>
 
 The **Test Lab** (`/test`) showcases:
@@ -653,11 +653,11 @@ The **Test Lab** (`/test`) showcases:
 
 Cross-platform parity extends to RexOne Mobile via dedicated video, subtitle, and synced lyric experiences backed by the same Core streaming and subtitle endpoints:
 
-<!-- SCREENSHOT:M03-MOBILE — Mobile Video Player, Subtitle Sheet, and Synced Lyrics -->
+<!-- SCREENSHOT:M03-MOBILE - Mobile Video Player, Subtitle Sheet, and Synced Lyrics -->
 <p align="center">
-  <img src="./images/walkthrough/media/m03-mobile-video.png" alt="M03 Mobile Video — Video Player with Closed Captions and In-Line Playlist" width="32%">
-  <img src="./images/walkthrough/media/m03-mobile-subtitles.png" alt="M03 Mobile Subtitles — Subtitle Track Switching" width="32%">
-  <img src="./images/walkthrough/media/m03-mobile-lyrics.png" alt="M03 Mobile Lyrics — Apple Music-Style Synced Lyrics" width="32%">
+  <img src="./images/walkthrough/media/m03-mobile-video.png" alt="M03 Mobile Video - Video Player with Closed Captions and In-Line Playlist" width="32%">
+  <img src="./images/walkthrough/media/m03-mobile-subtitles.png" alt="M03 Mobile Subtitles - Subtitle Track Switching" width="32%">
+  <img src="./images/walkthrough/media/m03-mobile-lyrics.png" alt="M03 Mobile Lyrics - Apple Music-Style Synced Lyrics" width="32%">
 </p>
 
 - **Video Player with In-Line Playlist (`m03-mobile-video.png`)**: Inline 16:9 video player with live closed captions positioned above controls, dynamic aspect ratio preservation, and in-line playlist rendering with download status badges.
@@ -684,7 +684,7 @@ RexOne Web includes a comprehensive, permission-aware operational admin client u
 
 <!-- SCREENSHOT:AD01 -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad01-web.png" alt="AD01 — Web Client Admin Analytics Overview" width="100%">
+  <img src="./images/walkthrough/admin/ad01-web.png" alt="AD01 - Web Client Admin Analytics Overview" width="100%">
 </p>
 
 The admin dashboard aggregates high-level metrics, active user registrations, commercial revenue, system health, and activity trends. Route guards and navigation sidebars are dynamically built from the logged-in user's explicit IAM permissions rather than hardcoded client roles.
@@ -693,7 +693,7 @@ The admin dashboard aggregates high-level metrics, active user registrations, co
 
 <!-- SCREENSHOT:AD02 -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad02-web.png" alt="AD02 — User Management" width="100%">
+  <img src="./images/walkthrough/admin/ad02-web.png" alt="AD02 - User Management" width="100%">
 </p>
 
 User administration provides full lifecycle management: email/identifier discovery, role assignment, account status, soft deletion (recycle bin), permanent destruction safeguards, and protection of system super-admins.
@@ -702,7 +702,7 @@ User administration provides full lifecycle management: email/identifier discove
 
 <!-- SCREENSHOT:AD03 -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad03-web.png" alt="AD03 — Roles and Permissions" width="100%">
+  <img src="./images/walkthrough/admin/ad03-web.png" alt="AD03 - Roles and Permissions" width="100%">
 </p>
 
 Exposes the granular RBAC model directly: system roles (`super_admin`, `admin`, `user`), scoped departmental admins, and fine-grained CRUD permission toggles across all domain resources.
@@ -711,7 +711,7 @@ Exposes the granular RBAC model directly: system roles (`super_admin`, `admin`, 
 
 <!-- SCREENSHOT:AD03_DETAIL -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad-role-detail-web.png" alt="AD03 Detail — Granular Role Permission Matrix" width="100%">
+  <img src="./images/walkthrough/admin/ad-role-detail-web.png" alt="AD03 Detail - Granular Role Permission Matrix" width="100%">
 </p>
 
 Inspect effective permission coverage per role: granular matrices for each domain resource (Accesses, AI Profiles, AI Runs, Analytics, Assets, Chat Messages, Chat Rooms, Feedback, Logs, Notifications, Products, Roles, Subscriptions, Transactions, Users, Versions) with distinct Read, Create, Update, and Delete toggles.
@@ -720,7 +720,7 @@ Inspect effective permission coverage per role: granular matrices for each domai
 
 <!-- SCREENSHOT:AD04 -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad04-web.png" alt="AD04 — Product Administration" width="100%">
+  <img src="./images/walkthrough/admin/ad04-web.png" alt="AD04 - Product Administration" width="100%">
 </p>
 
 Administer recurring subscription tiers and one-time purchases with metadata, pricing, trial periods, and currency settings synchronized with Stripe.
@@ -729,7 +729,7 @@ Administer recurring subscription tiers and one-time purchases with metadata, pr
 
 <!-- SCREENSHOT:AD04_BIN -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad-products-bin-web.png" alt="AD04 Bin — Product Recycle Bin and Soft-Deletion Management" width="100%">
+  <img src="./images/walkthrough/admin/ad-products-bin-web.png" alt="AD04 Bin - Product Recycle Bin and Soft-Deletion Management" width="100%">
 </p>
 
 RexOne implements a universal soft-deletion paradigm across all core domain resources (`User`, `Payment::Product`, `Iam::Role`, `Asset`, `Client::Log`, `Client::Version`, `Chat::Room`, `Chat::Message`, `Feedback`) backed by the `discard` gem in Core and dedicated `/bin` tabbed routes in Web. Discarded items are safely quarantined in a dedicated Recycle Bin tab, preventing accidental data loss while allowing privileged administrators to inspect discarded records, restore (`undiscard`) them back to active service, or permanently purge them with explicit safety confirmations.
@@ -756,7 +756,7 @@ Operational visibility into recurring subscriptions: current period start/end, a
 
 <!-- SCREENSHOT:AD05 -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad05-web.png" alt="AD05 — Access and Entitlement Administration" width="100%">
+  <img src="./images/walkthrough/admin/ad05-web.png" alt="AD05 - Access and Entitlement Administration" width="100%">
 </p>
 
 Manage durable entitlement grants across users and products. Administrators can manually grant access, revoke entitlements, or extend expiration windows independently of payment provider state.
@@ -774,7 +774,7 @@ Unified asset governance over images, video, and audio. Features batch drag-and-
 
 <!-- SCREENSHOT:AD06 -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad06-web.png" alt="AD06 — Notification Templates and Dispatch" width="100%">
+  <img src="./images/walkthrough/admin/ad06-web.png" alt="AD06 - Notification Templates and Dispatch" width="100%">
 </p>
 
 Draft and dispatch push, in-app socket, and email broadcasts. Filter target audiences by role or individual recipient, track open/read rates, and manage system alert templates.
@@ -783,7 +783,7 @@ Draft and dispatch push, in-app socket, and email broadcasts. Filter target audi
 
 <!-- SCREENSHOT:AD_USER_NOTIF -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad-user-notifications-web.png" alt="AD User Notifications — Dispatched User Notifications Audit" width="100%">
+  <img src="./images/walkthrough/admin/ad-user-notifications-web.png" alt="AD User Notifications - Dispatched User Notifications Audit" width="100%">
 </p>
 
 Inspect and manage in-app notifications dispatched across all registered accounts. Filter receipts by recipient email, platform targets (Web, Mobile), and read status. Includes single-click soft deletion with complete Recycle Bin restoration lifecycle.
@@ -792,7 +792,7 @@ Inspect and manage in-app notifications dispatched across all registered account
 
 <!-- SCREENSHOT:AD09 -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad09-web.png" alt="AD09 — Feedback Triage in Web Admin" width="100%">
+  <img src="./images/walkthrough/admin/ad09-web.png" alt="AD09 - Feedback Triage in Web Admin" width="100%">
 </p>
 
 Triage user-submitted ratings and messages with automatically attached client telemetry (platform, app version, screen route, user context) and operational priority ranking.
@@ -810,7 +810,7 @@ Centralized error observability capturing uncaught browser exceptions, React bou
 
 <!-- SCREENSHOT:AD08 -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad08-web.png" alt="AD08 — Chat Rooms Moderation" width="100%">
+  <img src="./images/walkthrough/admin/ad08-web.png" alt="AD08 - Chat Rooms Moderation" width="100%">
 </p>
 
 Moderate user AI and community chat rooms, inspect room ownership, review conversation titles, and manage room lifecycle state.
@@ -828,7 +828,7 @@ Audit individual chat messages, distinguish user prompts from assistant completi
 
 <!-- SCREENSHOT:AD07 -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad07-web.png" alt="AD07 — App Version Governance" width="100%">
+  <img src="./images/walkthrough/admin/ad07-web.png" alt="AD07 - App Version Governance" width="100%">
 </p>
 
 Govern mobile app releases (Android and iOS). Control version numbers, build numbers, release notes, download URLs, and trigger optional or mandatory force-upgrade policies without republishing to app stores.
@@ -846,7 +846,7 @@ Real-time telemetry showing which app versions and platforms each active user is
 
 <!-- SCREENSHOT:AD10 -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad10-web.png" alt="AD10 — AI Profiles & Configuration" width="100%">
+  <img src="./images/walkthrough/admin/ad10-web.png" alt="AD10 - AI Profiles & Configuration" width="100%">
 </p>
 
 Operational governance over AI models and system prompts: configure DeepSeek and Google Gemini providers, temperature parameters, context token limits, output token limits, and role prompts with full RBAC protection.
@@ -855,7 +855,7 @@ Operational governance over AI models and system prompts: configure DeepSeek and
 
 <!-- SCREENSHOT:AD11 -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad11-web.png" alt="AD11 — AI Runs & Execution Telemetry" width="100%">
+  <img src="./images/walkthrough/admin/ad11-web.png" alt="AD11 - AI Runs & Execution Telemetry" width="100%">
 </p>
 
 Deep observability into every generative execution: end-to-end latency timing, prompt and completion token counts, input characters, error messages, user associations, and diagnostic inspect views.
@@ -870,7 +870,7 @@ Core stores application versions and user-version snapshots. Mobile checks the c
 
 <!-- SCREENSHOT:V01 -->
 <p align="center">
-  <img src="./images/walkthrough/versions/v01-mobile.png" alt="V01 Mobile — optional app update" width="34%">
+  <img src="./images/walkthrough/versions/v01-mobile.png" alt="V01 Mobile - optional app update" width="34%">
 </p>
 
 A skippable update allows the user to continue and opens the configured store URL when accepted.
@@ -879,7 +879,7 @@ A skippable update allows the user to continue and opens the configured store UR
 
 <!-- SCREENSHOT:V02 -->
 <p align="center">
-  <img src="./images/walkthrough/versions/v02-mobile.png" alt="V02 Mobile — forced app update" width="34%">
+  <img src="./images/walkthrough/versions/v02-mobile.png" alt="V02 Mobile - forced app update" width="34%">
 </p>
 
 A forced update keeps the user on splash and removes the “Later” path. The decision comes from Core, so release policy is not hard-coded into a shipped client.
@@ -906,9 +906,9 @@ Web and Mobile use separate Firebase streams in one shared GA4 property and emit
 
 Every event includes a platform dimension (`web`, `android`, `ios`). Authentication uses the opaque RexOne user ID; personal email is not sent to Firebase Analytics.
 
-<!-- SCREENSHOT:T01 — Firebase Analytics cross-platform telemetry dashboard -->
+<!-- SCREENSHOT:T01 - Firebase Analytics cross-platform telemetry dashboard -->
 <p align="center">
-  <img src="./images/walkthrough/telemetry/t01-telemetry.png" alt="T01 — Firebase Analytics cross-platform telemetry dashboard" width="100%">
+  <img src="./images/walkthrough/telemetry/t01-telemetry.png" alt="T01 - Firebase Analytics cross-platform telemetry dashboard" width="100%">
 </p>
 
 The Firebase Analytics dashboard verifies live cross-platform ingestion of user telemetry events across Web and Mobile, aggregating active user traffic, platform distribution, retention, and lifecycle events under anonymous, privacy-compliant user identifiers.
@@ -919,9 +919,9 @@ Web captures React boundary failures and global browser/runtime errors. Mobile c
 
 Captured context includes message, stack trace, platform/device/browser context, app version, route/URL, severity, and safe storage metadata.
 
-<!-- SCREENSHOT:T02 — client logs -->
+<!-- SCREENSHOT:T02 - client logs -->
 <p align="center">
-  <img src="./images/walkthrough/admin/ad-logs-web.png" alt="T02 — client error logs in admin" width="100%">
+  <img src="./images/walkthrough/admin/ad-logs-web.png" alt="T02 - client error logs in admin" width="100%">
 </p>
 
 This gives the backend one place to inspect failures originating outside Rails itself.
@@ -939,68 +939,68 @@ Accessible on `http://localhost:3000` via authorized administrative credentials,
 | `/admin`       | Administrate                | Server-rendered back-office resource inspection |
 | `/admin/pulse` | Rails Pulse                 | Request, SQL/query, route and job performance   |
 | `/admin/red`   | Rails Error Dashboard (RED) | Backend exception investigation and diagnostics |
-| `/admin/queue` | Solid Web UI — Queue        | Solid Queue inspection/control                  |
-| `/admin/cache` | Solid Web UI — Cache        | Solid Cache inspection                          |
-| `/admin/cable`    | Solid Web UI — Cable        | Solid Cable activity                            |
+| `/admin/queue` | Solid Web UI - Queue        | Solid Queue inspection/control                  |
+| `/admin/cache` | Solid Web UI - Cache        | Solid Cache inspection                          |
+| `/admin/cable`    | Solid Web UI - Cable        | Solid Cable activity                            |
 | `/admin/api-docs` | Rswag / Swagger UI          | Interactive OpenAPI documentation               |
 | `/up`             | Rails health endpoint       | Application health check                        |
 
-## 13.1 Administrate — server back office
+## 13.1 Administrate - server back office
 
 <!-- SCREENSHOT:O01 -->
 <p align="center">
-  <img src="./images/walkthrough/operations/o01-administrate.png" alt="O01 — Administrate dashboard" width="100%">
+  <img src="./images/walkthrough/operations/o01-administrate.png" alt="O01 - Administrate dashboard" width="100%">
 </p>
 
 Administrate provides a conventional server-rendered administrative surface close to Rails and the data model. It complements the richer React admin portal: one is a server-side operational back office; the other is the client-facing administration experience built on `/v1/admin/*`.
 
 **Open-source credit:** [thoughtbot/administrate](https://github.com/thoughtbot/administrate)
 
-## 13.2 Rails Pulse — performance visibility
+## 13.2 Rails Pulse - performance visibility
 
 <!-- SCREENSHOT:O02 -->
 <p align="center">
-  <img src="./images/walkthrough/operations/o02-pulse.png" alt="O02 — Rails Pulse dashboard" width="100%">
+  <img src="./images/walkthrough/operations/o02-pulse.png" alt="O02 - Rails Pulse dashboard" width="100%">
 </p>
 
 Rails Pulse is self-hosted inside the Rails application and is used for performance visibility such as slow requests, SQL/query behavior, background jobs, and related performance debugging.
 
 **Open-source credit:** [railspulse-org/rails_pulse](https://github.com/railspulse-org/rails_pulse)
 
-## 13.3 RED — Rails Error Dashboard
+## 13.3 RED - Rails Error Dashboard
 
 <!-- SCREENSHOT:O03 -->
 <p align="center">
-  <img src="./images/walkthrough/operations/o03-red.png" alt="O03 — Rails Error Dashboard" width="100%">
+  <img src="./images/walkthrough/operations/o03-red.png" alt="O03 - Rails Error Dashboard" width="100%">
 </p>
 
 RED gives RexOne a self-hosted Rails failure-investigation surface rather than requiring production error context to leave the application infrastructure. It groups and investigates exceptions with Rails-specific context.
 
 **Open-source credit:** [AnjanJ/rails_error_dashboard](https://github.com/AnjanJ/rails_error_dashboard), created and maintained by Anjan Jagirdar with community contributors.
 
-## 13.4 Solid Web UI — Queue
+## 13.4 Solid Web UI - Queue
 
 <!-- SCREENSHOT:O04 -->
 <p align="center">
-  <img src="./images/walkthrough/operations/o04-solid-queue.png" alt="O04 — Solid Web UI Queue dashboard" width="100%">
+  <img src="./images/walkthrough/operations/o04-solid-queue.png" alt="O04 - Solid Web UI Queue dashboard" width="100%">
 </p>
 
 The queue dashboard exposes Solid Queue jobs, statuses, processes, recurring tasks, and operational controls such as retry/discard and queue pause/resume where supported.
 
-## 13.5 Solid Web UI — Cache
+## 13.5 Solid Web UI - Cache
 
 <!-- SCREENSHOT:O05 -->
 <p align="center">
-  <img src="./images/walkthrough/operations/o05-solid-cache.png" alt="O05 — Solid Web UI Cache dashboard" width="100%">
+  <img src="./images/walkthrough/operations/o05-solid-cache.png" alt="O05 - Solid Web UI Cache dashboard" width="100%">
 </p>
 
 The cache dashboard exposes entry/size statistics, entry browsing, and cache clearing for Solid Cache.
 
-## 13.6 Solid Web UI — Cable
+## 13.6 Solid Web UI - Cable
 
 <!-- SCREENSHOT:O06 -->
 <p align="center">
-  <img src="./images/walkthrough/operations/o06-solid-cable.png" alt="O06 — Solid Web UI Cable dashboard" width="100%">
+  <img src="./images/walkthrough/operations/o06-solid-cable.png" alt="O06 - Solid Web UI Cable dashboard" width="100%">
 </p>
 
 The cable dashboard exposes message/channel activity, volume, and retention behavior for Solid Cable.
@@ -1011,7 +1011,7 @@ The cable dashboard exposes message/channel activity, volume, and retention beha
 
 <!-- SCREENSHOT:O07 -->
 <p align="center">
-  <img src="./images/walkthrough/operations/o07-swagger.png" alt="O07 — Swagger/OpenAPI API docs" width="100%">
+  <img src="./images/walkthrough/operations/o07-swagger.png" alt="O07 - Swagger/OpenAPI API docs" width="100%">
 </p>
 
 `/admin/api-docs` makes the HTTP contract inspectable and testable instead of requiring developers to reverse-engineer routes from client code.
@@ -1083,20 +1083,20 @@ This matters because a production foundation needs a plan not only for **creatin
 
 ## 16.1 Localization
 
-<!-- SCREENSHOT:L01 — same feature in alternate locale -->
+<!-- SCREENSHOT:L01 - same feature in alternate locale -->
 <p>
-  <img src="./images/walkthrough/localization/l01-web.png" alt="L01 Web — localized UI" width="73%">
-  <img src="./images/walkthrough/localization/l01-mobile.png" alt="L01 Mobile — localized UI" width="25%">
+  <img src="./images/walkthrough/localization/l01-web.png" alt="L01 Web - localized UI" width="73%">
+  <img src="./images/walkthrough/localization/l01-mobile.png" alt="L01 Mobile - localized UI" width="25%">
 </p>
 
 Web currently organizes English, Spanish, and Burmese resources. Mobile provides English and Burmese with dynamic runtime switching. Both clients send locale information to Core so server-generated user-facing responses can align with the current client language.
 
 ## 16.2 Shared design discipline
 
-<!-- SCREENSHOT:L02 — Figma design system and token specification placeholder -->
+<!-- SCREENSHOT:L02 - Figma design system and token specification placeholder -->
 <p>
-  <img src="./images/walkthrough/design/l02-web.png" alt="L02 Web — Figma design system specification placeholder" width="73%">
-  <img src="./images/walkthrough/design/l02-mobile.png" alt="L02 Mobile — Figma design system specification placeholder" width="25%">
+  <img src="./images/walkthrough/design/l02-web.png" alt="L02 Web - Figma design system specification placeholder" width="73%">
+  <img src="./images/walkthrough/design/l02-mobile.png" alt="L02 Mobile - Figma design system specification placeholder" width="25%">
 </p>
 
 RexOne Web centralizes typography, color, spacing, radius, motion, inputs, dialogs, buttons, media primitives, navigation, and themes under its design layer (`src/design/`).
@@ -1162,9 +1162,9 @@ RexOne treats the three repositories as one ecosystem but tests them in their na
 - On-device integration/E2E tests through `integration_test` and Flutter Driver tooling.
 - Authentication journeys on iOS Simulator or Android Emulator.
 
-<!-- SCREENSHOT:Q01 — Unified Ecosystem Test & Quality Telemetry Matrix -->
+<!-- SCREENSHOT:Q01 - Unified Ecosystem Test & Quality Telemetry Matrix -->
 <p align="center">
-  <img src="./images/walkthrough/quality/q01-tests.png" alt="Q01 — Unified Ecosystem Test Suite & Quality Verification Matrix" width="100%">
+  <img src="./images/walkthrough/quality/q01-tests.png" alt="Q01 - Unified Ecosystem Test Suite & Quality Verification Matrix" width="100%">
 </p>
 
 The automated test matrix validates contract integrity and end-to-end functionality across all layers: **842 passing RSpec examples** in Core Backend spanning 106 spec files, **142 passing Playwright and Vitest tests** in Web Frontend with 0 memory leaks, and **48 passing GetX/Patrol unit and widget tests** in Mobile Native.
@@ -1219,7 +1219,7 @@ The UI architecture is strictly decoupled from business contracts:
    - **Modular Layout**: Easily swapped or restyled without modifying domain modules (`modules/auth`, `modules/payment`, `modules/ai`, `modules/admin`).
    - **Design Guidelines**: To apply a new corporate brand guideline, developers simply adjust the design tokens and components in the `design/` folder.
 
-Basically, just touch the **rebrand script** and the **design folder** — the entire multi-platform product can be rebranded easily.
+Basically, just touch the **rebrand script** and the **design folder** - the entire multi-platform product can be rebranded easily.
 
 ---
 
@@ -1341,9 +1341,9 @@ Working checklist and file index of all visual assets integrated across this wal
 | O01     | Operations     | `docs/images/walkthrough/operations/o01-administrate.png`     | Rails Administrate Back Office               | Captured |
 | O02     | Operations     | `docs/images/walkthrough/operations/o02-pulse.png`            | Rails Pulse Performance Monitor              | Captured |
 | O03     | Operations     | `docs/images/walkthrough/operations/o03-red.png`              | Rails Error Dashboard (RED)                  | Captured |
-| O04     | Operations     | `docs/images/walkthrough/operations/o04-solid-queue.png`      | Solid Web UI — Queue                         | Captured |
-| O05     | Operations     | `docs/images/walkthrough/operations/o05-solid-cache.png`      | Solid Web UI — Cache                         | Captured |
-| O06     | Operations     | `docs/images/walkthrough/operations/o06-solid-cable.png`      | Solid Web UI — Cable                         | Captured |
+| O04     | Operations     | `docs/images/walkthrough/operations/o04-solid-queue.png`      | Solid Web UI - Queue                         | Captured |
+| O05     | Operations     | `docs/images/walkthrough/operations/o05-solid-cache.png`      | Solid Web UI - Cache                         | Captured |
+| O06     | Operations     | `docs/images/walkthrough/operations/o06-solid-cable.png`      | Solid Web UI - Cable                         | Captured |
 | O07     | Operations     | `docs/images/walkthrough/operations/o07-swagger.png`          | Rswag OpenAPI Documentation                  | Captured |
 
 All 75 visual artifacts are captured at 2x retina density or user-provided fidelity and stored under `docs/images/walkthrough/`.

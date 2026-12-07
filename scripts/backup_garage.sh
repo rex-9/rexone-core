@@ -1,5 +1,5 @@
 #!/bin/bash
-# scripts/backup_garage.sh — Automated Garage S3 Storage Backup Script
+# scripts/backup_garage.sh - Automated Garage S3 Storage Backup Script
 set -euo pipefail
 
 BACKUP_DIR="${BACKUP_DIR:-./backups/garage}"

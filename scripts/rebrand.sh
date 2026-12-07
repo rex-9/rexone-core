@@ -351,7 +351,7 @@ if [ -n "$WEB_DIR" ] && [ -d "$WEB_DIR" ]; then
   # RexOne SEO (index.html metadata/Schema.org, robots.txt, sitemap.xml, llms.txt, llms-full.txt)
   # is intentionally excluded from rebrand automation to keep RexOne as the sovereign foundation
   # architecture product. Downstream derivative products (e.g. MeritMoon) must define their own
-  # product-specific SEO, metadata, and landing architecture — it is 100% developer responsibility.
+  # product-specific SEO, metadata, and landing architecture - it is 100% developer responsibility.
   echo "  ℹ️  Web Note: SEO & AI Discovery assets (index.html, robots.txt, sitemap.xml, llms.txt, llms-full.txt) are intentionally left untouched. RexOne is the foundation architecture product; product SEO is developer responsibility."
 
   # Update package.json

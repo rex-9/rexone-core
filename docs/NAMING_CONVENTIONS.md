@@ -70,7 +70,7 @@ Bucket names must strictly follow **kebab-case** (or flat lowercase).
 ## 5. Web Client (React + Vite) Standard
 
 - **`package.json` `name`**: `<kebab>-web` *(e.g. `pulse-flow-web`)*
-- **Browser Title**: `<Title> Web` or `<Title> — Product Foundation` *(e.g. `Pulse Flow — Product Foundation`)*
+- **Browser Title**: `<Title> Web` or `<Title> - Product Foundation` *(e.g. `Pulse Flow - Product Foundation`)*
 - **`VITE_REACT_APP_NAME`**: `<Title>` *(e.g. `Pulse Flow`)*
 - **Default Domains**: `https://<flat>.me` and `https://api.<flat>.me`
 

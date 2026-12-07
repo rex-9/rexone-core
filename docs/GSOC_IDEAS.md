@@ -1,4 +1,4 @@
-# Google Summer of Code (GSoC) — Project Ideas Catalog
+# Google Summer of Code (GSoC) - Project Ideas Catalog
 
 Welcome to the **RexOne Ecosystem Google Summer of Code (GSoC)** project ideas catalog! 🌍
 

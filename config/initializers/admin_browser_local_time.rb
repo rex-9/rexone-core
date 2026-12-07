@@ -31,7 +31,7 @@ module AdminBrowserLocalTime
     include TimeTag
 
     def short_time(time)
-      return "—" if time.nil?
+      return "-" if time.nil?
 
       admin_local_time_tag(time)
     end

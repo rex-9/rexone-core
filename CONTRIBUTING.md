@@ -5,7 +5,7 @@ First off, thank you for considering contributing to RexOne! 🚀
 RexOne is a unified cross-platform product engineering foundation spanning **Rails 8 API (`rexone-core`)**, **React 19 Web (`rexone-web`)**, and **Flutter Mobile (`rexone_mobile`)**. 
 
 Our engineering culture is governed by **Discipline-Driven Development (DDD)**:
-> *"Start from One. Not from Zero." — Build software with rigorous architectural boundaries, deterministic contracts, verified tests, and zero unmaintainable "vibe-coding" debt.*
+> *"Start from One. Not from Zero." - Build software with rigorous architectural boundaries, deterministic contracts, verified tests, and zero unmaintainable "vibe-coding" debt.*
 
 ---
 
@@ -16,7 +16,7 @@ Before writing any code, every contributor (human engineer or AI coding agent) m
 2. **[`AGENTS.md`](AGENTS.md)**: Development guidelines and strict operational guardrails.
 3. **[`docs/AI_CONTRIBUTION_POLICY.md`](docs/AI_CONTRIBUTION_POLICY.md)**: Mandatory rules for AI-assisted code contributions.
 
-> **Law U1 (Primacy of the Law)**: If existing code violates or deviates from `LAW.md`, the code is wrong — fix the code. `LAW.md` takes non-negotiable first priority.
+> **Law U1 (Primacy of the Law)**: If existing code violates or deviates from `LAW.md`, the code is wrong - fix the code. `LAW.md` takes non-negotiable first priority.
 
 ---
 

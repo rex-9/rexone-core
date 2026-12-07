@@ -1,5 +1,5 @@
 #!/bin/bash
-# scripts/backup_db.sh — Automated PostgreSQL Database Backup Script
+# scripts/backup_db.sh - Automated PostgreSQL Database Backup Script
 set -euo pipefail
 
 BACKUP_DIR="${BACKUP_DIR:-./backups/db}"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# RexOne — Safe VPS Production Maintenance & Cleanup Script (Coolify Compatible)
+# RexOne - Safe VPS Production Maintenance & Cleanup Script (Coolify Compatible)
 #
 # Usage:
 #   ./scripts/vps_cleanup.sh [-y|--yes|--force]

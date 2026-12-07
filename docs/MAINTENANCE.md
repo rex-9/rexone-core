@@ -68,7 +68,7 @@ Solid Queue and Solid Cache use PostgreSQL tables instead of Redis. Their retent
 
 ---
 
-## 4. AI Runs Telemetry (`Ai::Run` — 90 Days Retention)
+## 4. AI Runs Telemetry (`Ai::Run` - 90 Days Retention)
 
 The AI Control Plane records every LLM prompt, completion, token breakdown, and error in `ai_runs` (accessible at `/admin/ai/runs`).
 

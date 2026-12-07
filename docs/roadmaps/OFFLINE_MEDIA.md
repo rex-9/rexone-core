@@ -23,7 +23,7 @@ MediaStore/
 shared/public storage
 ```
 
-The bytes still exist physically on the device — offline playback requires that — but the file remains application-private and is only surfaced through RexOne.
+The bytes still exist physically on the device - offline playback requires that - but the file remains application-private and is only surfaced through RexOne.
 
 ### Core rule
 
@@ -472,7 +472,7 @@ Private storage already hides normal browsing, but opaque names reduce accidenta
 
 ---
 
-## 16. Backup exclusion — required
+## 16. Backup exclusion - required
 
 Downloaded media is re-downloadable and may be large.
 
@@ -1533,7 +1533,7 @@ Do not validate this feature using only tiny fixtures.
 
 # IMPLEMENTATION ORDER
 
-## Phase 0 — policy
+## Phase 0 - policy
 
 Decide:
 
@@ -1548,7 +1548,7 @@ Decide:
 
 ---
 
-## Phase 1 — Core offline grant
+## Phase 1 - Core offline grant
 
 Implement:
 
@@ -1565,7 +1565,7 @@ Implement:
 
 ---
 
-## Phase 2 — private storage
+## Phase 2 - private storage
 
 Implement:
 
@@ -1581,7 +1581,7 @@ Implement:
 
 ---
 
-## Phase 3 — downloader
+## Phase 3 - downloader
 
 Implement:
 
@@ -1597,7 +1597,7 @@ Implement:
 
 ---
 
-## Phase 4 — playback resolver
+## Phase 4 - playback resolver
 
 Implement:
 
@@ -1610,7 +1610,7 @@ otherwise → online progressive source
 
 ---
 
-## Phase 5 — expiry/account isolation
+## Phase 5 - expiry/account isolation
 
 Implement:
 
@@ -1625,7 +1625,7 @@ Implement:
 
 ---
 
-## Phase 6 — Offline Downloads UI
+## Phase 6 - Offline Downloads UI
 
 Implement:
 
@@ -1641,7 +1641,7 @@ Implement:
 
 ---
 
-## Phase 7 — resume
+## Phase 7 - resume
 
 Recommended for large video:
 
@@ -1654,7 +1654,7 @@ Recommended for large video:
 
 ---
 
-## Phase 8 — hardening
+## Phase 8 - hardening
 
 Verify:
 

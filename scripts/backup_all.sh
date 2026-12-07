@@ -1,5 +1,5 @@
 #!/bin/bash
-# scripts/backup_all.sh — Unified Database & Garage Storage Backup Runner
+# scripts/backup_all.sh - Unified Database & Garage Storage Backup Runner
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

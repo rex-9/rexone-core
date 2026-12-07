@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# RexOne Core — Docker System & Resource Cleanup Script
+# RexOne Core - Docker System & Resource Cleanup Script
 #
 # Usage:
 #   ./scripts/docker_clean.sh [-y|--force] [--volumes]

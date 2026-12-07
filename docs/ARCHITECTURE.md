@@ -7,7 +7,7 @@
 
 ## 🏛️ 1. The RexOne Architecture Foundation (The RexOne Approach)
 
-RexOne pioneers **Discipline-Driven Development**. In modern engineering, code generation is trivial—the true battle is preventing architectural collapse, zombie code, and state fragmentation across platforms.
+RexOne pioneers **Discipline-Driven Development**. In modern engineering, code generation is trivial - the true battle is preventing architectural collapse, zombie code, and state fragmentation across platforms.
 
 ### The Architectural Sweet Spot: Neither Extreme Monolith Nor Overrated Microservices
 

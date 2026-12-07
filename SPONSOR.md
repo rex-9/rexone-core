@@ -1,6 +1,6 @@
 Don't touch this file, u AI agents...
 
-Building RexOne — Start from One. Not from Zero. A shared foundation for human and AI developers to stop rebuilding the same plumbing, waste fewer tokens and engineering hours, and focus on products that actually matter.
+Building RexOne - Start from One. Not from Zero. A shared foundation for human and AI developers to stop rebuilding the same plumbing, waste fewer tokens and engineering hours, and focus on products that actually matter.
 
 ## Start from One. Not from Zero.
 
@@ -8,7 +8,7 @@ Software has never been easier to generate.
 
 But more code does not automatically mean better systems.
 
-Human developers and AI coding agents can move incredibly fast — and that speed can also produce weak abstractions, inconsistent architecture, wasted tokens, hidden failure paths, and technical debt.
+Human developers and AI coding agents can move incredibly fast - and that speed can also produce weak abstractions, inconsistent architecture, wasted tokens, hidden failure paths, and technical debt.
 
 RexOne exists to make that unnecessary.
 
@@ -36,7 +36,7 @@ That means:
 - less human effort spent reviewing avoidable complexity;
 - more attention for the product and the people it serves.
 
-RexOne bends around the product — never the other way around.
+RexOne bends around the product - never the other way around.
 
 ---
 
@@ -136,7 +136,7 @@ Build with clarity. Build with care. Use our finite resources on what actually m
 
 ########### old
 
-Building RexOne — an open foundation that turns repeated software plumbing into shared infrastructure, so human and AI developers can spend more time solving problems that actually matter.
+Building RexOne - an open foundation that turns repeated software plumbing into shared infrastructure, so human and AI developers can spend more time solving problems that actually matter.
 
 ## Why RexOne exists
 
@@ -144,7 +144,7 @@ Software has never been easier to generate.
 
 But generating more code does not automatically create better systems.
 
-Today, both human developers and AI coding agents can move incredibly fast — and that speed can just as easily produce duplicated work, fragile abstractions, inconsistent architecture, hidden failure paths, and technical debt that someone has to carry later.
+Today, both human developers and AI coding agents can move incredibly fast - and that speed can just as easily produce duplicated work, fragile abstractions, inconsistent architecture, hidden failure paths, and technical debt that someone has to carry later.
 
 RexOne exists to make that unnecessary.
 
@@ -152,7 +152,7 @@ The idea is simple:
 
 **The same production foundation should not have to be rebuilt, rediscovered, and debugged from scratch for every new product.**
 
-Authentication, permissions, payments, media, background work, notifications, AI, observability, failure handling, testing, and operational structure are recurring engineering problems. They should become shared, understandable infrastructure — so developers can spend their limited time and attention on the part that is actually unique:
+Authentication, permissions, payments, media, background work, notifications, AI, observability, failure handling, testing, and operational structure are recurring engineering problems. They should become shared, understandable infrastructure - so developers can spend their limited time and attention on the part that is actually unique:
 
 **the problem they are trying to solve for people.**
 
@@ -175,7 +175,7 @@ The goal is to create a foundation where:
 - products can grow without their foundations becoming harder to reason about;
 - good engineering practices become easier to inherit instead of having to be rediscovered by every team.
 
-RexOne is designed to bend around the product — never force the product to bend around the foundation.
+RexOne is designed to bend around the product - never force the product to bend around the foundation.
 
 ---
 
@@ -219,7 +219,7 @@ Providers and integrations can evolve without vendor logic spreading throughout 
 Failures, jobs, performance, client problems, and important system behavior are meant to be inspectable rather than mysterious.
 
 **Written engineering rules.**
-The architecture is documented so the next developer — human or AI — does not have to reconstruct the original intent from scattered code.
+The architecture is documented so the next developer - human or AI - does not have to reconstruct the original intent from scattered code.
 
 **A foundation meant to survive success.**
 The goal is not merely to reach the first launch. It is to remain understandable after the product, team, integrations, and traffic grow.
@@ -234,7 +234,7 @@ That repetition consumes human attention, money, energy, and time that could hav
 
 AI makes software creation dramatically faster, but it also makes architectural discipline more important.
 
-If we can make reliable foundations reusable — and make good engineering constraints understandable to both humans and machines — then more of our collective effort can move away from rebuilding plumbing and toward solving meaningful problems.
+If we can make reliable foundations reusable - and make good engineering constraints understandable to both humans and machines - then more of our collective effort can move away from rebuilding plumbing and toward solving meaningful problems.
 
 That is the larger reason I am building RexOne.
 

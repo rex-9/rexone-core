@@ -49,7 +49,7 @@ In the root of the Core repository, edit `brand.config.json` (or copy one of the
   },
   "web": {
     "appName": "Nova Web",
-    "title": "Nova — Next-Gen Platform",
+    "title": "Nova - Next-Gen Platform",
     "shortName": "Nova"
   },
   "core": {

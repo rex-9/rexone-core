@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# RexOne Core — Development Database Reset Script
+# RexOne Core - Development Database Reset Script
 #
 # Usage:
 #   ./scripts/db_reset.sh [-y|--force]

@@ -5,7 +5,7 @@
 1. **Supreme Primacy of the Law (`LAW.md`)**:
    - `LAW.md` is the non-negotiable constitutional framework and takes **ABSOLUTE FIRST PRIORITY** over existing code, implementation conveniences, or external assumptions.
    - **NEVER modify, bend, or "fix" `LAW.md` to accommodate non-compliant code.**
-   - If existing code violates or deviates from `LAW.md`, **THE CODE IS WRONG — FIX THE CODE.**
+   - If existing code violates or deviates from `LAW.md`, **THE CODE IS WRONG - FIX THE CODE.**
    - `LAW.md` may ONLY be adjusted when the project creator (Rex) explicitly decrees a constitutional law change.
 
 2. **Omnipresent Documentation Synchronization (`docs/SCHEMA.md`, `README.md`, `ECOSYSTEM.md`)**:
@@ -46,3 +46,7 @@
      - **Opacity modifier**: Use shorthand percentage scale (`bg-white/4`, `hover:bg-white/8`), NEVER arbitrary decimal opacity (`bg-white/[0.04]`, `hover:bg-white/[0.08]`).
      - **Spacing scale (`1` = `4px` / `0.25rem`)**: Use native numeric spacing scale (`min-w-45`, `w-100`, `max-h-75`), NEVER arbitrary pixel equivalents (`min-w-[180px]`, `w-[400px]`, `max-h-[300px]`).
      - **Tailwind v4 utility names**: Use `shrink-0` (not `flex-shrink-0`), `grow` (not `flex-grow`), and `bg-linear-to-*` (not `bg-gradient-to-*`).
+
+9. **Zero Em-Dashes (No AI Punctuation)**:
+   - NEVER use the Unicode em-dash character (U+2014) in written code, comments, UI copy, locales, tests, or documentation (do not modify auto-generated files, schemas, or migrations for this).
+   - Use standard keyboard punctuation instead: a regular hyphen (`-` or ` - `), comma, colon, or parentheses.

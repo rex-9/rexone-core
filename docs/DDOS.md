@@ -14,18 +14,18 @@ Use four defensive layers:
 ```text
 Internet
    ↓
-Cloudflare — absorbs network/HTTP floods, WAF, bots, edge rate limits
+Cloudflare - absorbs network/HTTP floods, WAF, bots, edge rate limits
    ↓
-Coolify/Traefik — connection limits and request-size limits
+Coolify/Traefik - connection limits and request-size limits
    ↓
-Rack Attack — endpoint-specific and account-aware limits
+Rack Attack - endpoint-specific and account-aware limits
    ↓
-Rails/Puma — bounded threads, queues, timeouts, database pools
+Rails/Puma - bounded threads, queues, timeouts, database pools
 ```
 
 ## 1. Put every public hostname behind Cloudflare
 
-Add your domain to Cloudflare and ensure these DNS records are proxied—the orange cloud:
+Add your domain to Cloudflare and ensure these DNS records are proxied - the orange cloud:
 
 - `app.example.com` → RexOne Web
 - `api.example.com` → RexOne Core
@@ -143,7 +143,7 @@ These are expensive and should have stricter account-based server limits in addi
 
 - `/v1/ai/*`: perhaps 30 requests/minute
 - `/v1/speech/*`: perhaps 10 requests/minute
-- Enforce user quotas inside Rails—not solely by IP, because many legitimate mobile users can share one carrier IP.
+- Enforce user quotas inside Rails - not solely by IP, because many legitimate mobile users can share one carrier IP.
 
 Cloudflare documents rate-limit rules specifically for login and API abuse prevention. [Cloudflare rate-limiting rules](https://developers.cloudflare.com/waf/rate-limiting-rules/)
 
@@ -197,7 +197,7 @@ Your videos currently permit large files, so avoid a buffering middleware that m
 
 ## 5. Make Rack Attack proxy-aware
 
-Once Cloudflare and Traefik are in front, verify that `req.ip` is the actual client IP—not Cloudflare or Traefik’s IP.
+Once Cloudflare and Traefik are in front, verify that `req.ip` is the actual client IP - not Cloudflare or Traefik’s IP.
 
 If every request appears to originate from one proxy IP, the first ten sign-in attempts across all users could throttle everyone.
 

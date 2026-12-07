@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# RexOne Core — Enter API Container Shell / Exec
+# RexOne Core - Enter API Container Shell / Exec
 #
 # Usage:
 #   ./scripts/enter_api.sh           # Opens interactive bash shell

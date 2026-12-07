@@ -2,7 +2,7 @@ require "administrate/base_dashboard"
 
 class Client::VersionDashboard < Administrate::BaseDashboard
   def display_resource(version)
-    "#{version.number} — #{version.title}"
+    "#{version.number} - #{version.title}"
   end
 
   ATTRIBUTE_TYPES = {

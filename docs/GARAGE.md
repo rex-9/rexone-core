@@ -139,7 +139,7 @@ Garage generates unique, cryptographically random keys on-demand without requiri
 
 For browsing object storage, viewing thumbnails, and inspecting bucket hierarchies:
 
-#### 1. RexOne Web Admin (`/admin/assets`) — Built-In
+#### 1. RexOne Web Admin (`/admin/assets`) - Built-In
 
 - **URL**: [http://localhost:4000/admin/assets](http://localhost:4000/admin/assets) (Web) or [http://localhost:3000/admin/assets](http://localhost:3000/admin/assets) (API).
 - **Features**: Visual asset gallery, media player (audio/video), dimension and MIME metadata, underground compression metrics, and soft/hard delete lifecycle.
