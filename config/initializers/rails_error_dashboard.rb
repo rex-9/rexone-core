@@ -74,10 +74,9 @@ RailsErrorDashboard.configure do |config|
   # config.notification_email_recipients = ENV.fetch("ERROR_NOTIFICATION_EMAILS", "").split(",").map(&:strip)
   # config.notification_email_from = ENV.fetch("ERROR_NOTIFICATION_FROM", "errors@example.com")
 
-  # Discord Notifications - DISABLED
-  # To enable: Set config.enable_discord_notifications = true and configure webhook URL
-  config.enable_discord_notifications = false
-  # config.discord_webhook_url = ENV["DISCORD_WEBHOOK_URL"]
+  # Discord Notifications - Auto-enabled when DISCORD_WEBHOOK_URL is configured
+  config.enable_discord_notifications = AppConfig::DISCORD_WEBHOOK_URL.present?
+  config.discord_webhook_url = AppConfig::DISCORD_WEBHOOK_URL
 
   # PagerDuty Integration - DISABLED
   # To enable: Set config.enable_pagerduty_notifications = true and configure integration key

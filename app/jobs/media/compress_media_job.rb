@@ -73,7 +73,8 @@ module Media
       end
 
       count = @asset.increment_compression_count!
-      if count >= MediaConstants::MAX_COMPRESSION_PASSES
+      max_passes = MediaConstants.max_compression_passes
+      if count >= max_passes
         @asset.mark_optimal!
         broadcast_status_change(MediaConstants::Status::OPTIMAL)
       else
@@ -81,7 +82,7 @@ module Media
         broadcast_status_change(MediaConstants::Status::READY)
       end
 
-      Rails.logger.info("#{LOG_PREFIX} Completed for asset #{@asset.id} (pass #{count}/#{MediaConstants::MAX_COMPRESSION_PASSES})")
+      Rails.logger.info("#{LOG_PREFIX} Completed for asset #{@asset.id} (pass #{count}/#{max_passes})")
     end
 
     def compressor

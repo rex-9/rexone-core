@@ -59,9 +59,10 @@ class User < ApplicationRecord
   end
 
   def confirm_code(code)
+    confirm_window = SettingService.get(SettingConstants::Keys::AUTH_CONFIRM_CODE_WITHIN_SECONDS).to_i.seconds
     if confirmation_code == code &&
       confirmation_sent_at.present? &&
-      confirmation_sent_at > AppConfig::CONFIRM_CODE_WITHIN.ago
+      confirmation_sent_at > confirm_window.ago
       self.confirmation_code = nil
       confirm
     else
@@ -197,5 +198,9 @@ class User < ApplicationRecord
     rescue => e
       Rails.logger.warn("[User] Could not delete Stripe customer #{stripe_customer_id}: #{e.message}")
     end
+  end
+
+  def timeout_in
+    SettingService.get(SettingConstants::Keys::AUTH_SESSION_TIMEOUT_SECONDS).to_i.seconds
   end
 end

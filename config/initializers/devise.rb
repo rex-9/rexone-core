@@ -24,13 +24,8 @@ Devise.setup do |config|
   # Configure the e-mail address which will be shown in Devise::Mailer,
   # note that it will be overwritten if you use your own mailer class
   # with default "from" parameter.
-  config.mailer_sender = AppConfig::FROM_EMAIL
-
-  # Configure the class responsible to send e-mails.
-  # config.mailer = 'Devise::Mailer'
-
-  # Configure the parent class responsible to send e-mails.
-  # config.parent_mailer = 'ActionMailer::Base'
+  # Mailer sender and timeout defaults are synced from SettingConstants in to_prepare below.
+  config.parent_mailer = "ApplicationMailer"
 
   # ==> ORM configuration
   # Load and configure the ORM. Supports :active_record (default) and
@@ -188,7 +183,11 @@ Devise.setup do |config|
   # ==> Configuration for :timeoutable
   # The time you want to timeout the user session without activity. After this
   # time the user will be asked for credentials again. Default is 30 minutes.
-  config.timeout_in = AppConfig::SESSION_TIMEOUT
+  # Sync Devise defaults from autoloaded SettingConstants after Zeitwerk boots.
+  Rails.application.config.to_prepare do
+    Devise.mailer_sender = SettingConstants::REGISTRY_BY_KEY[SettingConstants::Keys::EMAIL_FROM_ADDRESS][:default_value]
+    Devise.timeout_in = SettingConstants::REGISTRY_BY_KEY[SettingConstants::Keys::AUTH_SESSION_TIMEOUT_SECONDS][:default_value].to_i.seconds
+  end
 
   # ==> Configuration for :lockable
   # Defines which strategy will be used to lock an account.
@@ -326,7 +325,7 @@ Devise.setup do |config|
     jwt.revocation_requests = [
       [ "DELETE", %r{^/signout$} ]
     ]
-    jwt.expiration_time = AppConfig::JWT_EXPIRATION
+    jwt.expiration_time = AppConfig::JWT_EXPIRATION.to_i
   end
 
   Warden::JWTAuth.configure do |jwt|

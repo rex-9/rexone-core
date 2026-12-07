@@ -14,11 +14,11 @@ module Ai
       end
 
       def base_url
-        AppConfig::ANTHROPIC_BASE_URL
+        SettingService.get(SettingConstants::Keys::AI_ANTHROPIC_BASE_URL)
       end
 
       def default_model
-        AppConfig::ANTHROPIC_MODEL
+        SettingService.get(SettingConstants::Keys::AI_ANTHROPIC_MODEL)
       end
     end
   end

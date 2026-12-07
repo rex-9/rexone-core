@@ -47,21 +47,14 @@ Use:
 
 This is the most important part. If attackers discover the VPS IP and port `3000`, they can bypass Cloudflare completely.
 
-Your production Compose currently publishes Rails publicly:
-
-```yaml
-ports:
-  - "${RAILS_PORT_MAP:-3000:3000}"
-```
-
-For Coolify, Rails should normally be reachable only through its internal Docker network and Traefik. Prefer:
+Production Compose exposes Rails (`expose: ["3000"]`) and Garage (`expose: ["3100", "3101"]`) strictly on the internal Docker network so Traefik is the only HTTP ingress:
 
 ```yaml
 expose:
   - "3000"
 ```
 
-Do the same for Garage unless its raw S3 endpoint genuinely needs direct public access.
+Never map host `ports:` (e.g. `3000:3000`, `3100:3100`, `5432:5432`) in production because Docker `iptables` rules bypass UFW.
 
 At the VPS firewall:
 
@@ -319,14 +312,14 @@ If legitimate users are blocked:
 Do these first:
 
 1. Proxy the API through Cloudflare.
-2. Remove direct public access to ports `3000`, `3101`, and `5432`.
+2. Keep direct host port mappings disabled so ports `3000`, `3100`, `3101`, `5432`, and `8000` are never publicly reachable.
 3. Confirm Rails sees the real client IP.
 4. Add Cloudflare rules for sign-in, password, client logs, AI, and speech.
 5. Add Traefik in-flight and body-size limits.
 6. Add user-based Rack Attack limits for expensive endpoints.
 7. Move large uploads to presigned direct-to-Garage uploads.
 
-The biggest immediate risk in the current Compose configuration is the public `3000:3000` port mapping. If that port is externally reachable, Cloudflare protection can be bypassed entirely.
+Also verify that Cloudflare Free's 100 MB single-request upload limit matches your S3 upload flow (keep `s3.<domain>` DNS-only if direct >100 MB media uploads are enabled).
 
 ## References
 

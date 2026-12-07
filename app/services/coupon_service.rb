@@ -163,7 +163,8 @@ class CouponService
     end
 
     def create_batch!(base_attributes:, count:, prefix:)
-      max_batch_limit = AppConfig::PAYMENT_BATCH_COUPON_LIMIT.positive? ? AppConfig::PAYMENT_BATCH_COUPON_LIMIT : PaymentConstants::Batch::MAX_COUPONS
+      configured_limit = SettingService.get(SettingConstants::Keys::PAYMENT_BATCH_COUPON_LIMIT).to_i
+      max_batch_limit = configured_limit.positive? ? configured_limit : PaymentConstants::Batch::MAX_COUPONS
 
       resolved_count = count.to_i
       resolved_count = 10 if resolved_count <= 0

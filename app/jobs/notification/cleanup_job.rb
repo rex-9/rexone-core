@@ -3,13 +3,13 @@ class Notification::CleanupJob < ApplicationJob
   queue_as :default
 
   def perform
-    read_cutoff = AppConfig::NOTIFICATION_READ_RETENTION_DAYS.days.ago
-    unread_cutoff = AppConfig::NOTIFICATION_UNREAD_RETENTION_DAYS.days.ago
-    discarded_cutoff = AppConfig::NOTIFICATION_DISCARDED_RETENTION_DAYS.days.ago
+    read_cutoff = SettingService.get(SettingConstants::Keys::NOTIFICATION_READ_RETENTION_DAYS).days.ago
+    unread_cutoff = SettingService.get(SettingConstants::Keys::NOTIFICATION_UNREAD_RETENTION_DAYS).days.ago
+    discarded_cutoff = SettingService.get(SettingConstants::Keys::NOTIFICATION_DISCARDED_RETENTION_DAYS).days.ago
 
     # 1. Purge soft-deleted / discarded notifications older than 7 days
-    discarded_count = UserNotification.unscoped
-                                      .where.not(discarded_at: nil)
+    discarded_count = UserNotification.with_discarded
+                                      .discarded
                                       .where("discarded_at < ?", discarded_cutoff)
                                       .delete_all
 

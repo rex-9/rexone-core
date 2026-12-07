@@ -434,6 +434,13 @@ module Openapi
           admin_notes: { type: :string, nullable: true }
         )
       ),
+      admin_setting_update_request: object(
+        required: [ :setting ],
+        setting: object(
+          required: [ :value ],
+          value: { type: :string, description: "New setting value encoded as string (booleans accept true/false)." }
+        )
+      ),
       asset_request: object(
         required: [ :asset ],
         asset: object(
@@ -1340,6 +1347,22 @@ module Openapi
           description: "Assets linked to this message. Empty until async TTS completes.",
           items: ref(:asset)
         },
+        created_at: DATE_TIME,
+        updated_at: DATE_TIME
+      ),
+      setting: object(
+        id: UUID,
+        key: { type: :string, example: "ai.default_provider" },
+        category: { type: :string, enum: SettingConstants::Category::ALL },
+        label: { type: :string, example: "Default AI Provider" },
+        description: { type: :string },
+        value_type: { type: :string, enum: SettingConstants::ValueType::ALL },
+        value: { type: :string },
+        default_value: { type: :string },
+        allowed_values: { type: :array, items: { type: :string } },
+        is_public: { type: :boolean },
+        typed_value: { type: :string, nullable: true },
+        customized: { type: :boolean },
         created_at: DATE_TIME,
         updated_at: DATE_TIME
       )
@@ -2465,6 +2488,53 @@ module Openapi
           "multipart/form-data" => { schema: ref(:speech_stt_file_request) },
           JSON_CONTENT => { schema: ref(:speech_stt_url_request) }
         }
+      }
+
+      paths["/v1/settings/public"] = {
+        get: operation(
+          tags: "Settings",
+          summary: "Read public runtime settings",
+          security: nil,
+          errors: []
+        )
+      }
+      paths["/v1/admin/settings"] = {
+        get: operation(
+          tags: "Admin / Settings",
+          summary: "List and filter runtime settings",
+          parameters: [
+            query_parameter(:category, enum: SettingConstants::Category::ALL),
+            query_parameter(:search),
+            query_parameter(:page, type: :integer),
+            query_parameter(:limit, type: :integer),
+            query_parameter(:sort_by, enum: SortConstants::Columns::SETTING),
+            query_parameter(:sort_order, enum: SortConstants::Order::ALL)
+          ],
+          errors: [ 401, 403 ]
+        )
+      }
+      paths["/v1/admin/settings/{id}"] = {
+        get: operation(
+          tags: "Admin / Settings",
+          summary: "Get a runtime setting",
+          parameters: [ path_parameter(:id) ],
+          errors: [ 401, 403, 404 ]
+        ),
+        put: operation(
+          tags: "Admin / Settings",
+          summary: "Update a runtime setting value",
+          parameters: [ path_parameter(:id) ],
+          body: ref(:admin_setting_update_request),
+          errors: [ 401, 403, 404, 422 ]
+        )
+      }
+      paths["/v1/admin/settings/{id}/reset"] = {
+        post: operation(
+          tags: "Admin / Settings",
+          summary: "Reset a runtime setting back to its default value",
+          parameters: [ path_parameter(:id) ],
+          errors: [ 401, 403, 404 ]
+        )
       }
 
       paths.each_value do |methods|

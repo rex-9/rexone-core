@@ -1,0 +1,7 @@
+en:
+  setting:
+    fetched: "Settings retrieved successfully"
+    updated: "Setting updated successfully"
+    reset: "Setting reset to default successfully"
+    not_found: "Setting not found"
+    update_failed: "Failed to update setting"

@@ -54,7 +54,7 @@ RSpec.describe "Authentication sessions", type: :request do
       expect(CacheService).to have_received(:write).with(
         "active_session:user:#{user.id}:web",
         response_meta["token"],
-        expires_in: AppConfig::SESSION_TIMEOUT
+        expires_in: SettingService.get(SettingConstants::Keys::AUTH_SESSION_TIMEOUT_SECONDS).seconds
       )
       expect(NotificationService::Center).to have_received(:sign_in_alert).with(user)
     end
@@ -65,7 +65,7 @@ RSpec.describe "Authentication sessions", type: :request do
       expect(CacheService).to have_received(:write).with(
         "active_session:user:#{user.id}:android",
         anything,
-        expires_in: AppConfig::SESSION_TIMEOUT
+        expires_in: SettingService.get(SettingConstants::Keys::AUTH_SESSION_TIMEOUT_SECONDS).seconds
       )
     end
 
@@ -75,7 +75,7 @@ RSpec.describe "Authentication sessions", type: :request do
       expect(CacheService).to have_received(:write).with(
         "active_session:user:#{user.id}:ios",
         anything,
-        expires_in: AppConfig::SESSION_TIMEOUT
+        expires_in: SettingService.get(SettingConstants::Keys::AUTH_SESSION_TIMEOUT_SECONDS).seconds
       )
     end
 
@@ -171,7 +171,9 @@ RSpec.describe "Authentication sessions", type: :request do
       get "/v1/users/current", headers: authorization_headers(token)
       expect(response).to have_http_status(:ok)
       expect(CacheService).to have_received(:write).with(
-        "active_session:user:#{user.id}:web", token, expires_in: AppConfig::SESSION_TIMEOUT
+        "active_session:user:#{user.id}:web",
+        token,
+        expires_in: SettingService.get(SettingConstants::Keys::AUTH_SESSION_TIMEOUT_SECONDS).seconds
       )
     end
 

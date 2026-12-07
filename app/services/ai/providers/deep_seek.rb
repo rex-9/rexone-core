@@ -14,11 +14,11 @@ module Ai
       end
 
       def base_url
-        AppConfig::DEEPSEEK_BASE_URL
+        SettingService.get(SettingConstants::Keys::AI_DEEPSEEK_BASE_URL)
       end
 
       def default_model
-        AppConfig::DEEPSEEK_MODEL
+        SettingService.get(SettingConstants::Keys::AI_DEEPSEEK_MODEL)
       end
     end
   end

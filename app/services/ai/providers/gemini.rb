@@ -14,11 +14,11 @@ module Ai
       end
 
       def base_url
-        AppConfig::GEMINI_BASE_URL
+        SettingService.get(SettingConstants::Keys::AI_GEMINI_BASE_URL)
       end
 
       def default_model
-        AppConfig::GEMINI_MODEL
+        SettingService.get(SettingConstants::Keys::AI_GEMINI_MODEL)
       end
     end
   end

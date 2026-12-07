@@ -49,13 +49,16 @@ RSpec.describe "Email confirmation", type: :request do
       expect(CacheService).to have_received(:write).with(
         "active_session:user:#{user.id}:web",
         response_meta["token"],
-        expires_in: AppConfig::SESSION_TIMEOUT
+        expires_in: SettingService.get(SettingConstants::Keys::AUTH_SESSION_TIMEOUT_SECONDS).seconds
       )
     end
 
     it "rejects wrong and expired codes without confirming" do
       user = create(:user, :unconfirmed)
-      user.update_columns(confirmation_code: "123456", confirmation_sent_at: AppConfig::CONFIRM_CODE_WITHIN.ago - 1.second)
+      user.update_columns(
+        confirmation_code: "123456",
+        confirmation_sent_at: SettingService.get(SettingConstants::Keys::AUTH_CONFIRM_CODE_WITHIN_SECONDS).seconds.ago - 1.second
+      )
 
       [ "wrong", "123456" ].each do |code|
         post "/confirmation/confirm_code", params: { signin_key: user.email, confirmation_code: code }

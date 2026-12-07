@@ -14,7 +14,8 @@ module IamConstants
       "iam_permissions",
       "iam_user_roles",
       "client_versions",
-      "client_user_versions"
+      "client_user_versions",
+      "settings"
     ].freeze
   end
 
@@ -55,6 +56,7 @@ module IamConstants
     PAYMENT_PURCHASES     = "payment_purchases".freeze
     PAYMENT_COUPONS       = "payment_coupons".freeze
     PAYMENT_USER_COUPONS  = "payment_user_coupons".freeze
+    SETTINGS          = "settings".freeze
 
     ALL = [
       USERS, ACCESSES, ASSETS, NOTIFICATIONS, USER_NOTIFICATIONS, FEEDBACKS, ANALYTICS, SPEECH,
@@ -62,7 +64,7 @@ module IamConstants
       CLIENT_LOGS, CLIENT_VERSIONS, CLIENT_USER_VERSIONS,
       IAM_ROLES, IAM_PERMISSIONS, IAM_USER_ROLES,
       PAYMENT_PRODUCTS, PAYMENT_PAYMENTS, PAYMENT_SUBSCRIPTIONS, PAYMENT_PURCHASES,
-      PAYMENT_COUPONS, PAYMENT_USER_COUPONS
+      PAYMENT_COUPONS, PAYMENT_USER_COUPONS, SETTINGS
     ].freeze
   end
 

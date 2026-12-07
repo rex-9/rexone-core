@@ -65,7 +65,9 @@ RSpec.describe User, type: :model do
       expect(user.confirm_code("123456")).to be(false)
 
       user.errors.clear
-      user.update_columns(confirmation_sent_at: AppConfig::CONFIRM_CODE_WITHIN.ago - 1.second)
+      user.update_columns(
+        confirmation_sent_at: SettingService.get(SettingConstants::Keys::AUTH_CONFIRM_CODE_WITHIN_SECONDS).seconds.ago - 1.second
+      )
       expect(user.confirm_code("123456")).to be(false)
     end
 

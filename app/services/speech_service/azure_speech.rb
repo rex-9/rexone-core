@@ -15,8 +15,8 @@ module SpeechService
         return { error: provider_error_message }
       end
 
-      voice = voice_name.presence || AppConfig::AZURE_SPEECH_VOICE
-      language = AppConfig::AZURE_SPEECH_LANGUAGE
+      voice = voice_name.presence || SettingService.get(SettingConstants::Keys::SPEECH_AZURE_VOICE)
+      language = SettingService.get(SettingConstants::Keys::SPEECH_AZURE_LANGUAGE)
       response = post_ssml(ssml_for(text: text, voice: voice, language: language))
       return response if response.is_a?(Hash) && response[:error]
 
@@ -29,7 +29,7 @@ module SpeechService
 
     def start_live_stt(language: nil, on_event:, socket: nil)
       Session.new(
-        language: language.presence || AppConfig::AZURE_SPEECH_LANGUAGE,
+        language: language.presence || SettingService.get(SettingConstants::Keys::SPEECH_AZURE_LANGUAGE),
         on_event: on_event,
         socket: socket
       ).tap(&:start)
@@ -62,10 +62,9 @@ module SpeechService
     end
 
     def tts_uri
-      URI.parse(
-        "https://#{AppConfig::AZURE_SPEECH_REGION}.tts.speech.microsoft.com" \
-        "#{SpeechConstants::Tts::AZURE_PATH}"
-      )
+      region = SettingService.get(SettingConstants::Keys::SPEECH_AZURE_REGION)
+      host = format(SpeechConstants::Tts::AZURE_HOST_TEMPLATE, region: region)
+      URI.parse("#{host}#{SpeechConstants::Tts::AZURE_PATH}")
     end
 
     def ssml_for(text:, voice:, language:)

@@ -59,7 +59,7 @@ module MediaService
         "-i", @input_path,
         "-vn",
         "-acodec", audio_codec,
-        "-b:a", MediaConstants::AUDIO_BITRATE,
+        "-b:a", MediaConstants.audio_bitrate,
         "-ar", "44100",
         "-ac", "2"
       ]
@@ -68,7 +68,7 @@ module MediaService
     end
 
     def audio_codec
-      input_ext == MediaConstants::AUDIO_EXT_MP3 ? "libmp3lame" : MediaConstants::AUDIO_CODEC
+      input_ext == MediaConstants::AUDIO_EXT_MP3 ? "libmp3lame" : MediaConstants.audio_codec
     end
 
     def input_ext

@@ -11,7 +11,7 @@ module SpeechService
     OPEN_TIMEOUT_SECONDS = 20
 
     def initialize
-      @base_url = AppConfig::SPEECH_SERVICE_BASE_URL.to_s.chomp("/")
+      @base_url = SettingService.get(SettingConstants::Keys::SPEECH_SERVICE_BASE_URL).to_s.chomp("/")
     end
 
     def text_to_speech(text:, voice_name: nil)
@@ -20,7 +20,7 @@ module SpeechService
       payload[SpeechConstants::Tts::RETURN_FILE] = true
 
       map_tts(
-        request_http(AppConfig::SPEECH_TTS_ENDPOINT_PATH, parse_json: false) do |request|
+        request_http(SettingService.get(SettingConstants::Keys::SPEECH_TTS_ENDPOINT_PATH), parse_json: false) do |request|
           request["Content-Type"] = "application/json"
           request.body = payload.to_json
         end
@@ -28,13 +28,13 @@ module SpeechService
     end
 
     def speech_to_text_from_file(audio:)
-      map_stt(post_multipart(AppConfig::SPEECH_STT_ENDPOINT_PATH, audio: audio))
+      map_stt(post_multipart(SettingService.get(SettingConstants::Keys::SPEECH_STT_ENDPOINT_PATH), audio: audio))
     end
 
     def speech_to_text_from_url(audio_url:)
       payload = { SpeechConstants::Stt::AUDIO_URL => audio_url }
 
-      map_stt(post_json(AppConfig::SPEECH_STT_ENDPOINT_PATH, payload))
+      map_stt(post_json(SettingService.get(SettingConstants::Keys::SPEECH_STT_ENDPOINT_PATH), payload))
     end
 
     private

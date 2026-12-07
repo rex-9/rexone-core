@@ -28,7 +28,7 @@ module Ai
 
         def provider(name)
           key = name.to_s.downcase
-          klass = AiConstants::Provider::CONFIG.dig(key, :client)
+          klass = AiConstants::Provider::SPECS.dig(key, :client)
           raise ArgumentError, "Unsupported AI provider: #{name.inspect}" unless klass
 
           @providers ||= {}

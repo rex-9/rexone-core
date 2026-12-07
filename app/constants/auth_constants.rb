@@ -10,6 +10,8 @@ module AuthConstants
     PLATFORM         = "X-Platform".freeze
     LOCALE           = "X-Locale".freeze
     ACCEPT_LANGUAGE  = "Accept-Language".freeze
+    TIMEZONE         = "X-Timezone".freeze
+    TIMEZONE_OFFSET  = "X-Timezone-Offset".freeze
     AUTHORIZATION    = "Authorization".freeze
     FORWARDED_HOST   = "X-Forwarded-Host".freeze
     FORWARDED_FOR    = "X-Forwarded-For".freeze

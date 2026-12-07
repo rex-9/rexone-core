@@ -45,7 +45,7 @@ module Ai
         attrs = attributes.to_h.symbolize_keys
         pricing_attrs = attrs.extract!(*PRICE_KEYS)
         default_profile = Ai::Profile.find_by(key: AiConstants::ProfileKey::CHAT)
-        resolved_provider = (attrs[:provider].presence || default_profile&.provider || AiConstants::Provider::DEFAULT).to_s.downcase
+        resolved_provider = (attrs[:provider].presence || default_profile&.provider || AiConstants::Provider.default_provider).to_s.downcase
         attrs[:provider] = resolved_provider
         attrs[:model] = (attrs[:model].presence || default_model_for_provider(resolved_provider, default_profile)).to_s.strip
         attrs[:temperature] = attrs[:temperature].presence || AiConstants::Defaults::TEMPERATURE
@@ -58,8 +58,8 @@ module Ai
         normalized_key = attrs[:key].to_s.strip
         existing_profile = Ai::Profile.with_discarded.find_by(key: normalized_key) if normalized_key.present?
         if existing_profile && (existing_profile.discarded? || AiConstants::ProfileKey::ALL.include?(normalized_key))
-          existing_profile.assign_attributes(attrs.merge(discarded_at: nil))
-          existing_profile.save!
+          existing_profile.undiscard! if existing_profile.discarded?
+          existing_profile.update!(attrs)
           profile = existing_profile
         else
           profile = Ai::Profile.create!(attrs)
@@ -99,7 +99,7 @@ module Ai
       def config
         ensure_defaults!
         chat_profile = Ai::Profile.find_by(key: AiConstants::ProfileKey::CHAT)
-        default_prov = chat_profile&.provider.presence || AiConstants::Provider::DEFAULT
+        default_prov = chat_profile&.provider.presence || AiConstants::Provider.default_provider
         prices_by_provider = Ai::Price.kept.order(:model).group_by(&:provider)
         profile_models_by_provider = Ai::Profile.group(:provider, :model).pluck(:provider, :model).group_by(&:first)
         run_models_by_provider = Ai::Run.group(:provider, :model).pluck(:provider, :model).group_by(&:first)
@@ -140,7 +140,7 @@ module Ai
 
           {
             key: provider_key,
-            label: AiConstants::Provider::CONFIG.dig(provider_key, :label) || provider_key.titleize,
+            label: AiConstants::Provider.config_for(provider_key)&.dig(:label) || provider_key.titleize,
             configured: provider_configured?(provider_key),
             default_model: default_model,
             models: models
@@ -199,7 +199,7 @@ module Ai
       private
 
       def provider_configured?(provider_key)
-        key = AiConstants::Provider::CONFIG.dig(provider_key.to_s.downcase, :api_key).to_s.strip
+        key = AiConstants::Provider.config_for(provider_key)&.dig(:api_key).to_s.strip
         !key.empty? && !key.downcase.include?("changeme")
       end
 
@@ -209,7 +209,8 @@ module Ai
         existing_profile_model = Ai::Profile.where(provider: provider_key).pick(:model)
         return existing_profile_model if existing_profile_model.present?
 
-        AiConstants::Provider::CONFIG.dig(provider_key.to_s.downcase, :model) || AppConfig::DEEPSEEK_MODEL
+        AiConstants::Provider.config_for(provider_key)&.dig(:model) ||
+          SettingService.get(SettingConstants::Keys::AI_DEEPSEEK_MODEL)
       end
 
       def upsert_model_price!(provider, model, pricing_attrs = {})
@@ -237,8 +238,8 @@ module Ai
           price.output_cost_per_million = pricing_attrs[:output_cost_per_million].to_d if pricing_attrs[:output_cost_per_million].present?
         end
 
-        price.discarded_at = nil
         price.save! if price.new_record? || price.changed?
+        price.undiscard! if price.discarded?
       end
 
       def ensure_defaults!
@@ -249,7 +250,7 @@ module Ai
 
       def create_default!(key)
         attributes = DEFAULTS.fetch(key)
-        default_provider = AiConstants::Provider::DEFAULT
+        default_provider = AiConstants::Provider.default_provider
         profile = Ai::Profile.with_discarded.find_or_create_by!(key: key) do |record|
           record.assign_attributes(
             attributes.merge(
@@ -260,7 +261,10 @@ module Ai
             )
           )
         end
-        profile.update!(discarded_at: nil, enabled: true) if profile.discarded?
+        if profile.discarded?
+          profile.undiscard!
+          profile.update!(enabled: true)
+        end
         profile
       end
     end

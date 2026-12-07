@@ -129,10 +129,9 @@ module SpeechService
           format: SpeechConstants::Live::FORMAT
         )
 
-        URI.parse(
-          "wss://#{AppConfig::AZURE_SPEECH_REGION}.stt.speech.microsoft.com" \
-          "#{SpeechConstants::Live::RECOGNITION_PATH}?#{query}"
-        )
+        region = SettingService.get(SettingConstants::Keys::SPEECH_AZURE_REGION)
+        host = format(SpeechConstants::Live::AZURE_HOST_TEMPLATE, region: region)
+        URI.parse("#{host}#{SpeechConstants::Live::RECOGNITION_PATH}?#{query}")
       end
 
       def send_speech_config

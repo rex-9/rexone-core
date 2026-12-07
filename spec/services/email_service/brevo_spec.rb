@@ -3,8 +3,9 @@ require "rails_helper"
 RSpec.describe EmailService::Brevo do
   before do
     stub_const("AppConfig::BREVO_API_KEY", "brevo-key")
-    stub_const("AppConfig::BREVO_BASE_URL", "https://api.brevo.com/v3")
-    stub_const("AppConfig::FROM_EMAIL", "support@rexone.com")
+    allow(SettingService).to receive(:get).and_call_original
+    allow(SettingService).to receive(:get).with(SettingConstants::Keys::EMAIL_BREVO_BASE_URL).and_return("https://api.brevo.com/v3")
+    allow(SettingService).to receive(:get).with(SettingConstants::Keys::EMAIL_FROM_ADDRESS).and_return("support@rexone.com")
   end
 
   subject(:provider) { described_class.new }

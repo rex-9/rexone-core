@@ -57,10 +57,10 @@ module AssetConstants
 
     def self.upload_limit_mb(ext)
       case from_extension(ext)
-      when VIDEO then MediaConstants::MAX_VIDEO_SIZE_MB
-      when AUDIO then MediaConstants::MAX_AUDIO_SIZE_MB
-      when IMAGE then MediaConstants::MAX_IMAGE_SIZE_MB
-      else MediaConstants::MAX_OTHER_SIZE_MB
+      when VIDEO then MediaConstants.max_video_size_mb
+      when AUDIO then MediaConstants.max_audio_size_mb
+      when IMAGE then MediaConstants.max_image_size_mb
+      else MediaConstants.max_other_size_mb
       end
     end
   end

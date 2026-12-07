@@ -59,6 +59,8 @@ RSpec.configure do |config|
         { name: 'Admin / Versions', description: 'Super-admin only version CRUD with discard and restore.' },
         { name: 'Admin / User Versions', description: 'Super-admin only current user version snapshots.' },
         { name: 'Admin / AI', description: 'Admin AI profile configuration, dynamic model routing, and execution run telemetry.' },
+        { name: 'Admin / Settings', description: 'Runtime application configuration registry and overrides.' },
+        { name: 'Settings', description: 'Publicly readable client runtime settings.' },
         { name: 'IAM Permissions', description: 'Super-admin permission management.' },
         { name: 'IAM Roles', description: 'Role definitions and their permission assignments.' },
         { name: 'IAM User Roles', description: 'Admin-managed role assignments for users.' },

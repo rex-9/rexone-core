@@ -28,5 +28,6 @@ module SortConstants
     AI_RUN       = %w[created_at latency_ms prompt_tokens completion_tokens total_tokens cost feature status model provider].freeze
     COUPON       = %w[created_at code title amount max_usage used_count expires_at discarded_at].freeze
     USER_COUPON  = %w[created_at discount_amount original_amount final_amount payment_type user_email product_name coupon_code].freeze
+    SETTING  = %w[key category label value_type updated_at created_at].freeze
   end
 end

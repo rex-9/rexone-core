@@ -59,8 +59,8 @@ module MediaService
     end
 
     def resize_if_needed(image)
-      max_w = MediaConstants::IMAGE_MAX_WIDTH
-      max_h = MediaConstants::IMAGE_MAX_HEIGHT
+      max_w = MediaConstants.image_max_width
+      max_h = MediaConstants.image_max_height
 
       if image.width > max_w || image.height > max_h
         scale = [ max_w.to_f / image.width, max_h.to_f / image.height ].min
@@ -74,11 +74,11 @@ module MediaService
     def save_compressed(image, ext)
       case ext
       when MediaConstants::IMAGE_EXT_JPG, MediaConstants::IMAGE_EXT_JPEG
-        image.jpegsave(@output_path, Q: MediaConstants::IMAGE_JPEG_QUALITY, optimize_coding: true, strip: true)
+        image.jpegsave(@output_path, Q: MediaConstants.image_jpeg_quality, optimize_coding: true, strip: true)
       when MediaConstants::IMAGE_EXT_PNG
-        image.pngsave(@output_path, palette: true, Q: MediaConstants::IMAGE_PNG_QUALITY, compression: MediaConstants::IMAGE_PNG_COMPRESSION, strip: true)
+        image.pngsave(@output_path, palette: true, Q: MediaConstants.image_png_quality, compression: MediaConstants.image_png_compression, strip: true)
       when MediaConstants::IMAGE_EXT_WEBP
-        image.webpsave(@output_path, Q: MediaConstants::IMAGE_WEBP_QUALITY, effort: 4, strip: true)
+        image.webpsave(@output_path, Q: MediaConstants.image_webp_quality, effort: 4, strip: true)
       else
         # For unsupported formats, just copy
         FileUtils.cp(@input_path, @output_path)

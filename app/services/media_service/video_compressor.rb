@@ -54,21 +54,21 @@ module MediaService
     end
 
     def build_ffmpeg_command
-      max_w = MediaConstants::VIDEO_MAX_WIDTH
-      max_h = MediaConstants::VIDEO_MAX_HEIGHT
+      max_w = MediaConstants.video_max_width
+      max_h = MediaConstants.video_max_height
 
       [
         "ffmpeg",
         "-i", @input_path,
-        "-vcodec", MediaConstants::VIDEO_CODEC,
-        "-crf", MediaConstants::VIDEO_CRF.to_s,
-        "-preset", MediaConstants::VIDEO_PRESET,
-        "-maxrate", MediaConstants::VIDEO_MAX_BITRATE,
-        "-bufsize", MediaConstants::VIDEO_BUFFER_SIZE,
+        "-vcodec", MediaConstants.video_codec,
+        "-crf", MediaConstants.video_crf.to_s,
+        "-preset", MediaConstants.video_preset,
+        "-maxrate", MediaConstants.video_max_bitrate,
+        "-bufsize", MediaConstants.video_buffer_size,
         "-vf", "scale='min(#{max_w},iw)':'min(#{max_h},ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2",
         "-pix_fmt", "yuv420p",
-        "-acodec", MediaConstants::VIDEO_AUDIO_CODEC,
-        "-b:a", MediaConstants::VIDEO_AUDIO_BITRATE,
+        "-acodec", MediaConstants.video_audio_codec,
+        "-b:a", MediaConstants.video_audio_bitrate,
         "-movflags", "+faststart",
         "-y",  # overwrite output
         @output_path

@@ -2,42 +2,102 @@
 
 # app/constants/media_constants.rb
 module MediaConstants
-  # Feature flags
+  # Feature flags (hardware infrastructure)
   MEDIA_CONTAINER_ENABLED = AppConfig::MEDIA_CONTAINER_ENABLED
   GARAGE_CONTAINER_ENABLED = AppConfig::GARAGE_CONTAINER_ENABLED
 
-  # Upload size limits conditioned on MEDIA_CONTAINER_ENABLED (in MB)
-  MAX_VIDEO_SIZE_MB = AppConfig::MEDIA_MAX_VIDEO_SIZE_MB
-  MAX_AUDIO_SIZE_MB = AppConfig::MEDIA_MAX_AUDIO_SIZE_MB
-  MAX_IMAGE_SIZE_MB = AppConfig::MEDIA_MAX_IMAGE_SIZE_MB
-  MAX_OTHER_SIZE_MB = AppConfig::MEDIA_MAX_OTHER_SIZE_MB
+  # Live runtime media configuration (backed by Setting)
+  def self.max_video_size_mb
+    SettingService.get(SettingConstants::Keys::MEDIA_MAX_VIDEO_SIZE_MB)
+  end
 
-  # Video compression profile
-  VIDEO_CRF = AppConfig::MEDIA_VIDEO_CRF
-  VIDEO_PRESET = AppConfig::MEDIA_VIDEO_PRESET
-  VIDEO_MAX_WIDTH = AppConfig::MEDIA_VIDEO_MAX_WIDTH
-  VIDEO_MAX_HEIGHT = AppConfig::MEDIA_VIDEO_MAX_HEIGHT
-  VIDEO_MAX_BITRATE = AppConfig::MEDIA_VIDEO_MAX_BITRATE
-  VIDEO_BUFFER_SIZE = AppConfig::MEDIA_VIDEO_BUFFER_SIZE
-  VIDEO_AUDIO_BITRATE = AppConfig::MEDIA_VIDEO_AUDIO_BITRATE
-  VIDEO_CODEC = AppConfig::MEDIA_VIDEO_CODEC
-  VIDEO_AUDIO_CODEC = AppConfig::MEDIA_VIDEO_AUDIO_CODEC
-  AUDIO_BITRATE = AppConfig::MEDIA_AUDIO_BITRATE
-  AUDIO_CODEC = AppConfig::MEDIA_AUDIO_CODEC
+  def self.max_audio_size_mb
+    SettingService.get(SettingConstants::Keys::MEDIA_MAX_AUDIO_SIZE_MB)
+  end
 
-  # Image compression profile
-  IMAGE_JPEG_QUALITY = AppConfig::MEDIA_IMAGE_JPEG_QUALITY
-  IMAGE_PNG_QUALITY = AppConfig::MEDIA_IMAGE_PNG_QUALITY
-  IMAGE_PNG_COMPRESSION = AppConfig::MEDIA_IMAGE_PNG_COMPRESSION
-  IMAGE_WEBP_QUALITY = AppConfig::MEDIA_IMAGE_WEBP_QUALITY
-  IMAGE_MAX_WIDTH = AppConfig::MEDIA_IMAGE_MAX_WIDTH
-  IMAGE_MAX_HEIGHT = AppConfig::MEDIA_IMAGE_MAX_HEIGHT
+  def self.max_image_size_mb
+    SettingService.get(SettingConstants::Keys::MEDIA_MAX_IMAGE_SIZE_MB)
+  end
 
-  # Maximum compression passes allowed (e.g., 1st pass on upload, 2nd manual pass by admin)
-  MAX_COMPRESSION_PASSES = AppConfig::MEDIA_MAX_COMPRESSION_PASSES
+  def self.max_other_size_mb
+    SettingService.get(SettingConstants::Keys::MEDIA_MAX_OTHER_SIZE_MB)
+  end
 
-  # Progressive playback
-  PLAYBACK_URL_TTL = AppConfig::MEDIA_PLAYBACK_URL_TTL
+  def self.video_crf
+    SettingService.get(SettingConstants::Keys::MEDIA_VIDEO_CRF)
+  end
+
+  def self.video_preset
+    SettingService.get(SettingConstants::Keys::MEDIA_VIDEO_PRESET)
+  end
+
+  def self.video_max_width
+    SettingService.get(SettingConstants::Keys::MEDIA_VIDEO_MAX_WIDTH)
+  end
+
+  def self.video_max_height
+    SettingService.get(SettingConstants::Keys::MEDIA_VIDEO_MAX_HEIGHT)
+  end
+
+  def self.video_max_bitrate
+    SettingService.get(SettingConstants::Keys::MEDIA_VIDEO_MAX_BITRATE)
+  end
+
+  def self.video_buffer_size
+    SettingService.get(SettingConstants::Keys::MEDIA_VIDEO_BUFFER_SIZE)
+  end
+
+  def self.video_audio_bitrate
+    SettingService.get(SettingConstants::Keys::MEDIA_VIDEO_AUDIO_BITRATE)
+  end
+
+  def self.video_codec
+    SettingService.get(SettingConstants::Keys::MEDIA_VIDEO_CODEC)
+  end
+
+  def self.video_audio_codec
+    SettingService.get(SettingConstants::Keys::MEDIA_VIDEO_AUDIO_CODEC)
+  end
+
+  def self.audio_bitrate
+    SettingService.get(SettingConstants::Keys::MEDIA_AUDIO_BITRATE)
+  end
+
+  def self.audio_codec
+    SettingService.get(SettingConstants::Keys::MEDIA_AUDIO_CODEC)
+  end
+
+  def self.image_jpeg_quality
+    SettingService.get(SettingConstants::Keys::MEDIA_IMAGE_JPEG_QUALITY)
+  end
+
+  def self.image_png_quality
+    SettingService.get(SettingConstants::Keys::MEDIA_IMAGE_PNG_QUALITY)
+  end
+
+  def self.image_png_compression
+    SettingService.get(SettingConstants::Keys::MEDIA_IMAGE_PNG_COMPRESSION)
+  end
+
+  def self.image_webp_quality
+    SettingService.get(SettingConstants::Keys::MEDIA_IMAGE_WEBP_QUALITY)
+  end
+
+  def self.image_max_width
+    SettingService.get(SettingConstants::Keys::MEDIA_IMAGE_MAX_WIDTH)
+  end
+
+  def self.image_max_height
+    SettingService.get(SettingConstants::Keys::MEDIA_IMAGE_MAX_HEIGHT)
+  end
+
+  def self.max_compression_passes
+    SettingService.get(SettingConstants::Keys::MEDIA_MAX_COMPRESSION_PASSES)
+  end
+
+  def self.playback_url_ttl
+    SettingService.get(SettingConstants::Keys::MEDIA_PLAYBACK_URL_TTL_SECONDS)
+  end
 
   # Image format extensions
   IMAGE_EXT_JPG = "jpg".freeze

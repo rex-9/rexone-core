@@ -14,11 +14,11 @@ module Ai
       end
 
       def base_url
-        AppConfig::OPENAI_BASE_URL
+        SettingService.get(SettingConstants::Keys::AI_OPENAI_BASE_URL)
       end
 
       def default_model
-        AppConfig::OPENAI_MODEL
+        SettingService.get(SettingConstants::Keys::AI_OPENAI_MODEL)
       end
     end
   end

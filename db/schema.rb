@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_09_21_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "uuid-ossp"
@@ -1092,6 +1092,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_21_000002) do
     t.index ["summarizable_type", "summarizable_id"], name: "index_rails_pulse_summaries_on_summarizable"
   end
 
+  create_table "settings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "key", null: false
+    t.string "category", null: false
+    t.string "label", null: false
+    t.text "description", null: false
+    t.string "value_type", null: false
+    t.text "value"
+    t.text "default_value"
+    t.jsonb "allowed_values", default: [], null: false
+    t.boolean "is_public", default: false, null: false
+    t.datetime "discarded_at"
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.datetime "undiscarded_at"
+    t.uuid "undiscarded_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["category"], name: "index_settings_on_category"
+    t.index ["discarded_at"], name: "index_settings_on_discarded_at"
+    t.index ["is_public"], name: "index_settings_on_is_public"
+    t.index ["key"], name: "index_settings_on_key", unique: true
+  end
+
   create_table "solid_cable_messages", force: :cascade do |t|
     t.binary "channel", null: false
     t.binary "payload", null: false
@@ -1486,6 +1510,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_09_21_000002) do
   add_foreign_key "rails_pulse_operations", "rails_pulse_queries", column: "query_id"
   add_foreign_key "rails_pulse_operations", "rails_pulse_requests", column: "request_id"
   add_foreign_key "rails_pulse_requests", "rails_pulse_routes", column: "route_id"
+  add_foreign_key "settings", "users", column: "created_by_id"
+  add_foreign_key "settings", "users", column: "discarded_by_id"
+  add_foreign_key "settings", "users", column: "undiscarded_by_id"
+  add_foreign_key "settings", "users", column: "updated_by_id"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

@@ -90,7 +90,8 @@ class Auth::ConfirmationsController < Devise::ConfirmationsController
 
   def signup_active_session!(user:, token:)
     key = AuthConstants::Session.key(user.id, platform_session)
-    CacheService.write(key, token, expires_in: AppConfig::SESSION_TIMEOUT)
+    ttl = SettingService.get(SettingConstants::Keys::AUTH_SESSION_TIMEOUT_SECONDS).to_i.seconds
+    CacheService.write(key, token, expires_in: ttl)
   rescue => e
     Rails.logger.error("#{ApplicationController::AUTH_LOG_PREFIX} Failed to sign up active session: #{e.message}")
   end

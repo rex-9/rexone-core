@@ -1,8 +1,12 @@
 require "rails_helper"
 
 RSpec.describe EmailService::Client do
+  before do
+    allow(SettingService).to receive(:get).and_call_original
+  end
+
   it "uses Brevo as the default email provider" do
-    stub_const("AppConfig::EMAIL_PROVIDER", "brevo")
+    allow(SettingService).to receive(:get).with(SettingConstants::Keys::EMAIL_PROVIDER).and_return("brevo")
 
     allow(EmailService::Brevo).to receive(:new).and_return(instance_double(EmailService::Brevo, send_email: true))
 
@@ -12,7 +16,7 @@ RSpec.describe EmailService::Client do
   end
 
   it "can switch to the OneSignal email provider" do
-    stub_const("AppConfig::EMAIL_PROVIDER", "one_signal")
+    allow(SettingService).to receive(:get).with(SettingConstants::Keys::EMAIL_PROVIDER).and_return("one_signal")
 
     allow(EmailService::OneSignal).to receive(:new).and_return(instance_double(EmailService::OneSignal, send_email: true))
 
@@ -22,7 +26,7 @@ RSpec.describe EmailService::Client do
   end
 
   it "rejects unknown email providers" do
-    stub_const("AppConfig::EMAIL_PROVIDER", "unknown")
+    allow(SettingService).to receive(:get).with(SettingConstants::Keys::EMAIL_PROVIDER).and_return("unknown")
 
     expect do
       described_class.send_email(to: "user@example.com", subject: "Hi", body: "Body")

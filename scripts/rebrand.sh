@@ -185,9 +185,6 @@ echo "⚙️  Rebranding Core Backend & Infrastructure..."
 
 # Update Core docker-compose.yaml (Production / Coolify)
 if [ -f "$CORE_DIR/docker-compose.yaml" ]; then
-  sedi -E "s|container_name: \\\$\{RAILS_CONTAINER_NAME:-[^}]*\}|container_name: \${RAILS_CONTAINER_NAME:-prod-${BRAND_SLUG_KEBAB}-api}|g" "$CORE_DIR/docker-compose.yaml"
-  sedi -E "s|container_name: \\\$\{WAKA_CONTAINER_NAME:-[^}]*\}|container_name: \${WAKA_CONTAINER_NAME:-prod-${BRAND_SLUG_KEBAB}-waka}|g" "$CORE_DIR/docker-compose.yaml"
-  sedi -E "s|container_name: \\\$\{MEDIA_CONTAINER_NAME:-[^}]*\}|container_name: \${MEDIA_CONTAINER_NAME:-prod-${BRAND_SLUG_KEBAB}-media}|g" "$CORE_DIR/docker-compose.yaml"
   sedi -E "s|container_name: \\\$\{DB_CONTAINER_NAME:-[^}]*\}|container_name: \${DB_CONTAINER_NAME:-prod-${BRAND_SLUG_KEBAB}-db}|g" "$CORE_DIR/docker-compose.yaml"
   sedi -E "s|container_name: \\\$\{GARAGE_CONTAINER_NAME:-[^}]*\}|container_name: \${GARAGE_CONTAINER_NAME:-${BRAND_SLUG_KEBAB}-garage}|g" "$CORE_DIR/docker-compose.yaml"
   sedi -E "s|S3_BUCKET: \\\$\{S3_BUCKET:-[^}]*\}|S3_BUCKET: \${S3_BUCKET:-${BRAND_SLUG_KEBAB}}|g" "$CORE_DIR/docker-compose.yaml"
@@ -418,7 +415,6 @@ if [ -n "$WEB_DIR" ] && [ -d "$WEB_DIR" ]; then
   # Update Web docker-compose.yaml
   if [ -f "$WEB_DIR/docker-compose.yaml" ]; then
     compose_domain="${BRAND_DOMAIN}"
-    sedi -E "s|container_name: \\\$\{WEB_CONTAINER_NAME:-[^}]*\}|container_name: \${WEB_CONTAINER_NAME:-prod-${BRAND_SLUG_KEBAB}-web}|g" "$WEB_DIR/docker-compose.yaml"
     sedi -E "s|name: \\\$\{DOCKER_NETWORK:-[^}]*\}|name: \${DOCKER_NETWORK:-prod-${BRAND_SLUG_KEBAB}-net}|g" "$WEB_DIR/docker-compose.yaml"
     sedi -E "s|VITE_REACT_APP_NAME: \\\$\{VITE_REACT_APP_NAME:-[^}]*\}|VITE_REACT_APP_NAME: \${VITE_REACT_APP_NAME:-${compose_domain}}|g" "$WEB_DIR/docker-compose.yaml"
     sedi -E "s|VITE_REACT_APP_SERVER_BASE_URL: \\\$\{VITE_REACT_APP_SERVER_BASE_URL:-[^}]*\}|VITE_REACT_APP_SERVER_BASE_URL: \${VITE_REACT_APP_SERVER_BASE_URL:-https://api.${compose_domain}}|g" "$WEB_DIR/docker-compose.yaml"

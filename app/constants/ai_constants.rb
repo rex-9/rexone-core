@@ -12,39 +12,56 @@ module AiConstants
     OPENAI    = "openai".freeze
     ANTHROPIC = "anthropic".freeze
 
-    CONFIG = {
+    ALL = [ DEEPSEEK, GEMINI, OPENAI, ANTHROPIC ].freeze
+
+    SPECS = {
       DEEPSEEK => {
-        label:    "DeepSeek",
-        client:   Ai::Providers::DeepSeek,
-        api_key:  AppConfig::DEEPSEEK_API_KEY,
-        base_url: AppConfig::DEEPSEEK_BASE_URL,
-        model:    AppConfig::DEEPSEEK_MODEL
+        label:        "DeepSeek",
+        client:       Ai::Providers::DeepSeek,
+        api_key:      -> { AppConfig::DEEPSEEK_API_KEY },
+        base_url_key: SettingConstants::Keys::AI_DEEPSEEK_BASE_URL,
+        model_key:    SettingConstants::Keys::AI_DEEPSEEK_MODEL
       }.freeze,
       GEMINI => {
-        label:    "Google Gemini",
-        client:   Ai::Providers::Gemini,
-        api_key:  AppConfig::GEMINI_API_KEY,
-        base_url: AppConfig::GEMINI_BASE_URL,
-        model:    AppConfig::GEMINI_MODEL
+        label:        "Google Gemini",
+        client:       Ai::Providers::Gemini,
+        api_key:      -> { AppConfig::GEMINI_API_KEY },
+        base_url_key: SettingConstants::Keys::AI_GEMINI_BASE_URL,
+        model_key:    SettingConstants::Keys::AI_GEMINI_MODEL
       }.freeze,
       OPENAI => {
-        label:    "OpenAI",
-        client:   Ai::Providers::OpenAi,
-        api_key:  AppConfig::OPENAI_API_KEY,
-        base_url: AppConfig::OPENAI_BASE_URL,
-        model:    AppConfig::OPENAI_MODEL
+        label:        "OpenAI",
+        client:       Ai::Providers::OpenAi,
+        api_key:      -> { AppConfig::OPENAI_API_KEY },
+        base_url_key: SettingConstants::Keys::AI_OPENAI_BASE_URL,
+        model_key:    SettingConstants::Keys::AI_OPENAI_MODEL
       }.freeze,
       ANTHROPIC => {
-        label:    "Anthropic",
-        client:   Ai::Providers::Anthropic,
-        api_key:  AppConfig::ANTHROPIC_API_KEY,
-        base_url: AppConfig::ANTHROPIC_BASE_URL,
-        model:    AppConfig::ANTHROPIC_MODEL
+        label:        "Anthropic",
+        client:       Ai::Providers::Anthropic,
+        api_key:      -> { AppConfig::ANTHROPIC_API_KEY },
+        base_url_key: SettingConstants::Keys::AI_ANTHROPIC_BASE_URL,
+        model_key:    SettingConstants::Keys::AI_ANTHROPIC_MODEL
       }.freeze
     }.freeze
 
-    ALL     = CONFIG.keys.freeze
-    DEFAULT = CONFIG.key?(AppConfig::AI_DEFAULT_PROVIDER) ? AppConfig::AI_DEFAULT_PROVIDER : DEEPSEEK
+    def self.config_for(key)
+      spec = SPECS[key.to_s.downcase]
+      return nil unless spec
+
+      {
+        label:    spec[:label],
+        client:   spec[:client],
+        api_key:  spec[:api_key].call,
+        base_url: SettingService.get(spec[:base_url_key]),
+        model:    SettingService.get(spec[:model_key])
+      }
+    end
+
+    def self.default_provider
+      configured = SettingService.get(SettingConstants::Keys::AI_DEFAULT_PROVIDER).to_s.downcase
+      ALL.include?(configured) ? configured : DEEPSEEK
+    end
   end
 
   module Pricing
@@ -52,9 +69,12 @@ module AiConstants
     DECIMAL_PRECISION = 6
     PER_MILLION = 1_000_000
     DEFAULT_CACHE_DISCOUNT_RATIO = 0.5
-    PRICING_REGISTRY_URL = AppConfig::AI_PRICING_REGISTRY_URL
     SYNC_OPEN_TIMEOUT = 5
     SYNC_READ_TIMEOUT = 10
+
+    def self.registry_url
+      SettingService.get(SettingConstants::Keys::AI_PRICING_REGISTRY_URL)
+    end
 
     module RegistryKeys
       PROVIDER = "litellm_provider".freeze

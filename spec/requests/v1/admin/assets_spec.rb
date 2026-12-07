@@ -78,7 +78,8 @@ RSpec.describe "V1 Admin Assets API", type: :request do
     end
 
     it "lists assets from every storage partition" do
-      stub_const("AppConfig::S3_FOLDER_PREFIX", "dev")
+      allow(SettingService).to receive(:get).and_call_original
+      allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX).and_return("dev")
       dev_asset = create(:asset, storage_key: "dev/images/current.png")
       uat_asset = create(:asset, storage_key: "uat/images/foreign.png")
       prod_asset = create(:asset, storage_key: "prod/images/foreign.png")
@@ -93,8 +94,9 @@ RSpec.describe "V1 Admin Assets API", type: :request do
       )
     end
 
-    it "safely handles serialization when AppConfig::S3_FOLDER_PREFIX is undefined" do
-      hide_const("AppConfig::S3_FOLDER_PREFIX")
+    it "safely handles serialization when storage folder prefix is blank" do
+      allow(SettingService).to receive(:get).and_call_original
+      allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX).and_return("")
       create(:asset, name: "Resilient Asset", storage_key: "dev/images/resilient.png")
 
       get "/v1/admin/assets", headers: headers
@@ -133,7 +135,8 @@ RSpec.describe "V1 Admin Assets API", type: :request do
     end
 
     it "allows direct access to an asset from another environment partition" do
-      stub_const("AppConfig::S3_FOLDER_PREFIX", "dev")
+      allow(SettingService).to receive(:get).and_call_original
+      allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX).and_return("dev")
       prod_asset = create(:asset, storage_key: "prod/images/shared.png")
 
       get "/v1/admin/assets/#{prod_asset.id}", headers: headers
@@ -184,23 +187,25 @@ RSpec.describe "V1 Admin Assets API", type: :request do
     end
 
     it "rejects files exceeding maximum size with localized error message" do
-      allow_any_instance_of(ActionDispatch::Http::UploadedFile).to receive(:size).and_return(MediaConstants::MAX_IMAGE_SIZE_MB.megabytes + 1)
+      max_mb = MediaConstants.max_image_size_mb
+      allow_any_instance_of(ActionDispatch::Http::UploadedFile).to receive(:size).and_return(max_mb.megabytes + 1)
 
       post "/v1/admin/assets/upload", params: { file: image_file, type: "thumbnail" }, headers: headers
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response_status["error"]).to eq("File size exceeds maximum allowed limit (#{MediaConstants::MAX_IMAGE_SIZE_MB}MB).")
+      expect(response_status["error"]).to eq("File size exceeds maximum allowed limit (#{max_mb}MB).")
     end
 
     it "returns localized error message in Burmese when X-Locale is my" do
-      allow_any_instance_of(ActionDispatch::Http::UploadedFile).to receive(:size).and_return(MediaConstants::MAX_IMAGE_SIZE_MB.megabytes + 1)
+      max_mb = MediaConstants.max_image_size_mb
+      allow_any_instance_of(ActionDispatch::Http::UploadedFile).to receive(:size).and_return(max_mb.megabytes + 1)
 
       post "/v1/admin/assets/upload",
            params: { file: image_file, type: "thumbnail" },
            headers: headers.merge("X-Locale" => "my")
 
       expect(response).to have_http_status(:unprocessable_content)
-      expect(response_status["error"]).to eq("ဖိုင်အရွယ်အစားသည် သတ်မှတ်ထားသော ကန့်သတ်ချက်ထက် ကျော်လွန်နေပါသည် (#{MediaConstants::MAX_IMAGE_SIZE_MB}MB)။")
+      expect(response_status["error"]).to eq("ဖိုင်အရွယ်အစားသည် သတ်မှတ်ထားသော ကန့်သတ်ချက်ထက် ကျော်လွန်နေပါသည် (#{max_mb}MB)။")
     end
 
     it "stores SVG unchanged and queues conversion in the media worker" do
@@ -704,7 +709,8 @@ RSpec.describe "V1 Admin Assets API", type: :request do
 
     it "counts database assets across all environment partitions" do
       grant_super_admin_role(admin)
-      stub_const("AppConfig::S3_FOLDER_PREFIX", "dev")
+      allow(SettingService).to receive(:get).and_call_original
+      allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX).and_return("dev")
       allow(StorageService::Client).to receive(:storage_stats).and_return(
         provider: "garage",
         bucket: "rexone",

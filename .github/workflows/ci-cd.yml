@@ -1,4 +1,4 @@
-name: Core CI
+name: Core CI/CD
 
 on:
   pull_request:
@@ -24,8 +24,6 @@ concurrency:
 jobs:
   test:
     name: Build & Tests
-    # Skip redundant push runs if this commit was already tested in a PR merge
-    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -63,3 +61,23 @@ jobs:
 
       - name: Run Core CI
         run: ./scripts/ci.sh
+
+  deploy:
+    name: Deploy to Coolify
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger Coolify Deployment
+        env:
+          COOLIFY_DEPLOY_WEBHOOK_URL: ${{ secrets.COOLIFY_DEPLOY_WEBHOOK_URL }}
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+        run: |
+          if [ -z "$COOLIFY_DEPLOY_WEBHOOK_URL" ] || [ -z "$COOLIFY_API_TOKEN" ]; then
+            echo "Coolify deploy secrets not configured; skipping automated deployment."
+            exit 0
+          fi
+          curl --fail --silent --show-error \
+            --header "Authorization: Bearer ${COOLIFY_API_TOKEN}" \
+            "${COOLIFY_DEPLOY_WEBHOOK_URL}"

@@ -10,13 +10,14 @@ module EmailService
       private
 
       def provider
-        case AppConfig::EMAIL_PROVIDER.to_sym
+        provider_name = SettingService.get(SettingConstants::Keys::EMAIL_PROVIDER).to_s.downcase
+        case provider_name.to_sym
         when :brevo
           Brevo.new
         when :one_signal
           OneSignal.new
         else
-          raise Error, "Unknown email provider: #{AppConfig::EMAIL_PROVIDER}"
+          raise Error, "Unknown email provider: #{provider_name}"
         end
       end
     end

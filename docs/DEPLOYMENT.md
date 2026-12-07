@@ -131,9 +131,9 @@ To safely run multiple projects (e.g. `rexone`, `client-b`, `internal-tools`) on
 
 Execute these on your Contabo Ubuntu VPS prior to deployment:
 
-### 3.1 Configure Swapfile (Critical for Memory Spikes)
+### 3.1 Configure Swapfile & Sysctl Tuning (Critical for Memory Spikes)
 
-Contabo VPS instances can suffer from sudden OOM kills if `ffmpeg` transcoding or Puma memory spikes concurrently. A 4GB swapfile is mandatory:
+Contabo VPS instances can suffer from sudden OOM kills if `ffmpeg` transcoding or Puma memory spikes concurrently. A 4GB swapfile with tuned swappiness is mandatory:
 
 ```bash
 sudo fallocate -l 4G /swapfile
@@ -141,11 +141,49 @@ sudo chmod 600 /swapfile
 sudo mkswap /swapfile
 sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
+cat <<'EOF' | sudo tee /etc/sysctl.d/99-server-tuning.conf
+vm.swappiness=10
+vm.vfs_cache_pressure=50
+net.ipv4.tcp_syncookies=1
+net.ipv4.conf.all.rp_filter=1
+EOF
+sudo sysctl --system
 ```
 
-### 3.2 UFW Firewall Hardening
+### 3.2 Termius SSH Hardening, Fail2ban & Coolify Private Bootstrap
 
-Only expose SSH and web ports. Never expose internal ports (`5432`, `3000`, `3100`, `3101`) to `0.0.0.0`:
+1. Generate an **Ed25519** key in **Termius Keychain**, export the public key to the VPS host, and verify passwordless key login before disabling password auth.
+2. Keep `PermitRootLogin prohibit-password` (never set `no`, because Coolify manages `localhost` via `/root/.ssh/authorized_keys`):
+
+```bash
+sudo apt update && sudo apt install -y ufw fail2ban unattended-upgrades curl ca-certificates jq
+sudo dpkg-reconfigure -f noninteractive unattended-upgrades
+
+cat <<'EOF' | sudo tee /etc/ssh/sshd_config.d/99-hardening.conf
+PermitRootLogin prohibit-password
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+ChallengeResponseAuthentication no
+X11Forwarding no
+MaxAuthTries 3
+LoginGraceTime 30
+EOF
+sudo sshd -t && sudo systemctl reload ssh
+
+cat <<'EOF' | sudo tee /etc/fail2ban/jail.local
+[sshd]
+enabled = true
+port = 22
+maxretry = 4
+findtime = 10m
+bantime = 2h
+EOF
+sudo systemctl enable --now fail2ban
+```
+
+3. **UFW Firewall Hardening** — Allow only `22`, `80`, and `443`. Never open `8000`, `5432`, `3000`, `3100`, or `3101` (because Docker manipulates `iptables` directly, production Compose also omits host `ports:` and uses `expose:`):
 
 ```bash
 sudo ufw default deny incoming
@@ -153,8 +191,10 @@ sudo ufw default allow outgoing
 sudo ufw allow 22/tcp
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
-sudo ufw enable
+sudo ufw --force enable
 ```
+
+4. **Install & Lock Down Coolify Privately** — After running `curl -fsSL https://cdn.coollabs.io/coolify/install.sh | sudo bash`, use a **Termius Local Port Forward** (`127.0.0.1:8000` → `127.0.0.1:8000`) to open `http://127.0.0.1:8000`, create the admin user, set Instance Domain to `https://coolify.<domain>` (DNS Only during initial TLS issuance, then optionally Proxied behind Cloudflare Access Zero Trust), disable public registration, and enable 2FA.
 
 ### 3.3 Create Docker Networks
 
@@ -316,9 +356,6 @@ _(This automatically assigns the cluster layout, creates bucket `rexone`, and co
 | Variable                | Production Value                                                          | UAT Value                                                         |
 | :---------------------- | :------------------------------------------------------------------------ | :---------------------------------------------------------------- |
 | `RAILS_ENV`             | `production`                                                              | `production`                                                      |
-| `RAILS_CONTAINER_NAME`  | `prod-rexone-api`                                                         | `uat-rexone-api`                                                  |
-| `WAKA_CONTAINER_NAME`   | `prod-rexone-waka`                                                        | `uat-rexone-waka`                                                 |
-| `MEDIA_CONTAINER_NAME`  | `prod-rexone-media`                                                       | `uat-rexone-media`                                                |
 | `DOCKER_NETWORK`        | `prod-rexone-net`                                                         | `uat-rexone-net`                                                  |
 | `EXTERNAL_NETWORK`      | `true`                                                                    | `true`                                                            |
 | `PG_PASSWORD`           | `<GENERATE_VIA_SECRET_GENERATOR>`                                         | `<GENERATE_VIA_SECRET_GENERATOR>`                                 |
@@ -350,14 +387,19 @@ _(This automatically assigns the cluster layout, creates bucket `rexone`, and co
    - **Pre-deployment Migration (Optional):** If using Coolify's pre-deployment command, set `bundle exec rake db:migrate` and pass `SKIP_DB_PREPARE=true` to runtime containers to avoid redundant migrations on horizontal replicas.
    - **Database Connection Flexibility:** Both `RAILS_DATABASE_URL` and standard Coolify `DATABASE_URL` are recognized automatically.
 
+   - **Note (`s3.rexone.me` & Cloudflare):** Cloudflare Free caps single HTTP upload bodies at 100 MB; keep `s3.rexone.me` DNS-only if direct >100 MB media uploads are enabled.
+   - **CI-Gated Auto CI/CD (Recommended):** Connect the Coolify GitHub App with **Auto Deploy OFF** and set GitHub repository secrets `COOLIFY_DEPLOY_WEBHOOK_URL` and `COOLIFY_API_TOKEN` so `.github/workflows/ci-cd.yml` triggers Coolify only after `Core CI/CD` tests pass on `main`.
+
 5. **Seed Initial Super Admin & IAM Data (One-Time Execution):**
    Once the Core API container is deployed and running:
 
    ```bash
-   # Seed default IAM roles, permissions, AI profiles, and initial version
-   docker exec -it <RAILS_CONTAINER_NAME> bin/rails db:seed
+   API_CID=$(docker ps -qf "label=com.docker.compose.service=api" | head -n1)
 
-   # Seed the initial Super Admin account manually using credentials from .env:
+   # Seed default IAM roles, permissions, AI profiles, and initial settings
+   docker exec -it "$API_CID" bin/rails db:seed
+
+   # Seed the initial Super Admin account manually (or run via Coolify Terminal):
    ./scripts/seed_super_admin.sh
    # (Or pass custom credentials: ./scripts/seed_super_admin.sh admin@domain.com password username)
    ```
@@ -374,7 +416,6 @@ _(This automatically assigns the cluster layout, creates bucket `rexone`, and co
 
 | Variable                            | Production Value (e.g. RexOne) | UAT Value                   | Demo Value                   |
 | :---------------------------------- | :----------------------------- | :-------------------------- | :--------------------------- |
-| `WEB_CONTAINER_NAME`                | `prod-rexone-web`              | `uat-rexone-web`            | `demo-rexone-web`            |
 | `DOCKER_NETWORK`                    | `prod-rexone-net`              | `uat-rexone-net`            | `demo-rexone-net`            |
 | `VITE_REACT_APP_NAME`               | `rexone.me`                    | `uat.rexone.me`             | `rexone.rex9.me`             |
 | `VITE_REACT_APP_SERVER_BASE_URL`    | `https://api.rexone.me`        | `https://uat.api.rexone.me` | `https://api.rexone.rex9.me` |
@@ -470,7 +511,8 @@ docker ps -q | xargs docker inspect --format='{{.Name}}: {{.LogPath}}' | xargs -
 sudo /path/to/rexone-core/scripts/vps_cleanup.sh
 
 # 5. Check Rails Pulse / Solid Queue status inside API container
-docker exec -it prod-rexone-api bundle exec rails runner "puts SolidQueue::Job.count"
+API_CID=$(docker ps -qf "label=com.docker.compose.service=api" | head -n1)
+docker exec -it "$API_CID" bundle exec rails runner "puts SolidQueue::Job.count"
 ```
 
 ### 6.4 Rollback Procedure

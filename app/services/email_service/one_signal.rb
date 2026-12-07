@@ -39,7 +39,7 @@ module EmailService
         target_channel: "email",
         email_subject: subject,
         email_body: rendered_body,
-        email_from: from || AppConfig::FROM_EMAIL,
+        email_from: from || SettingService.get(SettingConstants::Keys::EMAIL_FROM_ADDRESS),
         email_to: [ to ]
       }
 

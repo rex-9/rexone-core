@@ -12,18 +12,18 @@ module StorageService
     def initialize
       require "aws-sdk-s3"
 
-      @bucket = AppConfig::S3_BUCKET
-      @public_endpoint = AppConfig::S3_PUBLIC_ENDPOINT
+      @bucket = SettingService.get(SettingConstants::Keys::STORAGE_S3_BUCKET)
+      @public_endpoint = SettingService.get(SettingConstants::Keys::STORAGE_S3_PUBLIC_ENDPOINT)
 
       @common_options = {
         access_key_id: AppConfig::S3_ACCESS_KEY,
         secret_access_key: AppConfig::S3_SECRET_KEY,
-        region: AppConfig::S3_REGION,
+        region: SettingService.get(SettingConstants::Keys::STORAGE_S3_REGION),
         force_path_style: true
       }
 
       @client = Aws::S3::Client.new(
-        @common_options.merge(endpoint: AppConfig::S3_ENDPOINT)
+        @common_options.merge(endpoint: SettingService.get(SettingConstants::Keys::STORAGE_S3_ENDPOINT))
       )
 
       @public_client = Aws::S3::Client.new(
@@ -253,7 +253,7 @@ module StorageService
     end
 
     def storage_stats
-      admin_endpoint = AppConfig::S3_ADMIN_ENDPOINT
+      admin_endpoint = SettingService.get(SettingConstants::Keys::STORAGE_S3_ADMIN_ENDPOINT)
       admin_token = AppConfig::S3_ADMIN_TOKEN
 
       require "net/http"
@@ -400,7 +400,7 @@ module StorageService
     end
 
     def folder_prefix
-      raw = AppConfig::S3_FOLDER_PREFIX if defined?(AppConfig::S3_FOLDER_PREFIX)
+      raw = SettingService.get(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX)
       raw.to_s.strip.gsub(%r{\A/+|/+$}, "").presence
     end
 

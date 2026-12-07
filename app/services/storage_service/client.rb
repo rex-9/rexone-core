@@ -15,6 +15,10 @@ module StorageService
                :storage_stats,
                to: :provider
 
+      def reset_provider!
+        @provider = nil
+      end
+
       private
 
       def provider
@@ -22,7 +26,7 @@ module StorageService
       end
 
       def initialize_provider
-        provider_name = AppConfig::STORAGE_PROVIDER.to_sym
+        provider_name = SettingService.get(SettingConstants::Keys::STORAGE_PROVIDER).to_s.downcase.to_sym
 
         case provider_name
         when :garage

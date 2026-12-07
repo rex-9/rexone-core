@@ -44,7 +44,7 @@ module Payment
             product_id: product.id
           }
 
-          resolved_success_url = success_url || AppConfig::STRIPE_SUCCESS_URL
+          resolved_success_url = success_url || SettingService.get(SettingConstants::Keys::PAYMENT_STRIPE_SUCCESS_URL)
           unless resolved_success_url.include?("{CHECKOUT_SESSION_ID}")
             delimiter = resolved_success_url.include?("?") ? "&" : "?"
             resolved_success_url = "#{resolved_success_url}#{delimiter}session_id={CHECKOUT_SESSION_ID}"
@@ -58,7 +58,7 @@ module Payment
             } ],
             mode: product.recurring? ? PaymentConstants::StripeMode::SUBSCRIPTION : PaymentConstants::StripeMode::PAYMENT,
             success_url: resolved_success_url,
-            cancel_url: cancel_url || AppConfig::STRIPE_CANCEL_URL,
+            cancel_url: cancel_url || SettingService.get(SettingConstants::Keys::PAYMENT_STRIPE_CANCEL_URL),
             metadata: meta
           }
 

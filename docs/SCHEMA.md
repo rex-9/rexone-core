@@ -44,7 +44,7 @@ end
 4. **Agile Standard Migrations & Model Validations Doctrine (LAW C6)**:
    - **Clean Standard Migrations**: Migrations strictly define column types, nullability, foreign keys, and clean query and unique indexes.
    - **Single-Field & Composite Join Unique Indexes Permitted & Standard**:
-     - Single-field natural unique keys (`ai_profiles.key`, `coupons.code`, `payment_products.code`, `assets.url`, `iam_roles.name`, `iam_permissions.name`, `client_versions.number`, `client_versions.ios_build_number`, `client_versions.android_build_number`) enforce physical table-wide uniqueness at the database level.
+     - Single-field natural unique keys (`settings.key`, `ai_profiles.key`, `coupons.code`, `payment_products.code`, `assets.url`, `iam_roles.name`, `iam_permissions.name`, `client_versions.number`, `client_versions.ios_build_number`, `client_versions.android_build_number`) enforce physical table-wide uniqueness at the database level.
      - Composite join/association unique keys (`iam_role_permissions [role_id, permission_id]`, `iam_user_roles [user_id, role_id]`, `iam_permissions [resource, action]`, `client_user_versions [user_id, platform]`) are standard and prevent duplicate join relations in the database.
      - Complex domain entitlements (`accesses [user_id, product_id]`, `user_notifications [user_id, operation_id]`) utilize clean standard query indexes with lifecycle uniqueness managed in Rails models.
    - **Zero Raw SQL Partial Indexes**: Raw SQL `WHERE` clauses (e.g. `where: "discarded_at IS NULL"`) in migrations are prohibited.
@@ -227,7 +227,7 @@ erDiagram
 | `id`                | `uuid`     |    ❌    | `gen_random_uuid()` | Primary Key                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `name`              | `string`   |    ❌    | —                   | Unique identifier (e.g. `read_users`, `create_payments`)                                                                                                                                                                                                                                                                                                                                                                  |
 | `action`            | `string`   |    ❌    | —                   | Enum: `read`, `create`, `update`, `delete`                                                                                                                                                                                                                                                                                                                                                                                |
-| `resource`          | `string`   |    ❌    | —                   | Enum of 23 canonical resources (`users`, `accesses`, `assets`, `notifications`, `feedbacks`, `analytics`, `speech`, `ai_profiles`, `ai_runs`, `chat_rooms`, `chat_messages`, `client_logs`, `client_versions`, `client_user_versions`, `iam_roles`, `iam_permissions`, `iam_user_roles`, `payment_products`, `payment_payments`, `payment_subscriptions`, `payment_purchases`, `payment_coupons`, `payment_user_coupons`) |
+| `resource`          | `string`   |    ❌    | —                   | Enum of 26 canonical resources (`users`, `accesses`, `assets`, `notifications`, `user_notifications`, `feedbacks`, `analytics`, `speech`, `ai_profiles`, `ai_runs`, `ai_prices`, `chat_rooms`, `chat_messages`, `client_logs`, `client_versions`, `client_user_versions`, `iam_roles`, `iam_permissions`, `iam_user_roles`, `payment_products`, `payment_payments`, `payment_subscriptions`, `payment_purchases`, `payment_coupons`, `payment_user_coupons`, `settings`) |
 | `created_by_id`     | `uuid`     |    ✔️    | `NULL`              | Auditing: Creator                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `updated_by_id`     | `uuid`     |    ✔️    | `NULL`              | Auditing: Modifier                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `discarded_by_id`   | `uuid`     |    ✔️    | `NULL`              | Auditing: Discarder                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -1088,7 +1088,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 ### 11.1. `client_versions`
 
 - **Model**: [`Client::Version`](app/models/client/version.rb)
-- **Description**: Global mobile/web marketing versions. Force-update is stored per row (`is_force_update`). Only one kept row may be `published` at a time: saving a published version yanks every other kept published row. Public check computes `update_required` (client behind the live version) and `must_update` (the live version is force and greater than the client). Store listing URLs live in env (`AppConfig::IOS_STORE_URL`, `AppConfig::ANDROID_STORE_URL`), not on this table.
+- **Description**: Global mobile/web marketing versions. Force-update is stored per row (`is_force_update`). Only one kept row may be `published` at a time: saving a published version yanks every other kept published row. Public check computes `update_required` (client behind the live version) and `must_update` (the live version is force and greater than the client). Store listing URLs live in `settings` (`store.ios_url`, `store.android_url`), not on this table.
 
 | Column                 | Type       | Nullable | Default             | Description / Notes                                                                                           |
 | :--------------------- | :--------- | :------: | :------------------ | :------------------------------------------------------------------------------------------------------------ |
@@ -1156,6 +1156,40 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 - `index_client_user_versions_on_version_id` (`version_id`)
 - FK to `users(id)`; FK to `client_versions(id)` `ON DELETE NULL`.
 
+### 11.3. `settings`
+
+- **Model**: [`Setting`](app/models/setting.rb)
+- **Description**: Typed key-value runtime configuration registry persisted in PostgreSQL (`60` seeded keys across `9` categories) so operators can update operational parameters without redeploying the server or inflating `.env`. Reads are cached via `SettingService` (60s TTL, automatic cache & client invalidation on write) with registry fallback before seeding.
+
+| Column              | Type       | Nullable | Default             | Description / Notes                                                                                                    |
+| :------------------ | :--------- | :------: | :------------------ | :--------------------------------------------------------------------------------------------------------------------- |
+| `id`                | `uuid`     |    ❌    | `gen_random_uuid()` | Primary Key                                                                                                            |
+| `key`               | `string`   |    ❌    | —                   | Unique dotted lowercase namespace (`general`, `auth`, `email`, `notification`, `payment`, `ai`, `speech`, `storage`, `media`) |
+| `category`          | `string`   |    ❌    | —                   | Enum: `general`, `auth`, `email`, `notification`, `payment`, `ai`, `speech`, `storage`, `media` (`SettingConstants::Category`) |
+| `label`             | `string`   |    ❌    | —                   | Human-readable title displayed in Admin UI                                                                             |
+| `description`       | `text`     |    ❌    | —                   | Plain-English explanation of runtime impact                                                                            |
+| `value_type`        | `string`   |    ❌    | `"string"`          | Enum: `string`, `integer`, `decimal`, `boolean`, `url` (`SettingConstants::ValueType`)                              |
+| `value`             | `text`     |    ✔️    | `NULL`              | Current runtime value stored as string; cast via `typed_value`                                                         |
+| `default_value`     | `text`     |    ✔️    | `NULL`              | Registry default restored by reset action                                                                              |
+| `allowed_values`    | `jsonb`    |    ❌    | `[]`                | Optional enum list constraining valid `value` choices                                                                  |
+| `is_public`         | `boolean`  |    ❌    | `false`             | Exposes `key => typed_value` on unauthenticated `GET /v1/settings/public` when `true`                                  |
+| `created_by_id`     | `uuid`     |    ✔️    | `NULL`              | Auditing: Creator                                                                                                      |
+| `updated_by_id`     | `uuid`     |    ✔️    | `NULL`              | Auditing: Modifier                                                                                                     |
+| `discarded_by_id`   | `uuid`     |    ✔️    | `NULL`              | Auditing: Discarder                                                                                                    |
+| `undiscarded_by_id` | `uuid`     |    ✔️    | `NULL`              | Auditing: Restorer                                                                                                     |
+| `discarded_at`      | `datetime` |    ✔️    | `NULL`              | Soft delete timestamp                                                                                                  |
+| `undiscarded_at`    | `datetime` |    ✔️    | `NULL`              | Restore timestamp                                                                                                      |
+| `created_at`        | `datetime` |    ❌    | —                   | Timestamp (UTC)                                                                                                        |
+| `updated_at`        | `datetime` |    ❌    | —                   | Timestamp (UTC)                                                                                                        |
+
+**Indexes & Foreign Keys**:
+
+- `index_settings_on_key` (`key`, unique)
+- `index_settings_on_category` (`category`)
+- `index_settings_on_is_public` (`is_public`)
+- `index_settings_on_discarded_at` (`discarded_at`)
+- Auditing indexes on `created_by_id`, `updated_by_id`, `discarded_by_id`, `undiscarded_by_id` (FKs → `users(id)`).
+
 ---
 
 ## 12. Summary Matrix of Core Tables
@@ -1186,6 +1220,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 | `user_notifications`     | [`UserNotification`](app/models/user_notification.rb)          | Notifications  |      ✔️       |   ✔️    | —                                    |
 | `client_versions`        | [`Client::Version`](app/models/client/version.rb)                                                               | Versions       |      ✔️       |   ✔️    | —                                    |
 | `client_user_versions`   | [`Client::UserVersion`](app/models/client/user_version.rb)                                                      | Versions       |      ✔️       |   ✔️    | —                                    |
+| `settings`           | [`Setting`](app/models/setting.rb)                                                                       | Configuration  |      ✔️       |   ✔️    | —                                    |
 
 ---
 

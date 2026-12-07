@@ -1,0 +1,22 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "V1 Public Settings API", type: :request do
+  describe "GET /v1/settings/public" do
+    it "returns only public settings with typed values without authentication" do
+      create(:setting, :public_setting, key: "store.ios_url", value_type: SettingConstants::ValueType::URL, value: "https://apps.apple.com/app/rexone", default_value: "")
+      create(:setting, :public_setting, :integer_setting, key: "media.max_image_size_mb", value: "10", default_value: "10")
+      create(:setting, key: "email.brevo_base_url", value: "https://api.brevo.com/v3", default_value: "https://api.brevo.com/v3", is_public: false)
+
+      get "/v1/settings/public"
+
+      expect(response).to have_http_status(:ok)
+      expect(response_data).to eq(
+        "store.ios_url" => "https://apps.apple.com/app/rexone",
+        "media.max_image_size_mb" => 10
+      )
+      expect(response_data).not_to have_key("email.brevo_base_url")
+    end
+  end
+end

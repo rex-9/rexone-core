@@ -143,9 +143,10 @@ RSpec.describe SpeechService::AzureSpeech do
 
     before do
       stub_const("AppConfig::AZURE_SPEECH_KEY", "test-key")
-      stub_const("AppConfig::AZURE_SPEECH_REGION", "southeastasia")
-      stub_const("AppConfig::AZURE_SPEECH_LANGUAGE", "en-US")
-      stub_const("AppConfig::AZURE_SPEECH_VOICE", "en-US-AvaNeural")
+      allow(SettingService).to receive(:get).and_call_original
+      allow(SettingService).to receive(:get).with(SettingConstants::Keys::SPEECH_AZURE_REGION).and_return("southeastasia")
+      allow(SettingService).to receive(:get).with(SettingConstants::Keys::SPEECH_AZURE_LANGUAGE).and_return("en-US")
+      allow(SettingService).to receive(:get).with(SettingConstants::Keys::SPEECH_AZURE_VOICE).and_return("en-US-AvaNeural")
 
       allow(Net::HTTP).to receive(:new).and_return(http)
       allow(http).to receive(:use_ssl=)

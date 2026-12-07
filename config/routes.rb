@@ -79,6 +79,7 @@ Rails.application.routes.draw do
 
     resources :notifications, only: %i[index show new create edit update destroy]
     resources :user_notifications, only: %i[index show new create edit update destroy]
+    resources :settings, only: %i[index show edit update]
 
     root to: "users#index"
   end
@@ -293,7 +294,16 @@ Rails.application.routes.draw do
       end
 
       get "analytics/overview", to: "analytics#read_overview"
+
+      resources :settings, only: %i[index show update] do
+        member do
+          post :update_reset, path: "reset"
+        end
+      end
     end
+
+    # ===== SETTINGS (Public Runtime Flags) =====
+    get "settings/public", to: "settings#read_public"
 
     # ===== NOTIFICATIONS (User In-App) =====
     resources :notifications, only: %i[index destroy] do

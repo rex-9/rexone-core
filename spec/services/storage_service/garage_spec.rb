@@ -2,7 +2,8 @@ require "rails_helper"
 
 RSpec.describe StorageService::Garage do
   before do
-    stub_const("AppConfig::S3_FOLDER_PREFIX", nil)
+    allow(SettingService).to receive(:get).and_call_original
+    allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX).and_return("")
     unless defined?(Aws::S3::Client)
       stub_const("Aws::S3::Client", Class.new { def initialize(*_args, **_kwargs); end })
       stub_const("Aws::S3::Presigner", Class.new { def initialize(*_args, **_kwargs); end })
@@ -182,7 +183,7 @@ RSpec.describe StorageService::Garage do
 
   context "when S3_FOLDER_PREFIX is configured" do
     before do
-      stub_const("AppConfig::S3_FOLDER_PREFIX", "prod")
+      allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX).and_return("prod")
     end
 
     let(:file_double) { double("File", size: 512, original_filename: "avatar.png") }
@@ -246,7 +247,7 @@ RSpec.describe StorageService::Garage do
 
   context "when in development environment with 'dev' prefix" do
     before do
-      stub_const("AppConfig::S3_FOLDER_PREFIX", "dev")
+      allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX).and_return("dev")
     end
 
     let(:file_double) { double("File", size: 1024, original_filename: "banner.jpg") }
@@ -324,9 +325,9 @@ RSpec.describe StorageService::Garage do
     end
   end
 
-  context "when AppConfig::S3_FOLDER_PREFIX is undefined" do
+  context "when storage folder prefix is blank" do
     before do
-      hide_const("AppConfig::S3_FOLDER_PREFIX")
+      allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX).and_return("")
     end
 
     it "falls back gracefully to nil without raising NameError" do
@@ -335,12 +336,12 @@ RSpec.describe StorageService::Garage do
     end
   end
 
-  context "when AppConfig::S3_FOLDER_PREFIX is configured" do
+  context "when storage folder prefix is configured" do
     before do
-      stub_const("AppConfig::S3_FOLDER_PREFIX", "custom_folder")
+      allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX).and_return("custom_folder")
     end
 
-    it "uses AppConfig::S3_FOLDER_PREFIX" do
+    it "uses storage folder prefix setting" do
       expect(adapter.send(:folder_prefix)).to eq("custom_folder")
       expect(adapter.send(:apply_prefix, "my_file.png")).to eq("custom_folder/my_file.png")
     end

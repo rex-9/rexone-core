@@ -111,21 +111,23 @@ RSpec.describe "Asset uploads", type: :request do
   end
 
   it "rejects files exceeding maximum size with localized error message" do
-    allow_any_instance_of(ActionDispatch::Http::UploadedFile).to receive(:size).and_return(MediaConstants::MAX_IMAGE_SIZE_MB.megabytes + 1)
+    max_mb = MediaConstants.max_image_size_mb
+    allow_any_instance_of(ActionDispatch::Http::UploadedFile).to receive(:size).and_return(max_mb.megabytes + 1)
 
     post "/v1/assets/upload", params: { file: file }, headers: headers
 
     expect(response).to have_http_status(:unprocessable_content)
-    expect(response_status["error"]).to eq("File size exceeds maximum allowed limit (#{MediaConstants::MAX_IMAGE_SIZE_MB}MB)")
+    expect(response_status["error"]).to eq("File size exceeds maximum allowed limit (#{max_mb}MB)")
   end
 
   it "returns localized error message in Burmese when X-Locale is my" do
-    allow_any_instance_of(ActionDispatch::Http::UploadedFile).to receive(:size).and_return(MediaConstants::MAX_IMAGE_SIZE_MB.megabytes + 1)
+    max_mb = MediaConstants.max_image_size_mb
+    allow_any_instance_of(ActionDispatch::Http::UploadedFile).to receive(:size).and_return(max_mb.megabytes + 1)
 
     post "/v1/assets/upload", params: { file: file }, headers: headers.merge("X-Locale" => "my")
 
     expect(response).to have_http_status(:unprocessable_content)
-    expect(response_status["error"]).to eq("ဖိုင်အရွယ်အစားသည် သတ်မှတ်ထားသော ကန့်သတ်ချက်ထက် ကျော်လွန်နေပါသည် (#{MediaConstants::MAX_IMAGE_SIZE_MB}MB)")
+    expect(response_status["error"]).to eq("ဖိုင်အရွယ်အစားသည် သတ်မှတ်ထားသော ကန့်သတ်ချက်ထက် ကျော်လွန်နေပါသည် (#{max_mb}MB)")
   end
 
   it "stores SVG unchanged and queues conversion in the media worker" do
@@ -218,7 +220,7 @@ RSpec.describe "Asset uploads", type: :request do
       expect(response_data.dig("media", "subtitles").first).to include("core_url")
       expect(StorageService::Client).to have_received(:playback_url).with(
         asset,
-        expires_in: MediaConstants::PLAYBACK_URL_TTL,
+        expires_in: MediaConstants.playback_url_ttl,
         public_host: "www.example.com"
       )
     end

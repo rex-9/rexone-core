@@ -34,7 +34,8 @@ RSpec.describe "V1 Versions API", type: :request do
       create(:version, number: "2.0.0", title: "Draft")
       create(:version, :yanked, number: "0.9.0", title: "Yanked")
 
-      stub_const("AppConfig::IOS_STORE_URL", "https://apps.apple.com/app/rexone")
+      allow(SettingService).to receive(:get).and_call_original
+      allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORE_IOS_URL).and_return("https://apps.apple.com/app/rexone")
 
       get "/v1/client/versions/current",
           params: { version: "1.0.0" },

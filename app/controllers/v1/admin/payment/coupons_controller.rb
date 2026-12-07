@@ -45,8 +45,6 @@ class V1::Admin::Payment::CouponsController < V1::ApplicationController
   # POST /v1/admin/payment/coupons
   def create
     attributes = coupon_params.to_h.symbolize_keys
-    attributes[:created_by_id] = current_user.id
-    attributes[:updated_by_id] = current_user.id
     resolve_target_user_ids!(attributes)
 
     result = Payment::Providers::Client.create_coupon(attributes)
@@ -65,8 +63,6 @@ class V1::Admin::Payment::CouponsController < V1::ApplicationController
   # POST /v1/admin/payment/coupons/batch
   def create_batch
     base_attributes = coupon_params.to_h.symbolize_keys
-    base_attributes[:created_by_id] = current_user.id
-    base_attributes[:updated_by_id] = current_user.id
     resolve_target_user_ids!(base_attributes)
 
     created_coupons = CouponService.create_batch!(
@@ -90,7 +86,6 @@ class V1::Admin::Payment::CouponsController < V1::ApplicationController
   # PUT /v1/admin/payment/coupons/:id
   def update
     attributes = coupon_update_params.to_h.symbolize_keys
-    attributes[:updated_by_id] = current_user.id
     resolve_target_user_ids!(attributes)
 
     result = Payment::Providers::Client.update_coupon(@coupon.id, attributes)

@@ -33,8 +33,8 @@ module MediaService
         RSVG_CONVERT,
         "-f", "png",
         "--keep-aspect-ratio",
-        "-w", MediaConstants::IMAGE_MAX_WIDTH.to_s,
-        "-h", MediaConstants::IMAGE_MAX_HEIGHT.to_s,
+        "-w", MediaConstants.image_max_width.to_s,
+        "-h", MediaConstants.image_max_height.to_s,
         "-o", @output_path,
         @input_path
       )

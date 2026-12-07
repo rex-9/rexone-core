@@ -588,7 +588,7 @@ class V1::Admin::AssetsController < V1::ApplicationController
         source: AssetConstants::AssetSource::UPLOAD,
         status: status,
         storage_key: result[:storage_key], assetable: asset.assetable,
-        parent_asset: asset, created_by_id: current_user.id
+        parent_asset: asset
       }
 
       if existing
@@ -615,7 +615,7 @@ class V1::Admin::AssetsController < V1::ApplicationController
         source: AssetConstants::AssetSource::UPLOAD,
         status: MediaConstants::Status::READY,
         storage_key: result[:storage_key], assetable: asset.assetable,
-        parent_asset: asset, created_by_id: current_user.id,
+        parent_asset: asset,
         metadata: {
           original_filename: original_filename,
           content: content

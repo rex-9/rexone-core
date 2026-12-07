@@ -8,7 +8,7 @@ module EmailService
 
     def initialize
       @api_key = AppConfig::BREVO_API_KEY
-      @base_url = AppConfig::BREVO_BASE_URL
+      @base_url = SettingService.get(SettingConstants::Keys::EMAIL_BREVO_BASE_URL)
 
       if @api_key.blank?
         Rails.logger.info("#{LOG_PREFIX} not configured - email delivery disabled")
@@ -101,7 +101,7 @@ module EmailService
     end
 
     def sender_payload(from)
-      address_payload(from.presence || AppConfig::FROM_EMAIL)
+      address_payload(from.presence || SettingService.get(SettingConstants::Keys::EMAIL_FROM_ADDRESS))
     end
 
     def recipients_payload(to)

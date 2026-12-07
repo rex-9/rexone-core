@@ -36,12 +36,24 @@ RSpec.describe MediaService::ImageCompressor do
 
       allow(Vips::Image).to receive(:new_from_file).with(input_path).and_return(vips_image)
       allow(vips_image).to receive(:resize).with(0.5).and_return(resized_image)
-      allow(resized_image).to receive(:pngsave).with(output_path, palette: true, Q: MediaConstants::IMAGE_PNG_QUALITY, compression: MediaConstants::IMAGE_PNG_COMPRESSION, strip: true)
+      allow(resized_image).to receive(:pngsave).with(
+        output_path,
+        palette: true,
+        Q: MediaConstants.image_png_quality,
+        compression: MediaConstants.image_png_compression,
+        strip: true
+      )
 
       result = described_class.compress(input_path, output_path: output_path)
 
       expect(result).to eq(output_path)
-      expect(resized_image).to have_received(:pngsave).with(output_path, palette: true, Q: MediaConstants::IMAGE_PNG_QUALITY, compression: MediaConstants::IMAGE_PNG_COMPRESSION, strip: true)
+      expect(resized_image).to have_received(:pngsave).with(
+        output_path,
+        palette: true,
+        Q: MediaConstants.image_png_quality,
+        compression: MediaConstants.image_png_compression,
+        strip: true
+      )
     end
 
     it "copies original file if compressed size is larger than or equal to original size" do
@@ -57,7 +69,13 @@ RSpec.describe MediaService::ImageCompressor do
 
       vips_image = double("Vips::Image", width: 800, height: 600)
       allow(Vips::Image).to receive(:new_from_file).with(input_path).and_return(vips_image)
-      allow(vips_image).to receive(:pngsave).with(output_path, palette: true, Q: MediaConstants::IMAGE_PNG_QUALITY, compression: MediaConstants::IMAGE_PNG_COMPRESSION, strip: true)
+      allow(vips_image).to receive(:pngsave).with(
+        output_path,
+        palette: true,
+        Q: MediaConstants.image_png_quality,
+        compression: MediaConstants.image_png_compression,
+        strip: true
+      )
 
       result = described_class.compress(input_path, output_path: output_path)
 

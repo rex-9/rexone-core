@@ -8,7 +8,7 @@ module PushNotiService
     def initialize
       @app_id = AppConfig::ONE_SIGNAL_APP_ID
       @api_key = AppConfig::ONE_SIGNAL_API_KEY
-      @default_sound = AppConfig::ONE_SIGNAL_DEFAULT_SOUND
+      @default_sound = SettingService.get(SettingConstants::Keys::NOTIFICATION_ONE_SIGNAL_DEFAULT_SOUND)
 
       if @app_id.blank? || @api_key.blank?
         Rails.logger.info("#{LOG_PREFIX} not configured - push notifications disabled")

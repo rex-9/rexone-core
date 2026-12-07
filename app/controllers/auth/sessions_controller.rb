@@ -475,7 +475,8 @@ class Auth::SessionsController < Devise::SessionsController
   end
 
   def signup_active_session!(user:, token:)
-    CacheService.write(session_key_for(user.id), token, expires_in: AppConfig::SESSION_TIMEOUT)
+    ttl = SettingService.get(SettingConstants::Keys::AUTH_SESSION_TIMEOUT_SECONDS).to_i.seconds
+    CacheService.write(session_key_for(user.id), token, expires_in: ttl)
   rescue => e
     Rails.logger.error("#{LOG_PREFIX} Failed to sign up active session: #{e.message}")
   end
