@@ -62,6 +62,21 @@ RSpec.describe Setting, type: :model do
       expect(build(:setting, :enum_setting, value: "beta")).to be_valid
       expect(build(:setting, :enum_setting, value: "gamma")).not_to be_valid
     end
+
+    it "enforces required and numeric bounds defined on canonical registry keys" do
+      timeout_spec = SettingConstants::REGISTRY_BY_KEY.fetch(SettingConstants::Keys::AUTH_SESSION_TIMEOUT_SECONDS)
+      blank_timeout = build(:setting, :integer_setting, key: timeout_spec[:key], value: "", default_value: timeout_spec[:default_value])
+      too_low_timeout = build(:setting, :integer_setting, key: timeout_spec[:key], value: "10", default_value: timeout_spec[:default_value])
+
+      expect(blank_timeout).not_to be_valid
+      expect(too_low_timeout).not_to be_valid
+      expect(build(:setting, :integer_setting, key: timeout_spec[:key], value: "60", default_value: timeout_spec[:default_value])).to be_valid
+
+      crf_spec = SettingConstants::REGISTRY_BY_KEY.fetch(SettingConstants::Keys::MEDIA_VIDEO_CRF)
+      expect(build(:setting, :integer_setting, key: crf_spec[:key], value: "52", default_value: crf_spec[:default_value])).not_to be_valid
+      expect(build(:setting, :integer_setting, key: crf_spec[:key], value: "-1", default_value: crf_spec[:default_value])).not_to be_valid
+      expect(build(:setting, :integer_setting, key: crf_spec[:key], value: "23", default_value: crf_spec[:default_value])).to be_valid
+    end
   end
 
   describe "#typed_value and #customized?" do

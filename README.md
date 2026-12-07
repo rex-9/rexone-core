@@ -517,7 +517,7 @@ cd ../rexone-web && ./scripts/dev.sh
 Built-in operational consoles are mounted directly into the engine, secured by administrative authorization and centralized through `AdminAuthService` (with automated attempt cooldowns, IP failure lockouts, and `Rack::Attack` rate limiting):
 
 - **Resource Administration**: `/admin` (Administrate engine for core models, users, and credentials)
-- **Runtime Settings**: `/admin/settings` & `/v1/admin/settings` (60 typed runtime configuration keys across 9 categories persisted in PostgreSQL, hot-reloaded without redeploying while keeping `.env` strictly for secrets & boot configuration)
+- **Runtime Settings**: `/admin/settings` & `/v1/admin/settings` (53 typed runtime configuration keys across 8 categories persisted in PostgreSQL, hot-reloaded without redeploying while keeping `.env` strictly for secrets, boot & storage infrastructure)
 - **AI Profiles, Runs & Pricing**: `/admin/ai/profiles` (prompt models), `/admin/ai/runs` (telemetry & cost audit), & `/admin/ai/prices` (model pricing)
 - **Application Performance Monitoring (APM)**: `/admin/pulse` (request, SQL query, and job latency metrics)
 - **Error Tracking**: `/admin/red` (Rails Error Dashboard with stack traces, request parameters, and optional Discord alerts via `DISCORD_WEBHOOK_URL`)

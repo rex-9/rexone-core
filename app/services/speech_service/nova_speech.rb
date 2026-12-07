@@ -10,10 +10,6 @@ module SpeechService
     READ_TIMEOUT_SECONDS = 120
     OPEN_TIMEOUT_SECONDS = 20
 
-    def initialize
-      @base_url = SettingService.get(SettingConstants::Keys::SPEECH_SERVICE_BASE_URL).to_s.chomp("/")
-    end
-
     def text_to_speech(text:, voice_name: nil)
       payload = { SpeechConstants::Tts::TEXT => text }
       payload[SpeechConstants::Tts::VOICE_NAME] = voice_name if voice_name.present?
@@ -62,7 +58,7 @@ module SpeechService
     end
 
     def request_http(path, parse_json: true)
-      uri = URI.parse("#{@base_url}#{path}")
+      uri = URI.parse("#{base_url}#{path}")
       http = Net::HTTP.new(uri.host || "localhost", uri.port || 80)
       http.use_ssl = uri.scheme == "https"
       http.open_timeout = OPEN_TIMEOUT_SECONDS
@@ -142,6 +138,10 @@ module SpeechService
       Rails.logger.info("#{LOG_PREFIX} STT Success: #{body}")
 
       { text: body["data"]["text"].to_s }
+    end
+
+    def base_url
+      SettingService.get(SettingConstants::Keys::SPEECH_SERVICE_BASE_URL).to_s.chomp("/")
     end
 
     def provider_error_message

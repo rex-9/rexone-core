@@ -78,8 +78,7 @@ RSpec.describe "V1 Admin Assets API", type: :request do
     end
 
     it "lists assets from every storage partition" do
-      allow(SettingService).to receive(:get).and_call_original
-      allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX).and_return("dev")
+      stub_const("AppConfig::S3_FOLDER_PREFIX", "dev")
       dev_asset = create(:asset, storage_key: "dev/images/current.png")
       uat_asset = create(:asset, storage_key: "uat/images/foreign.png")
       prod_asset = create(:asset, storage_key: "prod/images/foreign.png")
@@ -94,9 +93,8 @@ RSpec.describe "V1 Admin Assets API", type: :request do
       )
     end
 
-    it "safely handles serialization when storage folder prefix is blank" do
-      allow(SettingService).to receive(:get).and_call_original
-      allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX).and_return("")
+    it "safely handles serialization when AppConfig::S3_FOLDER_PREFIX is undefined" do
+      hide_const("AppConfig::S3_FOLDER_PREFIX")
       create(:asset, name: "Resilient Asset", storage_key: "dev/images/resilient.png")
 
       get "/v1/admin/assets", headers: headers
@@ -135,8 +133,7 @@ RSpec.describe "V1 Admin Assets API", type: :request do
     end
 
     it "allows direct access to an asset from another environment partition" do
-      allow(SettingService).to receive(:get).and_call_original
-      allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX).and_return("dev")
+      stub_const("AppConfig::S3_FOLDER_PREFIX", "dev")
       prod_asset = create(:asset, storage_key: "prod/images/shared.png")
 
       get "/v1/admin/assets/#{prod_asset.id}", headers: headers
@@ -709,8 +706,7 @@ RSpec.describe "V1 Admin Assets API", type: :request do
 
     it "counts database assets across all environment partitions" do
       grant_super_admin_role(admin)
-      allow(SettingService).to receive(:get).and_call_original
-      allow(SettingService).to receive(:get).with(SettingConstants::Keys::STORAGE_S3_FOLDER_PREFIX).and_return("dev")
+      stub_const("AppConfig::S3_FOLDER_PREFIX", "dev")
       allow(StorageService::Client).to receive(:storage_stats).and_return(
         provider: "garage",
         bucket: "rexone",

@@ -10,7 +10,6 @@ module SettingConstants
     PAYMENT      = "payment".freeze
     AI           = "ai".freeze
     SPEECH       = "speech".freeze
-    STORAGE      = "storage".freeze
     MEDIA        = "media".freeze
 
     ALL = [
@@ -21,7 +20,6 @@ module SettingConstants
       PAYMENT,
       AI,
       SPEECH,
-      STORAGE,
       MEDIA
     ].freeze
   end
@@ -57,9 +55,9 @@ module SettingConstants
     NOTIFICATION_DISCARDED_RETENTION_DAYS = "notification.discarded_retention_days".freeze
 
     # Payment
-    PAYMENT_STRIPE_SUCCESS_URL = "payment.stripe_success_url".freeze
-    PAYMENT_STRIPE_CANCEL_URL  = "payment.stripe_cancel_url".freeze
-    PAYMENT_BATCH_COUPON_LIMIT = "payment.batch_coupon_limit".freeze
+    PAYMENT_STRIPE_SUCCESS_PATH = "payment.stripe_success_path".freeze
+    PAYMENT_STRIPE_CANCEL_PATH  = "payment.stripe_cancel_path".freeze
+    PAYMENT_BATCH_COUPON_LIMIT  = "payment.batch_coupon_limit".freeze
 
     # AI
     AI_DEFAULT_PROVIDER    = "ai.default_provider".freeze
@@ -80,15 +78,6 @@ module SettingConstants
     SPEECH_AZURE_REGION      = "speech.azure_region".freeze
     SPEECH_AZURE_LANGUAGE    = "speech.azure_language".freeze
     SPEECH_AZURE_VOICE       = "speech.azure_voice".freeze
-
-    # Storage
-    STORAGE_PROVIDER           = "storage.provider".freeze
-    STORAGE_S3_BUCKET          = "storage.s3_bucket".freeze
-    STORAGE_S3_ENDPOINT        = "storage.s3_endpoint".freeze
-    STORAGE_S3_PUBLIC_ENDPOINT = "storage.s3_public_endpoint".freeze
-    STORAGE_S3_REGION          = "storage.s3_region".freeze
-    STORAGE_S3_FOLDER_PREFIX   = "storage.s3_folder_prefix".freeze
-    STORAGE_S3_ADMIN_ENDPOINT  = "storage.s3_admin_endpoint".freeze
 
     # Media
     MEDIA_MAX_VIDEO_SIZE_MB      = "media.max_video_size_mb".freeze
@@ -146,7 +135,9 @@ module SettingConstants
       label: "Session Timeout (seconds)",
       description: "Sliding expiration window in seconds for active platform sessions in cache (default 7 days).",
       value_type: ValueType::INTEGER,
-      default_value: "604800"
+      default_value: "604800",
+      required: true,
+      min: 60
     },
     {
       key: Keys::AUTH_CONFIRM_CODE_WITHIN_SECONDS,
@@ -154,7 +145,9 @@ module SettingConstants
       label: "Confirmation Code Window (seconds)",
       description: "How long a 6-digit email verification code remains valid before expiring.",
       value_type: ValueType::INTEGER,
-      default_value: "600"
+      default_value: "600",
+      required: true,
+      min: 60
     },
 
     # Email (3)
@@ -173,7 +166,8 @@ module SettingConstants
       label: "Sender Email Address",
       description: "Default From address displayed on outgoing transactional emails.",
       value_type: ValueType::STRING,
-      default_value: "support@rexone.com"
+      default_value: "support@rexone.com",
+      required: true
     },
     {
       key: Keys::EMAIL_BREVO_BASE_URL,
@@ -181,7 +175,8 @@ module SettingConstants
       label: "Brevo API Base URL",
       description: "REST endpoint base URL for the Brevo transactional email provider.",
       value_type: ValueType::URL,
-      default_value: "https://api.brevo.com/v3"
+      default_value: "https://api.brevo.com/v3",
+      required: true
     },
 
     # Notification (4)
@@ -191,7 +186,8 @@ module SettingConstants
       label: "OneSignal Default Push Sound",
       description: "Sound resource name played for incoming OneSignal push notifications.",
       value_type: ValueType::STRING,
-      default_value: "default"
+      default_value: "default",
+      required: true
     },
     {
       key: Keys::NOTIFICATION_READ_RETENTION_DAYS,
@@ -199,7 +195,9 @@ module SettingConstants
       label: "Read Notification Retention (days)",
       description: "Days before read in-app notifications are cleaned up by the background job.",
       value_type: ValueType::INTEGER,
-      default_value: "30"
+      default_value: "30",
+      required: true,
+      min: 1
     },
     {
       key: Keys::NOTIFICATION_UNREAD_RETENTION_DAYS,
@@ -207,7 +205,9 @@ module SettingConstants
       label: "Unread Notification Retention (days)",
       description: "Days before unread in-app notifications are cleaned up by the background job.",
       value_type: ValueType::INTEGER,
-      default_value: "90"
+      default_value: "90",
+      required: true,
+      min: 1
     },
     {
       key: Keys::NOTIFICATION_DISCARDED_RETENTION_DAYS,
@@ -215,25 +215,29 @@ module SettingConstants
       label: "Discarded Notification Retention (days)",
       description: "Days before soft-deleted notifications are permanently purged.",
       value_type: ValueType::INTEGER,
-      default_value: "7"
+      default_value: "7",
+      required: true,
+      min: 1
     },
 
     # Payment (3)
     {
-      key: Keys::PAYMENT_STRIPE_SUCCESS_URL,
+      key: Keys::PAYMENT_STRIPE_SUCCESS_PATH,
       category: Category::PAYMENT,
-      label: "Stripe Checkout Success URL",
-      description: "Default redirect URL when a Stripe checkout session completes successfully.",
-      value_type: ValueType::URL,
-      default_value: "http://localhost:4000/success"
+      label: "Stripe Checkout Success Path",
+      description: "Relative client path appended to CLIENT_BASE_URL when a Stripe checkout session completes.",
+      value_type: ValueType::STRING,
+      default_value: "/success",
+      required: true
     },
     {
-      key: Keys::PAYMENT_STRIPE_CANCEL_URL,
+      key: Keys::PAYMENT_STRIPE_CANCEL_PATH,
       category: Category::PAYMENT,
-      label: "Stripe Checkout Cancel URL",
-      description: "Default redirect URL when a user cancels a Stripe checkout session.",
-      value_type: ValueType::URL,
-      default_value: "http://localhost:4000/cancel"
+      label: "Stripe Checkout Cancel Path",
+      description: "Relative client path appended to CLIENT_BASE_URL when a user cancels Stripe checkout.",
+      value_type: ValueType::STRING,
+      default_value: "/cancel",
+      required: true
     },
     {
       key: Keys::PAYMENT_BATCH_COUPON_LIMIT,
@@ -241,7 +245,10 @@ module SettingConstants
       label: "Batch Coupon Generation Limit",
       description: "Maximum number of coupons allowed in a single batch creation request.",
       value_type: ValueType::INTEGER,
-      default_value: "100"
+      default_value: "100",
+      required: true,
+      min: 1,
+      max: 1000
     },
 
     # AI (10)
@@ -260,7 +267,8 @@ module SettingConstants
       label: "AI Pricing Registry URL",
       description: "Remote JSON registry URL fetched when syncing token costs per AI model.",
       value_type: ValueType::URL,
-      default_value: "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
+      default_value: "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json",
+      required: true
     },
     {
       key: Keys::AI_DEEPSEEK_BASE_URL,
@@ -268,7 +276,8 @@ module SettingConstants
       label: "DeepSeek Base URL",
       description: "API endpoint base URL for DeepSeek completions.",
       value_type: ValueType::URL,
-      default_value: "https://api.deepseek.com"
+      default_value: "https://api.deepseek.com",
+      required: true
     },
     {
       key: Keys::AI_DEEPSEEK_MODEL,
@@ -276,7 +285,8 @@ module SettingConstants
       label: "DeepSeek Default Model",
       description: "Default DeepSeek model identifier used when no profile override is specified.",
       value_type: ValueType::STRING,
-      default_value: "deepseek-chat"
+      default_value: "deepseek-chat",
+      required: true
     },
     {
       key: Keys::AI_GEMINI_BASE_URL,
@@ -284,7 +294,8 @@ module SettingConstants
       label: "Google Gemini Base URL",
       description: "OpenAI-compatible endpoint base URL for Google Gemini completions.",
       value_type: ValueType::URL,
-      default_value: "https://generativelanguage.googleapis.com/v1beta/openai"
+      default_value: "https://generativelanguage.googleapis.com/v1beta/openai",
+      required: true
     },
     {
       key: Keys::AI_GEMINI_MODEL,
@@ -292,7 +303,8 @@ module SettingConstants
       label: "Google Gemini Default Model",
       description: "Default Gemini model identifier used when no profile override is specified.",
       value_type: ValueType::STRING,
-      default_value: "gemini-2.5-flash"
+      default_value: "gemini-2.5-flash",
+      required: true
     },
     {
       key: Keys::AI_OPENAI_BASE_URL,
@@ -300,7 +312,8 @@ module SettingConstants
       label: "OpenAI Base URL",
       description: "API endpoint base URL for OpenAI completions.",
       value_type: ValueType::URL,
-      default_value: "https://api.openai.com/v1"
+      default_value: "https://api.openai.com/v1",
+      required: true
     },
     {
       key: Keys::AI_OPENAI_MODEL,
@@ -308,7 +321,8 @@ module SettingConstants
       label: "OpenAI Default Model",
       description: "Default OpenAI model identifier used when no profile override is specified.",
       value_type: ValueType::STRING,
-      default_value: "gpt-4o-mini"
+      default_value: "gpt-4o-mini",
+      required: true
     },
     {
       key: Keys::AI_ANTHROPIC_BASE_URL,
@@ -316,7 +330,8 @@ module SettingConstants
       label: "Anthropic Base URL",
       description: "API endpoint base URL for Anthropic Claude completions.",
       value_type: ValueType::URL,
-      default_value: "https://api.anthropic.com/v1"
+      default_value: "https://api.anthropic.com/v1",
+      required: true
     },
     {
       key: Keys::AI_ANTHROPIC_MODEL,
@@ -324,14 +339,15 @@ module SettingConstants
       label: "Anthropic Default Model",
       description: "Default Anthropic model identifier used when no profile override is specified.",
       value_type: ValueType::STRING,
-      default_value: "claude-3-5-sonnet-latest"
+      default_value: "claude-3-5-sonnet-latest",
+      required: true
     },
 
     # Speech (6)
     {
       key: Keys::SPEECH_SERVICE_BASE_URL,
       category: Category::SPEECH,
-      label: "Nova Speech Service Base URL",
+      label: "Speech Service Base URL",
       description: "Base URL for custom self-hosted TTS/STT speech HTTP microservice.",
       value_type: ValueType::URL,
       default_value: ""
@@ -339,18 +355,20 @@ module SettingConstants
     {
       key: Keys::SPEECH_TTS_ENDPOINT_PATH,
       category: Category::SPEECH,
-      label: "Nova TTS Endpoint Path",
+      label: "TTS Endpoint Path",
       description: "Relative path on the speech microservice for text-to-speech requests.",
       value_type: ValueType::STRING,
-      default_value: "/ssml-to-speech"
+      default_value: "/ssml-to-speech",
+      required: true
     },
     {
       key: Keys::SPEECH_STT_ENDPOINT_PATH,
       category: Category::SPEECH,
-      label: "Nova STT Endpoint Path",
+      label: "STT Endpoint Path",
       description: "Relative path on the speech microservice for speech-to-text requests.",
       value_type: ValueType::STRING,
-      default_value: "/speech-to-text"
+      default_value: "/speech-to-text",
+      required: true
     },
     {
       key: Keys::SPEECH_AZURE_REGION,
@@ -358,7 +376,8 @@ module SettingConstants
       label: "Azure Speech Region",
       description: "Azure Cognitive Services region identifier (e.g. southeastasia).",
       value_type: ValueType::STRING,
-      default_value: "southeastasia"
+      default_value: "southeastasia",
+      required: true
     },
     {
       key: Keys::SPEECH_AZURE_LANGUAGE,
@@ -366,7 +385,8 @@ module SettingConstants
       label: "Azure Speech Language",
       description: "Default BCP-47 speech recognition & synthesis locale (e.g. en-US).",
       value_type: ValueType::STRING,
-      default_value: "en-US"
+      default_value: "en-US",
+      required: true
     },
     {
       key: Keys::SPEECH_AZURE_VOICE,
@@ -374,66 +394,8 @@ module SettingConstants
       label: "Azure Speech Voice",
       description: "Default Azure Neural TTS voice identifier.",
       value_type: ValueType::STRING,
-      default_value: "en-US-AvaNeural"
-    },
-
-    # Storage (7)
-    {
-      key: Keys::STORAGE_PROVIDER,
-      category: Category::STORAGE,
-      label: "Active Storage Provider",
-      description: "Primary object storage backend used for media uploads and playback URLs.",
-      value_type: ValueType::STRING,
-      default_value: "garage",
-      allowed_values: %w[garage cloudinary local]
-    },
-    {
-      key: Keys::STORAGE_S3_BUCKET,
-      category: Category::STORAGE,
-      label: "S3 / Garage Bucket Name",
-      description: "Bucket name used for S3-compatible Garage object storage.",
-      value_type: ValueType::STRING,
-      default_value: "rexone"
-    },
-    {
-      key: Keys::STORAGE_S3_ENDPOINT,
-      category: Category::STORAGE,
-      label: "S3 Internal Endpoint",
-      description: "Internal S3-compatible API endpoint reachable by Rails and workers.",
-      value_type: ValueType::URL,
-      default_value: "http://garage:3100"
-    },
-    {
-      key: Keys::STORAGE_S3_PUBLIC_ENDPOINT,
-      category: Category::STORAGE,
-      label: "S3 Public Endpoint",
-      description: "Public base URL rewritten into presigned media URLs for web/mobile clients.",
-      value_type: ValueType::URL,
-      default_value: "http://localhost:3100"
-    },
-    {
-      key: Keys::STORAGE_S3_REGION,
-      category: Category::STORAGE,
-      label: "S3 Region",
-      description: "Region string signed in S3 / Garage requests.",
-      value_type: ValueType::STRING,
-      default_value: "garage"
-    },
-    {
-      key: Keys::STORAGE_S3_FOLDER_PREFIX,
-      category: Category::STORAGE,
-      label: "S3 Object Key Prefix",
-      description: "Optional environment folder prefix prepended to uploaded storage keys.",
-      value_type: ValueType::STRING,
-      default_value: "dev"
-    },
-    {
-      key: Keys::STORAGE_S3_ADMIN_ENDPOINT,
-      category: Category::STORAGE,
-      label: "Garage Admin API Endpoint",
-      description: "Internal Garage admin endpoint used for bucket storage telemetry.",
-      value_type: ValueType::URL,
-      default_value: "http://garage:3101"
+      default_value: "en-US-AvaNeural",
+      required: true
     },
 
     # Media (23)
@@ -443,7 +405,9 @@ module SettingConstants
       label: "Max Video Upload Size (MB)",
       description: "Maximum allowed video file size in megabytes during upload.",
       value_type: ValueType::INTEGER,
-      default_value: "300"
+      default_value: "300",
+      required: true,
+      min: 1
     },
     {
       key: Keys::MEDIA_MAX_AUDIO_SIZE_MB,
@@ -451,7 +415,9 @@ module SettingConstants
       label: "Max Audio Upload Size (MB)",
       description: "Maximum allowed audio file size in megabytes during upload.",
       value_type: ValueType::INTEGER,
-      default_value: "100"
+      default_value: "100",
+      required: true,
+      min: 1
     },
     {
       key: Keys::MEDIA_MAX_IMAGE_SIZE_MB,
@@ -459,7 +425,9 @@ module SettingConstants
       label: "Max Image Upload Size (MB)",
       description: "Maximum allowed image file size in megabytes during upload.",
       value_type: ValueType::INTEGER,
-      default_value: "10"
+      default_value: "10",
+      required: true,
+      min: 1
     },
     {
       key: Keys::MEDIA_MAX_OTHER_SIZE_MB,
@@ -467,7 +435,9 @@ module SettingConstants
       label: "Max Other File Upload Size (MB)",
       description: "Maximum allowed size in megabytes for non-media document/archive uploads.",
       value_type: ValueType::INTEGER,
-      default_value: "30"
+      default_value: "30",
+      required: true,
+      min: 1
     },
     {
       key: Keys::MEDIA_VIDEO_CRF,
@@ -475,7 +445,10 @@ module SettingConstants
       label: "Video Compression CRF",
       description: "FFmpeg Constant Rate Factor (0–51, lower means higher visual quality).",
       value_type: ValueType::INTEGER,
-      default_value: "23"
+      default_value: "23",
+      required: true,
+      min: 0,
+      max: 51
     },
     {
       key: Keys::MEDIA_VIDEO_PRESET,
@@ -492,7 +465,9 @@ module SettingConstants
       label: "Video Max Width (px)",
       description: "Maximum horizontal resolution when transcoding uploaded videos.",
       value_type: ValueType::INTEGER,
-      default_value: "1920"
+      default_value: "1920",
+      required: true,
+      min: 64
     },
     {
       key: Keys::MEDIA_VIDEO_MAX_HEIGHT,
@@ -500,7 +475,9 @@ module SettingConstants
       label: "Video Max Height (px)",
       description: "Maximum vertical resolution when transcoding uploaded videos.",
       value_type: ValueType::INTEGER,
-      default_value: "1080"
+      default_value: "1080",
+      required: true,
+      min: 64
     },
     {
       key: Keys::MEDIA_VIDEO_MAX_BITRATE,
@@ -508,7 +485,8 @@ module SettingConstants
       label: "Video Max Bitrate",
       description: "FFmpeg maximum video bitrate target (e.g. 5M).",
       value_type: ValueType::STRING,
-      default_value: "5M"
+      default_value: "5M",
+      required: true
     },
     {
       key: Keys::MEDIA_VIDEO_BUFFER_SIZE,
@@ -516,7 +494,8 @@ module SettingConstants
       label: "Video VBV Buffer Size",
       description: "FFmpeg rate-control buffer size (e.g. 10M).",
       value_type: ValueType::STRING,
-      default_value: "10M"
+      default_value: "10M",
+      required: true
     },
     {
       key: Keys::MEDIA_VIDEO_AUDIO_BITRATE,
@@ -524,7 +503,8 @@ module SettingConstants
       label: "Video Audio Track Bitrate",
       description: "FFmpeg audio track bitrate for transcoded videos (e.g. 128k).",
       value_type: ValueType::STRING,
-      default_value: "128k"
+      default_value: "128k",
+      required: true
     },
     {
       key: Keys::MEDIA_VIDEO_CODEC,
@@ -532,7 +512,8 @@ module SettingConstants
       label: "Video Codec",
       description: "FFmpeg video encoder codec (e.g. libx264).",
       value_type: ValueType::STRING,
-      default_value: "libx264"
+      default_value: "libx264",
+      required: true
     },
     {
       key: Keys::MEDIA_VIDEO_AUDIO_CODEC,
@@ -540,7 +521,8 @@ module SettingConstants
       label: "Video Audio Codec",
       description: "FFmpeg audio encoder codec for video files (e.g. aac).",
       value_type: ValueType::STRING,
-      default_value: "aac"
+      default_value: "aac",
+      required: true
     },
     {
       key: Keys::MEDIA_AUDIO_BITRATE,
@@ -548,7 +530,8 @@ module SettingConstants
       label: "Standalone Audio Bitrate",
       description: "FFmpeg bitrate for standalone compressed audio assets (e.g. 128k).",
       value_type: ValueType::STRING,
-      default_value: "128k"
+      default_value: "128k",
+      required: true
     },
     {
       key: Keys::MEDIA_AUDIO_CODEC,
@@ -556,7 +539,8 @@ module SettingConstants
       label: "Standalone Audio Codec",
       description: "FFmpeg audio encoder codec for standalone audio uploads.",
       value_type: ValueType::STRING,
-      default_value: "aac"
+      default_value: "aac",
+      required: true
     },
     {
       key: Keys::MEDIA_IMAGE_JPEG_QUALITY,
@@ -564,7 +548,10 @@ module SettingConstants
       label: "JPEG Image Quality",
       description: "libvips JPEG compression quality percentage (1–100).",
       value_type: ValueType::INTEGER,
-      default_value: "82"
+      default_value: "82",
+      required: true,
+      min: 1,
+      max: 100
     },
     {
       key: Keys::MEDIA_IMAGE_PNG_QUALITY,
@@ -572,7 +559,10 @@ module SettingConstants
       label: "PNG Image Quality",
       description: "libvips palette PNG quantization quality percentage (1–100).",
       value_type: ValueType::INTEGER,
-      default_value: "82"
+      default_value: "82",
+      required: true,
+      min: 1,
+      max: 100
     },
     {
       key: Keys::MEDIA_IMAGE_PNG_COMPRESSION,
@@ -580,7 +570,10 @@ module SettingConstants
       label: "PNG Zlib Compression Level",
       description: "libvips PNG zlib compression effort (0–9).",
       value_type: ValueType::INTEGER,
-      default_value: "9"
+      default_value: "9",
+      required: true,
+      min: 0,
+      max: 9
     },
     {
       key: Keys::MEDIA_IMAGE_WEBP_QUALITY,
@@ -588,7 +581,10 @@ module SettingConstants
       label: "WebP Image Quality",
       description: "libvips WebP compression quality percentage (1–100).",
       value_type: ValueType::INTEGER,
-      default_value: "80"
+      default_value: "80",
+      required: true,
+      min: 1,
+      max: 100
     },
     {
       key: Keys::MEDIA_IMAGE_MAX_WIDTH,
@@ -596,7 +592,9 @@ module SettingConstants
       label: "Image Max Width (px)",
       description: "Maximum image width in pixels when compressing or rasterizing SVGs.",
       value_type: ValueType::INTEGER,
-      default_value: "1920"
+      default_value: "1920",
+      required: true,
+      min: 64
     },
     {
       key: Keys::MEDIA_IMAGE_MAX_HEIGHT,
@@ -604,7 +602,9 @@ module SettingConstants
       label: "Image Max Height (px)",
       description: "Maximum image height in pixels when compressing or rasterizing SVGs.",
       value_type: ValueType::INTEGER,
-      default_value: "1080"
+      default_value: "1080",
+      required: true,
+      min: 64
     },
     {
       key: Keys::MEDIA_MAX_COMPRESSION_PASSES,
@@ -612,7 +612,10 @@ module SettingConstants
       label: "Max Compression Passes",
       description: "Maximum compression passes allowed per media asset before marking optimal.",
       value_type: ValueType::INTEGER,
-      default_value: "2"
+      default_value: "2",
+      required: true,
+      min: 1,
+      max: 10
     },
     {
       key: Keys::MEDIA_PLAYBACK_URL_TTL_SECONDS,
@@ -620,7 +623,9 @@ module SettingConstants
       label: "Playback URL TTL (seconds)",
       description: "Expiration lifetime in seconds for signed media playback URLs.",
       value_type: ValueType::INTEGER,
-      default_value: "3600"
+      default_value: "3600",
+      required: true,
+      min: 60
     }
   ].map(&:freeze).freeze
 
@@ -632,42 +637,48 @@ module SettingConstants
       category: Category::AI,
       label: "DeepSeek",
       env_keys: %w[DEEPSEEK_API_KEY],
-      setting_keys: [ Keys::AI_DEEPSEEK_BASE_URL, Keys::AI_DEEPSEEK_MODEL ]
+      setting_keys: [ Keys::AI_DEEPSEEK_BASE_URL, Keys::AI_DEEPSEEK_MODEL ],
+      active_when: { key: Keys::AI_DEFAULT_PROVIDER, value: "deepseek" }
     },
     {
       key: "ai.gemini",
       category: Category::AI,
       label: "Google Gemini",
       env_keys: %w[GEMINI_API_KEY],
-      setting_keys: [ Keys::AI_GEMINI_BASE_URL, Keys::AI_GEMINI_MODEL ]
+      setting_keys: [ Keys::AI_GEMINI_BASE_URL, Keys::AI_GEMINI_MODEL ],
+      active_when: { key: Keys::AI_DEFAULT_PROVIDER, value: "gemini" }
     },
     {
       key: "ai.openai",
       category: Category::AI,
       label: "OpenAI",
       env_keys: %w[OPENAI_API_KEY],
-      setting_keys: [ Keys::AI_OPENAI_BASE_URL, Keys::AI_OPENAI_MODEL ]
+      setting_keys: [ Keys::AI_OPENAI_BASE_URL, Keys::AI_OPENAI_MODEL ],
+      active_when: { key: Keys::AI_DEFAULT_PROVIDER, value: "openai" }
     },
     {
       key: "ai.anthropic",
       category: Category::AI,
       label: "Anthropic",
       env_keys: %w[ANTHROPIC_API_KEY],
-      setting_keys: [ Keys::AI_ANTHROPIC_BASE_URL, Keys::AI_ANTHROPIC_MODEL ]
+      setting_keys: [ Keys::AI_ANTHROPIC_BASE_URL, Keys::AI_ANTHROPIC_MODEL ],
+      active_when: { key: Keys::AI_DEFAULT_PROVIDER, value: "anthropic" }
     },
     {
       key: "email.one_signal",
       category: Category::EMAIL,
       label: "OneSignal Email",
       env_keys: %w[ONE_SIGNAL_APP_ID ONE_SIGNAL_API_KEY],
-      setting_keys: [ Keys::EMAIL_PROVIDER, Keys::EMAIL_FROM_ADDRESS ]
+      setting_keys: [ Keys::EMAIL_PROVIDER, Keys::EMAIL_FROM_ADDRESS ],
+      active_when: { key: Keys::EMAIL_PROVIDER, value: "one_signal" }
     },
     {
       key: "email.brevo",
       category: Category::EMAIL,
       label: "Brevo",
       env_keys: %w[BREVO_API_KEY],
-      setting_keys: [ Keys::EMAIL_BREVO_BASE_URL ]
+      setting_keys: [ Keys::EMAIL_BREVO_BASE_URL ],
+      active_when: { key: Keys::EMAIL_PROVIDER, value: "brevo" }
     },
     {
       key: "notification.one_signal",
@@ -681,7 +692,7 @@ module SettingConstants
       category: Category::PAYMENT,
       label: "Stripe",
       env_keys: %w[STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY STRIPE_WEBHOOK_SECRET],
-      setting_keys: [ Keys::PAYMENT_STRIPE_SUCCESS_URL, Keys::PAYMENT_STRIPE_CANCEL_URL ]
+      setting_keys: [ Keys::PAYMENT_STRIPE_SUCCESS_PATH, Keys::PAYMENT_STRIPE_CANCEL_PATH ]
     },
     {
       key: "speech.azure",
@@ -689,27 +700,6 @@ module SettingConstants
       label: "Azure Speech",
       env_keys: %w[AZURE_SPEECH_KEY],
       setting_keys: [ Keys::SPEECH_AZURE_REGION, Keys::SPEECH_AZURE_LANGUAGE, Keys::SPEECH_AZURE_VOICE ]
-    },
-    {
-      key: "storage.garage",
-      category: Category::STORAGE,
-      label: "Garage S3",
-      env_keys: %w[S3_ACCESS_KEY S3_SECRET_KEY],
-      setting_keys: [
-        Keys::STORAGE_S3_BUCKET,
-        Keys::STORAGE_S3_ENDPOINT,
-        Keys::STORAGE_S3_PUBLIC_ENDPOINT,
-        Keys::STORAGE_S3_REGION,
-        Keys::STORAGE_S3_FOLDER_PREFIX,
-        Keys::STORAGE_S3_ADMIN_ENDPOINT
-      ]
-    },
-    {
-      key: "storage.cloudinary",
-      category: Category::STORAGE,
-      label: "Cloudinary",
-      env_keys: %w[CLOUDINARY_CLOUD_NAME CLOUDINARY_API_KEY CLOUDINARY_API_SECRET],
-      setting_keys: [ Keys::STORAGE_PROVIDER ]
     }
   ].map { |entry|
     {
@@ -717,7 +707,8 @@ module SettingConstants
       category: entry[:category],
       label: entry[:label].freeze,
       env_keys: entry[:env_keys].map(&:freeze).freeze,
-      setting_keys: entry[:setting_keys].freeze
+      setting_keys: entry[:setting_keys].freeze,
+      active_when: entry[:active_when]&.freeze
     }.freeze
   }.freeze
 end

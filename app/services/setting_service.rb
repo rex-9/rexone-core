@@ -29,6 +29,7 @@ class SettingService
         setting.save!
       end
 
+      Setting.unscoped.where.not(key: SettingConstants::REGISTRY_BY_KEY.keys).delete_all
       clear_cache!
       Setting.count
     end
@@ -59,13 +60,11 @@ class SettingService
     def update!(setting, value:)
       normalized = normalize_value(setting, value)
       setting.update!(value: normalized)
-      clear_cache!
       setting
     end
 
     def reset!(setting)
       setting.update!(value: setting.default_value)
-      clear_cache!
       setting
     end
 
@@ -74,11 +73,17 @@ class SettingService
         missing_env_keys = integration[:env_keys].reject do |env_key|
           AppConfig.const_defined?(env_key, false) && AppConfig.const_get(env_key).present?
         end
+        active = if integration[:active_when]
+          get(integration[:active_when][:key]).to_s.downcase == integration[:active_when][:value]
+        else
+          true
+        end
 
         {
           key: integration[:key],
           category: integration[:category],
           label: integration[:label],
+          active: active,
           configured: missing_env_keys.empty?,
           missing_env_keys: missing_env_keys,
           setting_keys: integration[:setting_keys]
@@ -89,8 +94,6 @@ class SettingService
     def clear_cache!
       Rails.cache.delete(CACHE_KEY)
       Rails.cache.delete(PUBLIC_CACHE_KEY)
-      Ai::Providers::Client.reset_providers! if defined?(Ai::Providers::Client) && Ai::Providers::Client.respond_to?(:reset_providers!)
-      StorageService::Client.reset_provider! if defined?(StorageService::Client) && StorageService::Client.respond_to?(:reset_provider!)
     rescue StandardError
       nil
     end

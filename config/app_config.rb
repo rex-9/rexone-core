@@ -76,9 +76,17 @@ module AppConfig
   ALLOW_UNCONFIRMED_ACCESS_FOR = env_or.call("ALLOW_UNCONFIRMED_ACCESS_FOR", (24 * 60 * 60).to_s).to_i.then { |s| s.respond_to?(:seconds) ? s.seconds : s }
 
   # ----------------------------------------------------------------------------
-  # 📦 Distributed Media & Object Storage (Secrets & Local Flags; runtime config in settings)
+  # 📦 Distributed Media & Object Storage (Environment-locked Infrastructure & Secrets)
   # ----------------------------------------------------------------------------
-  # Garage S3 Self-Hosted Storage Credentials
+  STORAGE_PROVIDER            = env_or.call("STORAGE_PROVIDER", "garage")
+
+  # Garage S3 Self-Hosted Storage
+  S3_BUCKET                   = env_or.call("S3_BUCKET", "rexone")
+  S3_ENDPOINT                 = env_or.call("S3_ENDPOINT", "http://garage:3100")
+  S3_PUBLIC_ENDPOINT          = env_or.call("S3_PUBLIC_ENDPOINT", "http://localhost:3100")
+  S3_REGION                   = env_or.call("S3_REGION", "garage")
+  S3_FOLDER_PREFIX            = env_or.call("S3_FOLDER_PREFIX", "dev")
+  S3_ADMIN_ENDPOINT           = env_or.call("S3_ADMIN_ENDPOINT", "http://garage:3101")
   S3_ACCESS_KEY               = env_or.call("S3_ACCESS_KEY", "")
 
   s3_raw_secret = env_or.call("S3_SECRET_KEY", "")

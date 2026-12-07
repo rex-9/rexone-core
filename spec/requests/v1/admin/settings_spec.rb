@@ -26,8 +26,10 @@ RSpec.describe "V1 Admin Settings API", type: :request do
       expect(response_meta["categories"]).to eq(SettingConstants::Category::ALL)
       expect(response_meta["integrations"]).to be_an(Array)
       anthropic = response_meta["integrations"].find { |item| item["key"] == "ai.anthropic" }
-      expect(anthropic).to include("category" => SettingConstants::Category::AI, "label" => "Anthropic")
+      expect(anthropic).to include("category" => SettingConstants::Category::AI, "label" => "Anthropic", "active" => false)
       expect(anthropic["missing_env_keys"]).to be_an(Array)
+      deepseek = response_meta["integrations"].find { |item| item["key"] == "ai.deepseek" }
+      expect(deepseek["active"]).to be(true)
 
       get "/v1/admin/settings", params: { category: SettingConstants::Category::AI, search: "Provider" }, headers: headers
 

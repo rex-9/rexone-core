@@ -26,7 +26,7 @@ module StorageService
       end
 
       def initialize_provider
-        provider_name = SettingService.get(SettingConstants::Keys::STORAGE_PROVIDER).to_s.downcase.to_sym
+        provider_name = AppConfig::STORAGE_PROVIDER.to_s.downcase.to_sym
 
         case provider_name
         when :garage

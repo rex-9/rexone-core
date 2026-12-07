@@ -7,8 +7,11 @@ RSpec.describe SettingService do
   after { described_class.clear_cache! }
 
   describe ".sync_defaults!" do
-    it "populates the full registry and preserves operator-customized values on re-sync" do
+    it "populates the full registry, prunes obsolete keys, and preserves operator-customized values on re-sync" do
+      obsolete = create(:setting, key: "storage.obsolete_key", category: SettingConstants::Category::GENERAL, value: "x", default_value: "x")
+
       expect(described_class.sync_defaults!).to eq(SettingConstants::REGISTRY.size)
+      expect(Setting.find_by(id: obsolete.id)).to be_nil
 
       setting = Setting.find_by!(key: SettingConstants::Keys::AI_DEFAULT_PROVIDER)
       setting.update!(value: "gemini")
@@ -54,17 +57,15 @@ RSpec.describe SettingService do
   end
 
   describe ".update! and .reset!" do
-    it "normalizes boolean values, clears cache, and resets to default_value" do
+    it "normalizes boolean values, clears cache once via after_commit, and resets to default_value" do
       setting = create(:setting, :boolean_setting, key: "ai.streaming_enabled", value: "false", default_value: "false")
-      allow(Ai::Providers::Client).to receive(:reset_providers!)
-      allow(StorageService::Client).to receive(:reset_provider!)
+      allow(described_class).to receive(:clear_cache!).and_call_original
 
       described_class.update!(setting, value: true)
 
       expect(setting.reload.value).to eq("true")
       expect(setting.typed_value).to be(true)
-      expect(Ai::Providers::Client).to have_received(:reset_providers!).at_least(:once)
-      expect(StorageService::Client).to have_received(:reset_provider!).at_least(:once)
+      expect(described_class).to have_received(:clear_cache!).once
 
       described_class.reset!(setting)
 
@@ -74,7 +75,8 @@ RSpec.describe SettingService do
   end
 
   describe ".integration_statuses" do
-    it "reports configured and missing server environment secrets without exposing secret values" do
+    it "reports active and configured server environment secrets without exposing secret values" do
+      create(:setting, key: SettingConstants::Keys::AI_DEFAULT_PROVIDER, category: SettingConstants::Category::AI, value: "deepseek", default_value: "deepseek")
       stub_const("AppConfig::DEEPSEEK_API_KEY", "sk-test-123")
       stub_const("AppConfig::ANTHROPIC_API_KEY", "")
 
@@ -82,8 +84,10 @@ RSpec.describe SettingService do
       deepseek = statuses.find { |item| item[:key] == "ai.deepseek" }
       anthropic = statuses.find { |item| item[:key] == "ai.anthropic" }
 
+      expect(deepseek[:active]).to be(true)
       expect(deepseek[:configured]).to be(true)
       expect(deepseek[:missing_env_keys]).to eq([])
+      expect(anthropic[:active]).to be(false)
       expect(anthropic[:configured]).to be(false)
       expect(anthropic[:missing_env_keys]).to eq([ "ANTHROPIC_API_KEY" ])
       expect(anthropic[:setting_keys]).to include(SettingConstants::Keys::AI_ANTHROPIC_BASE_URL, SettingConstants::Keys::AI_ANTHROPIC_MODEL)

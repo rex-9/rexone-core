@@ -1159,13 +1159,13 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 ### 11.3. `settings`
 
 - **Model**: [`Setting`](app/models/setting.rb)
-- **Description**: Typed key-value runtime configuration registry persisted in PostgreSQL (`60` seeded keys across `9` categories) so operators can update operational parameters without redeploying the server or inflating `.env`. Reads are cached via `SettingService` (60s TTL, automatic cache & client invalidation on write) with registry fallback before seeding.
+- **Description**: Typed key-value runtime configuration registry persisted in PostgreSQL (`53` seeded keys across `8` categories) so operators can update operational parameters without redeploying the server or inflating `.env`. Reads are cached via `SettingService` (60s TTL, automatic cache invalidation on write) with registry fallback before seeding; environment-locked storage topology (`S3_*`, `STORAGE_PROVIDER`) remains in `.env`.
 
 | Column              | Type       | Nullable | Default             | Description / Notes                                                                                                    |
 | :------------------ | :--------- | :------: | :------------------ | :--------------------------------------------------------------------------------------------------------------------- |
 | `id`                | `uuid`     |    ❌    | `gen_random_uuid()` | Primary Key                                                                                                            |
-| `key`               | `string`   |    ❌    | —                   | Unique dotted lowercase namespace (`general`, `auth`, `email`, `notification`, `payment`, `ai`, `speech`, `storage`, `media`) |
-| `category`          | `string`   |    ❌    | —                   | Enum: `general`, `auth`, `email`, `notification`, `payment`, `ai`, `speech`, `storage`, `media` (`SettingConstants::Category`) |
+| `key`               | `string`   |    ❌    | —                   | Unique dotted lowercase namespace (`general`, `auth`, `email`, `notification`, `payment`, `ai`, `speech`, `media`) |
+| `category`          | `string`   |    ❌    | —                   | Enum: `general`, `auth`, `email`, `notification`, `payment`, `ai`, `speech`, `media` (`SettingConstants::Category`) |
 | `label`             | `string`   |    ❌    | —                   | Human-readable title displayed in Admin UI                                                                             |
 | `description`       | `text`     |    ❌    | —                   | Plain-English explanation of runtime impact                                                                            |
 | `value_type`        | `string`   |    ❌    | `"string"`          | Enum: `string`, `integer`, `decimal`, `boolean`, `url` (`SettingConstants::ValueType`)                              |

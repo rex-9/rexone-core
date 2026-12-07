@@ -67,24 +67,35 @@ class Setting < ApplicationRecord
 
   def validate_typed_value
     raw = value.to_s
+    spec = SettingConstants::REGISTRY_BY_KEY[key]
+
     if allowed_values.present? && !allowed_values.include?(raw)
       errors.add(:value, "must be one of: #{allowed_values.join(', ')}")
       return
     end
 
-    return if raw.strip.empty?
+    if raw.strip.empty?
+      errors.add(:value, "can't be blank") if spec && spec[:required]
+      return
+    end
 
     case value_type
     when SettingConstants::ValueType::INTEGER
       unless raw.strip.match?(/\A-?\d+\z/)
         errors.add(:value, "must be a valid whole integer")
+        return
       end
+
+      validate_numeric_bounds(raw.strip.to_i, spec)
     when SettingConstants::ValueType::DECIMAL
       begin
-        BigDecimal(raw.strip)
+        decimal = BigDecimal(raw.strip)
       rescue ArgumentError
         errors.add(:value, "must be a valid decimal number")
+        return
       end
+
+      validate_numeric_bounds(decimal, spec)
     when SettingConstants::ValueType::BOOLEAN
       unless %w[true false].include?(raw.strip.downcase)
         errors.add(:value, "must be true or false")
@@ -98,6 +109,17 @@ class Setting < ApplicationRecord
       rescue URI::InvalidURIError
         errors.add(:value, "must be a valid HTTP or HTTPS URL")
       end
+    end
+  end
+
+  def validate_numeric_bounds(number, spec)
+    return unless spec
+
+    if spec[:min] && number < spec[:min]
+      errors.add(:value, "must be greater than or equal to #{spec[:min]}")
+    end
+    if spec[:max] && number > spec[:max]
+      errors.add(:value, "must be less than or equal to #{spec[:max]}")
     end
   end
 

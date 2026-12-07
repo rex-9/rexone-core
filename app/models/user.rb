@@ -199,8 +199,4 @@ class User < ApplicationRecord
       Rails.logger.warn("[User] Could not delete Stripe customer #{stripe_customer_id}: #{e.message}")
     end
   end
-
-  def timeout_in
-    SettingService.get(SettingConstants::Keys::AUTH_SESSION_TIMEOUT_SECONDS).to_i.seconds
-  end
 end

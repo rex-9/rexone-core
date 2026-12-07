@@ -44,7 +44,9 @@ module Payment
             product_id: product.id
           }
 
-          resolved_success_url = success_url || SettingService.get(SettingConstants::Keys::PAYMENT_STRIPE_SUCCESS_URL)
+          resolved_success_url = success_url || client_redirect_url(
+            SettingService.get(SettingConstants::Keys::PAYMENT_STRIPE_SUCCESS_PATH)
+          )
           unless resolved_success_url.include?("{CHECKOUT_SESSION_ID}")
             delimiter = resolved_success_url.include?("?") ? "&" : "?"
             resolved_success_url = "#{resolved_success_url}#{delimiter}session_id={CHECKOUT_SESSION_ID}"
@@ -58,7 +60,9 @@ module Payment
             } ],
             mode: product.recurring? ? PaymentConstants::StripeMode::SUBSCRIPTION : PaymentConstants::StripeMode::PAYMENT,
             success_url: resolved_success_url,
-            cancel_url: cancel_url || SettingService.get(SettingConstants::Keys::PAYMENT_STRIPE_CANCEL_URL),
+            cancel_url: cancel_url || client_redirect_url(
+              SettingService.get(SettingConstants::Keys::PAYMENT_STRIPE_CANCEL_PATH)
+            ),
             metadata: meta
           }
 
@@ -1126,6 +1130,12 @@ module Payment
       # Whitelists incoming Stripe subscription metadata strictly to known Payment::Subscription::Metadata attributes.
       # Prevents duplicate database foreign keys ('user_id', 'product_id') and undeclared provider tags
       # from entering JSON metadata (Law U14 & U19).
+      def client_redirect_url(path)
+        base = AppConfig::CLIENT_BASE_URL.to_s.chomp("/")
+        suffix = path.to_s.start_with?("/") ? path.to_s : "/#{path}"
+        "#{base}#{suffix}"
+      end
+
       def clean_subscription_metadata(raw_metadata)
         return {} if raw_metadata.blank?
 

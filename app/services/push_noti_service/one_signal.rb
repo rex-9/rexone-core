@@ -8,7 +8,6 @@ module PushNotiService
     def initialize
       @app_id = AppConfig::ONE_SIGNAL_APP_ID
       @api_key = AppConfig::ONE_SIGNAL_API_KEY
-      @default_sound = SettingService.get(SettingConstants::Keys::NOTIFICATION_ONE_SIGNAL_DEFAULT_SOUND)
 
       if @app_id.blank? || @api_key.blank?
         Rails.logger.info("#{LOG_PREFIX} not configured - push notifications disabled")
@@ -24,8 +23,8 @@ module PushNotiService
         headings: { en: title },
         contents: { en: body },
         data: data,
-        android_sound: sound || @default_sound,
-        ios_sound: sound || @default_sound,
+        android_sound: sound || default_sound,
+        ios_sound: sound || default_sound,
         target_channel: NotificationConstants::Channel::PUSH
       }
 
@@ -46,8 +45,8 @@ module PushNotiService
         headings: title ? { en: title } : nil,
         contents: body ? { en: body } : nil,
         data: data,
-        android_sound: sound || @default_sound,
-        ios_sound: sound || @default_sound,
+        android_sound: sound || default_sound,
+        ios_sound: sound || default_sound,
         template_id: template_id
       }.compact
 
@@ -66,8 +65,8 @@ module PushNotiService
         headings: { en: title },
         contents: { en: body },
         data: data,
-        android_sound: sound || @default_sound,
-        ios_sound: sound || @default_sound
+        android_sound: sound || default_sound,
+        ios_sound: sound || default_sound
       }
 
       send_notification(payload)
@@ -77,6 +76,10 @@ module PushNotiService
     end
 
     private
+
+    def default_sound
+      SettingService.get(SettingConstants::Keys::NOTIFICATION_ONE_SIGNAL_DEFAULT_SOUND)
+    end
 
     def send_notification(payload)
       return { "disabled" => true } if @disabled
