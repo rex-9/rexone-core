@@ -5,27 +5,38 @@ module NotificationService
     class << self
       def transition(operation:, status:, error: nil, broadcast: true)
         attributes = operation.symbolize_keys
-        notification = UserNotification.find_or_initialize_by(
-          user_id: attributes.fetch(:user_id),
-          operation_id: attributes.fetch(:operation_id)
-        )
-        clients = if attributes[:link].to_s.start_with?(NotificationConstants::Link::ADMIN_PREFIX)
-          NotificationConstants::Client::ADMIN_PORTAL
-        else
-          attributes[:clients] || notification.clients.presence || NotificationConstants::Client::DEFAULT
+        retried = false
+        notification = begin
+          record = UserNotification.find_or_initialize_by(
+            user_id: attributes.fetch(:user_id),
+            operation_id: attributes.fetch(:operation_id)
+          )
+          clients = if attributes[:link].to_s.start_with?(NotificationConstants::Link::ADMIN_PREFIX)
+            NotificationConstants::Client::ADMIN_PORTAL
+          else
+            attributes[:clients] || record.clients.presence || NotificationConstants::Client::DEFAULT
+          end
+          metadata = (attributes[:data] || {}).compact
+          record.assign_attributes(
+            title: attributes.fetch(:title),
+            message: error.presence || attributes.fetch(:message),
+            link: attributes[:link],
+            clients: clients,
+            operation_type: attributes.fetch(:operation_type),
+            operation_status: status,
+            metadata: metadata,
+            read_at: nil
+          )
+          record.save!
+          record
+        rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid => exception
+          raise if retried
+          raise if exception.is_a?(ActiveRecord::RecordInvalid) &&
+            !exception.record.errors.added?(:operation_id, :taken)
+
+          retried = true
+          retry
         end
-        metadata = (attributes[:data] || {}).compact
-        notification.assign_attributes(
-          title: attributes.fetch(:title),
-          message: error.presence || attributes.fetch(:message),
-          link: attributes[:link],
-          clients: clients,
-          operation_type: attributes.fetch(:operation_type),
-          operation_status: status,
-          metadata: metadata,
-          read_at: nil
-        )
-        notification.save!
 
         if broadcast
           SocketService::Client.broadcast(

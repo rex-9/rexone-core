@@ -118,18 +118,7 @@ module NotificationService
             link: link,
             AnalyticsConstants::Parameter::NOTIFICATION_ID => user_notification&.id
           ).compact
-          results[:push] = enqueue(
-            :push,
-            operation: delivery_operation(
-              channel: NotificationConstants::Channel::PUSH,
-              user_id: user_id,
-              operation_id: operation_id,
-              title: push_title.presence || title,
-              message: push_body.presence || message || title,
-              link: link,
-              data: data
-            )
-          ) do
+          results[:push] = enqueue(:push) do
             {
               user_id: user_id,
               title: push_title.presence || title,
@@ -142,18 +131,7 @@ module NotificationService
 
         # 3. Email
         if send_email
-          results[:email] = enqueue(
-            :email,
-            operation: delivery_operation(
-              channel: NotificationConstants::Channel::EMAIL,
-              user_id: user_id,
-              operation_id: operation_id,
-              title: title || notification_message(MessageService::Notification::DEFAULT_TITLE),
-              message: message || notification_message(MessageService::Notification::DEFAULT_BODY),
-              link: link,
-              data: data
-            )
-          ) do
+          results[:email] = enqueue(:email) do
             user_email ||= User.find_by(id: user_id)&.email
             email_link = AppConfig.client_url(link) if link.present?
 
@@ -549,32 +527,11 @@ module NotificationService
         )
       end
 
-      def delivery_operation(channel:, user_id:, operation_id:, title:, message:, link:, data:)
-        return if operation_id.blank? || User.exists?(id: user_id) == false
-
-        {
-          user_id: user_id,
-          operation_id: "#{operation_id}:#{channel}",
-          operation_type: NotificationConstants::OperationType::NOTIFICATION_DELIVERY,
-          title: title,
-          message: message,
-          link: link.presence || NotificationConstants::Link::HOME,
-          data: data.merge(channel: channel)
-        }
-      end
-
-      def enqueue(channel, operation: nil)
-        NotificationService::OperationTracker.transition(
-          operation: operation,
-          status: NotificationConstants::OperationStatus::QUEUED
-        ) if operation
-
-        arguments = {
+      def enqueue(channel)
+        Notification::DeliverJob.perform_later(
           channel: channel,
           payload: yield
-        }
-        arguments[:operation] = operation if operation
-        Notification::DeliverJob.perform_later(**arguments)
+        )
 
         true
       rescue StandardError => error

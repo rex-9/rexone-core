@@ -5,8 +5,9 @@ module IamConstants
   module Role
     SUPER_ADMIN = "super_admin".freeze
     ADMIN       = "admin".freeze
+    TEST_ADMIN  = "test_admin".freeze
     USER        = "user".freeze
-    ALL         = [ SUPER_ADMIN, ADMIN, USER ].freeze
+    ALL         = [ SUPER_ADMIN, ADMIN, TEST_ADMIN, USER ].freeze
 
     RESTRICTED_FOR_ADMIN = [
       "users",

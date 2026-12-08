@@ -1,6 +1,8 @@
 require "rails_helper"
 
 RSpec.describe NotificationService::Center do
+  include ActiveJob::TestHelper
+
   before { ActiveJob::Base.queue_adapter.enqueued_jobs.clear }
 
   it "enqueues only explicitly requested channels" do
@@ -176,6 +178,66 @@ RSpec.describe NotificationService::Center do
       operation_status: NotificationConstants::OperationStatus::COMPLETED,
       link: "/ai?room_id=room-id"
     )
+  end
+
+  it "never creates duplicate UserNotification rows when notify fans out push + email alongside socket" do
+    user = create(:user)
+    allow(SocketService::Client).to receive(:broadcast).and_return(true)
+    allow(PushNotiService::Client).to receive(:send_to_user).and_return(true)
+    allow(EmailService::Client).to receive(:send_email).and_return(true)
+
+    perform_enqueued_jobs do
+      described_class.notify(
+        user_id: user.id,
+        user_email: user.email,
+        title: "Atom ready",
+        message: "Summary finished.",
+        push_title: "Atom ready",
+        push_body: "Summary finished.",
+        link: "/atoms/123",
+        clients: NotificationConstants::Client::DEFAULT,
+        operation_id: "atom_summary:123",
+        operation_type: NotificationConstants::OperationType::AI_RESPONSE,
+        operation_status: NotificationConstants::OperationStatus::COMPLETED,
+        send_socket: true,
+        send_push: true,
+        send_email: true
+      )
+    end
+
+    expect(user.user_notifications.count).to eq(1)
+    expect(user.user_notifications.pluck(:operation_id)).to eq([ "atom_summary:123" ])
+  end
+
+  it "never creates duplicate UserNotification rows when push or email delivery fails" do
+    user = create(:user)
+    allow(SocketService::Client).to receive(:broadcast).and_return(true)
+    allow(PushNotiService::Client).to receive(:send_to_user).and_return(false)
+    allow(EmailService::Client).to receive(:send_email).and_return(false)
+
+    perform_enqueued_jobs do
+      described_class.notify(
+        user_id: user.id,
+        user_email: user.email,
+        title: "Your AI response is ready",
+        message: "Summary completed.",
+        push_title: "Your AI response is ready",
+        push_body: "Summary completed.",
+        link: "/ai",
+        clients: NotificationConstants::Client::DEFAULT,
+        operation_id: "ai_response:456",
+        operation_type: NotificationConstants::OperationType::AI_RESPONSE,
+        operation_status: NotificationConstants::OperationStatus::COMPLETED,
+        send_socket: true,
+        send_push: true,
+        send_email: true
+      )
+    rescue Notification::DeliverJob::DeliveryError
+      nil
+    end
+
+    expect(user.user_notifications.count).to eq(1)
+    expect(user.user_notifications.first.message).to eq("Summary completed.")
   end
 
   it "creates confirmation and password-reset email jobs" do

@@ -109,6 +109,10 @@ class User < ApplicationRecord
     has_role?(IamConstants::Role::SUPER_ADMIN)
   end
 
+  def test_admin?
+    has_role?(IamConstants::Role::TEST_ADMIN)
+  end
+
   def has_permission?(action, resource, from_admin_role_only: false)
     scoped_roles = from_admin_role_only ? admin_roles : roles
     scoped_roles.joins(:permissions).exists?(

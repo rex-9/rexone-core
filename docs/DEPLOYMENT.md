@@ -521,4 +521,52 @@ If an issue occurs after deploying a new release:
 
 1. In the Coolify Dashboard for `rexone-core` or `rexone-web`, navigate to **Deployments**.
 2. Select the previous stable deployment and click **Redeploy**.
-3. If database restoration is required, navigate to the PostgreSQL resource → **Backups** tab → select the desired daily snapshot → click **Restore**.
+3. If database restoration is required, navigate to the PostgreSQL resource -> **Backups** tab -> select the desired daily snapshot -> click **Restore**.
+
+---
+
+## 7. Production Integrations & Troubleshooting
+
+### 7.1 Stripe Webhook Event Destination (`500 ArgumentError: thin event notification`)
+
+If `/webhooks/stripe` returns `500 Internal Server Error` with:
+
+```text
+[Stripe] Unexpected webhook error: ArgumentError: You passed a thin event notification to a method that expects a webhook body. Use the corresponding #parse_event_notification* method instead
+```
+
+the Stripe destination was created with **Thin** (`v2.core.event`) payload style instead of **Snapshot** (`v1`). Stripe locks payload style after creation, so you must delete that destination and create a new one:
+
+1. **Event destination scope**: **Your account**
+2. **Payload style**: **Snapshot** (never Thin)
+3. **API version**: `2026-08-26.dahlia` (matching `PaymentConstants::StripeApi::VERSION` in `app/constants/payment_constants.rb`; newer versions also work if Snapshot is selected)
+4. **Endpoint URL**: `https://api.<domain>/webhooks/stripe`
+5. **Events (All 13 events from `PaymentConstants::StripeEvent::ALL`)**:
+   - `checkout.session.completed`
+   - `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`
+   - `product.updated`
+   - `price.created`, `price.updated`, `price.deleted`
+   - `coupon.created`, `coupon.updated`, `coupon.deleted`
+6. Copy the new signing secret (`whsec_...`) into `STRIPE_WEBHOOK_SECRET` in Coolify and redeploy `api` and `waka`.
+
+### 7.2 Coolify CI/CD Deploy Webhook (`curl: (22) 405 Method Not Allowed`)
+
+If the `Deploy to Coolify` job in `.github/workflows/ci-cd.yml` fails with HTTP `405`, verify both:
+
+1. **`COOLIFY_DEPLOY_WEBHOOK_URL` secret**: Use the Coolify **Deploy Webhook** URL (`/api/v1/deploy?uuid=<resource-uuid>&force=false`), never the GitHub manual webhook URL (`/webhooks/source/github/events/manual`).
+2. **HTTP method**: Coolify's `/api/v1/deploy` endpoint requires **`POST`**. Ensure `.github/workflows/ci-cd.yml` passes `--request POST` along with `--header "Authorization: Bearer ${COOLIFY_API_TOKEN}"`.
+
+### 7.3 OneSignal Email Delivery (`Domain trust review: not approved`) & Worker Logs
+
+Even after all DNS records (`TXT`, `CNAME`, `MX`) show **Authenticated** in OneSignal **Email setup > Senders**, OneSignal blocks outbound email until their domain trust review approves the sender domain (`Email - Needs action`).
+
+- **Where to check email delivery logs**: Transactional emails are dispatched asynchronously by the **`waka`** Solid Queue worker container (`./bin/jobs`), not `api`. Inspect **`waka`** container logs in Coolify or `/admin/queue` for delivery errors.
+- **Immediate unblock while waiting for review**: Open OneSignal's rejection email to request a trust re-review, or switch `email.provider` live in **Admin > Settings** to `brevo` or `smtp` (with `BREVO_API_KEY` or `SMTP_*` configured in Coolify).
+
+### 7.4 Live Payment QA Testing (`test_admin` Role & `TEST100` Coupon)
+
+`db/seeds.rb` seeds an internal QA role and 100% discount coupon for testing live production checkout flows safely:
+
+- **Role**: `test_admin` (`IamConstants::Role::TEST_ADMIN`) with default user permissions.
+- **Coupon**: `TEST100` (`SeedConstants::DefaultCoupons::INTERNAL_TEST_100`), restricted via `target_role_ids` to `super_admin` and `test_admin`.
+- **Masking behavior**: Any regular `user` or `admin` attempting to validate `TEST100` receives the generic invalid coupon error (`COUPON_INVALID`) so internal QA codes cannot be enumerated.

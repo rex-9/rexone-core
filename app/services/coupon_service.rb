@@ -22,7 +22,8 @@ class CouponService
         MessageService::Payment::COUPON_NOT_FOUND,
         MessageService::Payment::COUPON_EXPIRED,
         MessageService::Payment::COUPON_USAGE_LIMIT_REACHED,
-        MessageService::Payment::COUPON_USER_LIMIT_REACHED
+        MessageService::Payment::COUPON_USER_LIMIT_REACHED,
+        MessageService::Payment::COUPON_NOT_APPLICABLE_ROLE
       ].include?(result[:error])
         result[:error] = MessageService::Payment::COUPON_INVALID
       end

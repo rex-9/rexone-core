@@ -37,6 +37,12 @@ admin = Iam::Role.create!(
   system: true
 )
 
+test_admin = Iam::Role.create!(
+  name: IamConstants::Role::TEST_ADMIN,
+  description: SeedConstants::RoleDescriptions::TEST_ADMIN,
+  system: true
+)
+
 default_user = Iam::Role.create!(
   name: IamConstants::Role::USER,
   description: SeedConstants::RoleDescriptions::USER,
@@ -66,6 +72,7 @@ IamConstants::DefaultPermissions::USER.each do |entry|
     perm = Iam::Permission.find_by(resource: entry[:resource], action: action)
     if perm
       Iam::RolePermission.create!(role: default_user, permission: perm)
+      Iam::RolePermission.create!(role: test_admin, permission: perm)
     else
       puts "⚠️  Warning: Permission #{action}_#{entry[:resource]} not found"
     end
@@ -122,6 +129,19 @@ puts "✅ Client version #{initial_version.number} (#{initial_version.status}) r
 puts "🌱 Syncing Setting defaults..."
 SettingService.sync_defaults!
 puts "✅ #{Setting.count} settings ready"
+
+# ===== INTERNAL TEST COUPON =====
+puts "🌱 Seeding internal test coupon..."
+internal_test_coupon_attrs = SeedConstants::DefaultCoupons::INTERNAL_TEST_100
+internal_coupon = Payment::Coupon.unscoped.find_or_initialize_by(code: internal_test_coupon_attrs[:code])
+internal_coupon.assign_attributes(
+  internal_test_coupon_attrs.merge(
+    target_role_ids: [ super_admin.id, test_admin.id ],
+    discarded_at: nil
+  )
+)
+internal_coupon.save!
+puts "✅ Internal test coupon #{internal_coupon.code} ready"
 
 puts "✅ Seeding complete!"
 
