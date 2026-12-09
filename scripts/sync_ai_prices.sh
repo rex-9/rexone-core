@@ -1,21 +1,21 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # scripts/sync_ai_prices.sh
 # Synchronize upstream AI model pricing into ai_prices and print a full,
 # truthful operational report (counts, provider breakdown, and profile audit).
 # Usage:
-#   ./scripts/sync_ai_prices.sh          # Auto-detect container vs local dev Docker
-#   ./scripts/sync_ai_prices.sh --local  # Force direct `bundle exec rails runner`
+#   sh scripts/sync_ai_prices.sh          # Auto-detect container vs local dev Docker
+#   sh scripts/sync_ai_prices.sh --local  # Force direct `bundle exec rails runner`
 
-set -euo pipefail
+set -eu
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$ROOT_DIR"
 
 MODE="auto"
-if [[ "${1:-}" == "--local" ]]; then
+if [ "${1:-}" = "--local" ]; then
   MODE="local"
-elif [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
+elif [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
   echo "Usage: ./scripts/sync_ai_prices.sh [--local]"
   echo "  Runs Ai::PriceSyncService.sync_with_report! and prints full sync diagnostics."
   exit 0
@@ -94,10 +94,10 @@ exit(1) unless report[:success]
 RUBY
 )
 
-if [[ "$MODE" == "local" ]] || [[ -f "/.dockerenv" ]] || [[ "${RAILS_ENV:-}" == "production" ]]; then
+if [ "$MODE" = "local" ] || [ -f "/rails/bin/rails" ] || [ -f "/.dockerenv" ] || [ "${RAILS_ENV:-}" = "production" ]; then
   echo "Execution mode: direct (bundle exec rails runner)"
   printf '%s\n' "$RUNNER_SCRIPT" | bundle exec rails runner -
-elif command -v docker &> /dev/null && [[ -f "$ROOT_DIR/docker-compose.dev.yaml" ]] && docker compose -f "$ROOT_DIR/docker-compose.dev.yaml" ps --status running --services 2>/dev/null | grep -qx "api"; then
+elif command -v docker >/dev/null 2>&1 && [ -f "$ROOT_DIR/docker-compose.dev.yaml" ] && docker compose -f "$ROOT_DIR/docker-compose.dev.yaml" ps --status running --services 2>/dev/null | grep -qx "api"; then
   echo "Execution mode: docker compose (service: api)"
   printf '%s\n' "$RUNNER_SCRIPT" | docker compose -f "$ROOT_DIR/docker-compose.dev.yaml" exec -T api bundle exec rails runner -
 else

@@ -14,7 +14,6 @@ puts "✅ IAM data cleared"
 puts "🌱 Syncing all IAM permissions and system roles..."
 synced_roles = Iam::RoleSyncService.sync!(create_missing_roles: true)
 super_admin = synced_roles.fetch(IamConstants::Role::SUPER_ADMIN)
-admin = synced_roles.fetch(IamConstants::Role::ADMIN)
 test_admin = synced_roles.fetch(IamConstants::Role::TEST_ADMIN)
 default_user = synced_roles.fetch(IamConstants::Role::USER)
 

@@ -30,7 +30,7 @@ RSpec.describe Ai::PriceSyncService do
     end
 
     it "fetches from the live pricing registry and writes accurate rates to ai_prices table" do
-      response_double = instance_double(Net::HTTPSuccess, body: sample_registry_payload.to_json)
+      response_double = instance_double(Net::HTTPSuccess, code: "200", body: sample_registry_payload.to_json)
       allow(response_double).to receive(:is_a?).with(Net::HTTPSuccess).and_return(true)
 
       http_double = instance_double(Net::HTTP)

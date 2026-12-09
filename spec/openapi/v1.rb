@@ -721,6 +721,29 @@ module Openapi
           settings: ref(:ai_profile_settings)
         )
       ),
+      ai_price_create_request: object(
+        required: [ :price ],
+        price: object(
+          required: %i[provider model input_cost_per_million output_cost_per_million],
+          provider: { type: :string, minLength: 1 },
+          model: { type: :string, minLength: 1 },
+          currency: { type: :string, minLength: 1 },
+          input_cost_per_million: { type: :number, format: :float, minimum: 0 },
+          cached_cost_per_million: { type: :number, format: :float, minimum: 0, nullable: true },
+          output_cost_per_million: { type: :number, format: :float, minimum: 0 }
+        )
+      ),
+      ai_price_update_request: object(
+        required: [ :price ],
+        price: object(
+          provider: { type: :string, minLength: 1 },
+          model: { type: :string, minLength: 1 },
+          currency: { type: :string, minLength: 1 },
+          input_cost_per_million: { type: :number, format: :float, minimum: 0 },
+          cached_cost_per_million: { type: :number, format: :float, minimum: 0, nullable: true },
+          output_cost_per_million: { type: :number, format: :float, minimum: 0 }
+        )
+      ),
       ai_text_request: object(
         required: [ :text ],
         text: { type: :string, minLength: 1 }
@@ -2427,6 +2450,45 @@ module Openapi
                        errors: [ 401, 403, 404, 422 ]),
         delete: operation(tags: "Admin / AI", summary: "Destroy a custom AI profile",
                           parameters: [ path_parameter(:id) ], errors: [ 401, 403, 404, 422 ])
+      }
+      paths["/v1/admin/ai/prices"] = {
+        get: operation(
+          tags: "Admin / AI",
+          summary: "List AI model prices",
+          parameters: [
+            query_parameter(:search, type: :string),
+            query_parameter(:provider, type: :string),
+            query_parameter(:discarded, type: :boolean),
+            query_parameter(:page, type: :integer),
+            query_parameter(:limit, type: :integer),
+            query_parameter(:sort_by, type: :string),
+            query_parameter(:sort_order, enum: SortConstants::Order::ALL)
+          ],
+          errors: [ 401, 403 ]
+        ),
+        post: operation(tags: "Admin / AI", summary: "Create an AI model price",
+                        body: ref(:ai_price_create_request), success: 201, errors: [ 401, 403, 422 ])
+      }
+      paths["/v1/admin/ai/prices/sync"] = {
+        post: operation(tags: "Admin / AI", summary: "Sync upstream AI model prices with detailed report",
+                        errors: [ 401, 403, 502 ])
+      }
+      paths["/v1/admin/ai/prices/{id}"] = {
+        get: operation(tags: "Admin / AI", summary: "Get an AI model price",
+                       parameters: [ path_parameter(:id) ], errors: [ 401, 403, 404 ]),
+        put: operation(tags: "Admin / AI", summary: "Update an AI model price",
+                       parameters: [ path_parameter(:id) ], body: ref(:ai_price_update_request),
+                       errors: [ 401, 403, 404, 422 ]),
+        delete: operation(tags: "Admin / AI", summary: "Permanently destroy an AI model price",
+                          parameters: [ path_parameter(:id) ], errors: [ 401, 403, 404, 422 ])
+      }
+      paths["/v1/admin/ai/prices/{id}/discard"] = {
+        post: operation(tags: "Admin / AI", summary: "Soft-delete an AI model price",
+                        parameters: [ path_parameter(:id) ], errors: [ 401, 403, 404 ])
+      }
+      paths["/v1/admin/ai/prices/{id}/undiscard"] = {
+        post: operation(tags: "Admin / AI", summary: "Restore a discarded AI model price",
+                        parameters: [ path_parameter(:id) ], errors: [ 401, 403, 404 ])
       }
       paths["/v1/admin/ai/runs"] = {
         get: operation(
