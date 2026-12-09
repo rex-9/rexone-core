@@ -84,10 +84,6 @@ class Asset < ApplicationRecord
     storage_key.present?
   end
 
-  def display_name
-    title.presence || name
-  end
-
   def metadata
     target_class = metadata_class
     raw = read_attribute(:metadata) || {}

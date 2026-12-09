@@ -47,7 +47,8 @@ RSpec.describe AssetSerializer do
   it "serializes core asset attributes and nested children through canonical serializers" do
     serialized = described_class.record_attributes(parent_asset)
 
-    expect(serialized).to include(:id, :name, :title, :type, :children, :url, :display_name)
+    expect(serialized).to include(:id, :name, :title, :type, :children, :url)
+    expect(serialized).not_to have_key(:display_name)
     expect(serialized[:children]).to be_a(Hash)
     expect(serialized[:children][:thumbnail]).to be_a(Hash)
     expect(serialized[:children][:thumbnail][:id]).to eq(thumbnail.id)
