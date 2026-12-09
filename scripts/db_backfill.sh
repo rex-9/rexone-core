@@ -1,16 +1,28 @@
-#!/bin/bash
+#!/bin/sh
+set -eu
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$ROOT_DIR"
 
 # Comprehensive, idempotent database synchronization & backfill script.
 # Safely updates schema and backfills data WITHOUT dropping tables or losing user data.
 
-TARGET_ENVS=("$@")
-if [ ${#TARGET_ENVS[@]} -eq 0 ]; then
-  TARGET_ENVS=("development" "test")
+if [ -f "/rails/bin/rails" ] || [ -f "/.dockerenv" ] || [ "${RAILS_ENV:-}" = "production" ]; then
+  IN_CONTAINER="true"
+else
+  IN_CONTAINER="false"
 fi
 
-for BACKFILL_ENV in "${TARGET_ENVS[@]}"; do
-  echo "🚀 Running database synchronization for environment: $BACKFILL_ENV"
-  docker compose -f docker-compose.dev.yaml exec -e RAILS_ENV="$BACKFILL_ENV" api bundle exec rails runner "
+if [ $# -gt 0 ]; then
+  TARGET_ENVS="$*"
+elif [ "$IN_CONTAINER" = "true" ]; then
+  TARGET_ENVS="${RAILS_ENV:-production}"
+else
+  TARGET_ENVS="development test"
+fi
+
+RUNNER_SCRIPT="
   ActiveRecord::Base.transaction do
     puts '========================================================'
     puts '🚀 STARTING DATABASE SYNCHRONIZATION & BACKFILL'
@@ -213,4 +225,14 @@ for BACKFILL_ENV in "${TARGET_ENVS[@]}"; do
     puts '========================================================'
   end
 "
+
+for BACKFILL_ENV in $TARGET_ENVS; do
+  echo "🚀 Running database synchronization for environment: $BACKFILL_ENV"
+  if [ "$IN_CONTAINER" = "true" ]; then
+    RAILS_ENV="$BACKFILL_ENV" bundle exec rails runner "$RUNNER_SCRIPT"
+  elif command -v docker >/dev/null 2>&1 && [ -f "$ROOT_DIR/docker-compose.dev.yaml" ] && docker compose -f "$ROOT_DIR/docker-compose.dev.yaml" ps --status running --services 2>/dev/null | grep -qx "api"; then
+    docker compose -f "$ROOT_DIR/docker-compose.dev.yaml" exec -e RAILS_ENV="$BACKFILL_ENV" api bundle exec rails runner "$RUNNER_SCRIPT"
+  else
+    RAILS_ENV="$BACKFILL_ENV" bundle exec rails runner "$RUNNER_SCRIPT"
+  fi
 done
