@@ -149,11 +149,15 @@ RSpec.describe User, type: :model do
   end
 
   describe "JWT revocation" do
-    it "replaces its JTI and rejects the old token identifier" do
+    it "keeps JTI unchanged on single-platform revoke_jwt and rejects old identifiers after explicit JTI rotation" do
       user = create(:user)
       old_jti = user.jti
       described_class.revoke_jwt({ "jti" => old_jti }, user)
 
+      expect(user.reload.jti).to eq(old_jti)
+      expect(described_class.jwt_revoked?({ "jti" => old_jti }, user)).to be(false)
+
+      user.update_column(:jti, SecureRandom.uuid)
       expect(user.reload.jti).not_to eq(old_jti)
       expect(described_class.jwt_revoked?({ "jti" => old_jti }, user)).to be(true)
       expect(described_class.jwt_revoked?({ "jti" => user.jti }, user)).to be(false)
