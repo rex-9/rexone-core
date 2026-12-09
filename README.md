@@ -518,7 +518,7 @@ Built-in operational consoles are mounted directly into the engine, secured by a
 
 - **Resource Administration**: `/admin` (Administrate engine for core models, users, and credentials)
 - **Runtime Settings**: `/admin/settings` & `/v1/admin/settings` (53 typed runtime configuration keys across 8 categories persisted in PostgreSQL, hot-reloaded without redeploying while keeping `.env` strictly for secrets, boot & storage infrastructure)
-- **AI Profiles, Runs & Pricing**: `/admin/ai/profiles` (prompt models), `/admin/ai/runs` (telemetry & cost audit), & `/admin/ai/prices` (model pricing)
+- **AI Profiles, Runs & Pricing**: `/admin/ai/profiles` & `/v1/admin/ai/profiles` (prompt models), `/admin/ai/prices` & `/v1/admin/ai/prices` (token rate cards CRUD + upstream sync), & `/admin/ai/runs` & `/v1/admin/ai/runs` (telemetry & cost audit)
 - **Application Performance Monitoring (APM)**: `/admin/pulse` (request, SQL query, and job latency metrics)
 - **Error Tracking**: `/admin/red` (Rails Error Dashboard with stack traces, request parameters, and optional Discord alerts via `DISCORD_WEBHOOK_URL`)
 - **Queue & Real-Time Inspection**: `/admin/queue` (Solid Queue), `/admin/cache`, and `/admin/cable`
@@ -554,7 +554,7 @@ To maintain high architectural discipline without cluttering the primary showcas
 The production image is multi-stage, runs as an unprivileged non-root user, precompiles Bootsnap, and includes health-check probes.
 
 - **Zero-Trust Boot Guard**: Refuses to boot if production keys (`RAILS_SECRET_KEY_BASE`, `PG_PASSWORD`, `S3_ADMIN_TOKEN`) match placeholders.
-- **Automated VPS Maintenance**: Includes [`./scripts/vps_cleanup.sh`](scripts/vps_cleanup.sh) for recurring Coolify image pruning and builder cache recycling.
+- **Automated VPS, IAM & AI Pricing Maintenance**: Includes [`./scripts/vps_cleanup.sh`](scripts/vps_cleanup.sh) for recurring Coolify image pruning and builder cache recycling, [`./scripts/sync_iam_permissions.sh`](scripts/sync_iam_permissions.sh) for non-destructive IAM permission catalog and system role synchronization whenever new models/resources are introduced, and [`./scripts/sync_ai_prices.sh`](scripts/sync_ai_prices.sh) for transparent upstream AI pricing syncs with per-provider breakdown and active-profile rate auditing.
 
 For the complete production deployment playbook, see **[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)**.
 

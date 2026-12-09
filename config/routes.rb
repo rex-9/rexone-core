@@ -74,7 +74,11 @@ Rails.application.routes.draw do
     namespace :ai do
       resources :profiles, only: %i[index show new create edit update destroy]
       resources :runs, only: %i[index show destroy]
-      resources :prices, only: %i[index show new create edit update destroy]
+      resources :prices, only: %i[index show new create edit update destroy] do
+        collection do
+          post :sync
+        end
+      end
     end
 
     resources :notifications, only: %i[index show new create edit update destroy]
@@ -215,6 +219,15 @@ Rails.application.routes.draw do
           collection do
             get :read_config, path: "config"
             post :update_sync_prices, path: "sync_prices"
+          end
+        end
+        resources :prices, only: %i[index show create update destroy] do
+          collection do
+            post :update_sync, path: "sync"
+          end
+          member do
+            post :discard
+            post :undiscard
           end
         end
         resources :runs, only: %i[index show]

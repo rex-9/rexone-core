@@ -339,46 +339,62 @@ select:focus {
 
 .search__eyeglass-icon {
   position: absolute !important;
-  left: 0.85rem !important;
+  left: 0.9rem !important;
   top: 50% !important;
   transform: translateY(-50%) !important;
   width: 1rem !important;
   height: 1rem !important;
-  fill: var(--color-text-muted) !important;
+  color: var(--color-text-muted) !important;
+  fill: currentColor !important;
   pointer-events: none !important;
 }
 
-.search__input {
+input[type="search"].search__input {
+  width: 100% !important;
   background: var(--color-input-bg) !important;
   border: 1px solid var(--color-border) !important;
   border-radius: 0.5rem !important;
   color: var(--color-text) !important;
-  padding-left: 2.5rem !important;
-  padding-right: 2.25rem !important;
+  padding: 0.6rem 2.5rem 0.6rem 2.75rem !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
 }
 
-.search__input::placeholder {
+input[type="search"].search__input::placeholder {
   color: var(--color-text-muted) !important;
 }
 
-.search__input:focus {
+input[type="search"].search__input:focus {
   border-color: var(--color-primary) !important;
   box-shadow: 0 0 0 3px var(--color-focus-ring) !important;
 }
 
+input[type="search"].search__input::-webkit-search-decoration,
+input[type="search"].search__input::-webkit-search-cancel-button {
+  display: none !important;
+  -webkit-appearance: none !important;
+}
+
 .search__clear-link {
   position: absolute !important;
-  right: 0.75rem !important;
+  right: 0.85rem !important;
   top: 50% !important;
   transform: translateY(-50%) !important;
   display: inline-flex !important;
   align-items: center !important;
+  justify-content: center !important;
+  color: var(--color-text-muted) !important;
+  transition: color 0.15s ease !important;
 }
 
 .search__clear-icon {
   width: 1rem !important;
   height: 1rem !important;
-  fill: var(--color-text-muted) !important;
+  fill: currentColor !important;
+}
+
+.search__clear-link:hover .search__clear-icon {
+  color: var(--color-text) !important;
 }
 
 /* =========================================================

@@ -11,75 +11,14 @@ Iam::Permission.delete_all
 
 puts "✅ IAM data cleared"
 
-puts "🌱 Creating all permissions..."
-Iam::Permission::RESOURCES.each do |resource|
-  Iam::Permission::ACTIONS.each do |action|
-    Iam::Permission.find_or_create_by!(action: action, resource: resource) do |perm|
-      perm.name = "#{action}_#{resource}"
-    end
-  end
-end
+puts "🌱 Syncing all IAM permissions and system roles..."
+synced_roles = Iam::RoleSyncService.sync!(create_missing_roles: true)
+super_admin = synced_roles.fetch(IamConstants::Role::SUPER_ADMIN)
+admin = synced_roles.fetch(IamConstants::Role::ADMIN)
+test_admin = synced_roles.fetch(IamConstants::Role::TEST_ADMIN)
+default_user = synced_roles.fetch(IamConstants::Role::USER)
 
-puts "✅ #{Iam::Permission.count} permissions created"
-
-# ===== IAM ROLES =====
-puts "🌱 Seeding IAM roles..."
-
-super_admin = Iam::Role.create!(
-  name: IamConstants::Role::SUPER_ADMIN,
-  description: SeedConstants::RoleDescriptions::SUPER_ADMIN,
-  system: true
-)
-
-admin = Iam::Role.create!(
-  name: IamConstants::Role::ADMIN,
-  description: SeedConstants::RoleDescriptions::ADMIN,
-  system: true
-)
-
-test_admin = Iam::Role.create!(
-  name: IamConstants::Role::TEST_ADMIN,
-  description: SeedConstants::RoleDescriptions::TEST_ADMIN,
-  system: true
-)
-
-default_user = Iam::Role.create!(
-  name: IamConstants::Role::USER,
-  description: SeedConstants::RoleDescriptions::USER,
-  system: true
-)
-
-puts "✅ #{Iam::Role.count} roles created"
-
-# ===== ASSIGN PERMISSIONS TO ROLES =====
-puts "🌱 Assigning permissions to roles..."
-
-# Super Admin: ALL permissions
-Iam::Permission.find_each do |perm|
-  Iam::RolePermission.create!(role: super_admin, permission: perm)
-end
-
-# Admin: ALL permissions EXCEPT User, IAM, version, and user version management
-Iam::Permission.where.not(resource: IamConstants::Role::RESTRICTED_FOR_ADMIN).find_each do |perm|
-  Iam::RolePermission.create!(role: admin, permission: perm)
-end
-
-# Default User Role Permissions
-puts "🌱 Assigning permissions to default user role..."
-
-IamConstants::DefaultPermissions::USER.each do |entry|
-  entry[:actions].each do |action|
-    perm = Iam::Permission.find_by(resource: entry[:resource], action: action)
-    if perm
-      Iam::RolePermission.create!(role: default_user, permission: perm)
-      Iam::RolePermission.create!(role: test_admin, permission: perm)
-    else
-      puts "⚠️  Warning: Permission #{action}_#{entry[:resource]} not found"
-    end
-  end
-end
-
-puts "✅ #{Iam::RolePermission.count} role-permission assignments created"
+puts "✅ #{Iam::Permission.count} permissions, #{Iam::Role.count} roles, and #{Iam::RolePermission.count} role-permission assignments created"
 
 # ===== AUTO-ASSIGN USER ROLE TO ALL EXISTING USERS =====
 puts "🌱 Assigning default user role to all users without roles..."

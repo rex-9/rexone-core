@@ -27,6 +27,7 @@ class Ai::PriceDashboard < Administrate::BaseDashboard
     input_cost_per_million
     cached_cost_per_million
     output_cost_per_million
+    updated_at
   ].freeze
 
   SHOW_PAGE_ATTRIBUTES = %i[
@@ -51,5 +52,8 @@ class Ai::PriceDashboard < Administrate::BaseDashboard
     output_cost_per_million
   ].freeze
 
-  COLLECTION_FILTERS = {}.freeze
+  COLLECTION_FILTERS = {
+    kept: ->(resources) { resources.where(discarded_at: nil) },
+    discarded: ->(resources) { resources.where.not(discarded_at: nil) }
+  }.freeze
 end
