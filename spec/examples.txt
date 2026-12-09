@@ -894,8 +894,8 @@ example_id                                                       | status | run_
 ./spec/services/ai/providers/deep_seek_spec.rb[1:2]              | passed | 0.00178 seconds |
 ./spec/services/ai/providers/deep_seek_spec.rb[1:3]              | passed | 0.00135 seconds |
 ./spec/services/ai/providers/deep_seek_spec.rb[1:4]              | passed | 0.00168 seconds |
-./spec/services/ai/providers/gemini_spec.rb[1:1]                 | passed | 0.00105 seconds |
-./spec/services/ai/providers/gemini_spec.rb[1:2]                 | passed | 0.0034 seconds  |
+./spec/services/ai/providers/gemini_spec.rb[1:1]                 | passed | 0.02738 seconds |
+./spec/services/ai/providers/gemini_spec.rb[1:2]                 | passed | 0.65729 seconds |
 ./spec/services/ai/run_service_spec.rb[1:1:1]                    | passed | 0.01114 seconds |
 ./spec/services/ai/run_service_spec.rb[1:1:2]                    | passed | 0.01224 seconds |
 ./spec/services/ai/run_service_spec.rb[1:2:1]                    | passed | 0.01729 seconds |
