@@ -44,6 +44,20 @@ class User < ApplicationRecord
               message: :invalid_format
             }
 
+  # Single-platform sign-out is enforced via CacheService in
+  # Auth::SessionsController#clear_active_session! and
+  # ApplicationController#enforce_active_platform_session!.
+  # Do not rotate users.jti on DELETE /signout so other platforms stay signed in.
+  # Global revocation (password reset, account discard, IAM/access changes)
+  # rotates users.jti explicitly via update_column(:jti, SecureRandom.uuid).
+  def self.revoke_jwt(_payload, _user)
+    nil
+  end
+
+  def jwt_payload
+    super.merge("sid" => SecureRandom.uuid)
+  end
+
   def generate_confirmation_code
     self.confirmation_code = SecureRandom.random_number(10**6).to_s.rjust(6, "0")
     self.confirmation_sent_at = Time.current

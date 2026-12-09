@@ -212,6 +212,37 @@ RSpec.describe "Authentication sessions", type: :request do
       end
     end
 
+    it "emits distinct JWTs on consecutive same-second sign-ins and evicts the prior platform session" do
+      user = create(:user, email: "same-second@example.com")
+      grant_users_read_permission(user)
+
+      session_store = {}
+      allow(CacheService).to receive(:write) { |key, value, **_options| session_store[key] = value }
+      allow(CacheService).to receive(:read) { |key| session_store[key] }
+
+      post "/signin",
+           params: { user: { signin_key: user.email, password: "password123" } },
+           headers: { "X-Platform" => "web" }
+      expect(response).to have_http_status(:ok)
+      first_token = response_meta["token"]
+
+      post "/signin",
+           params: { user: { signin_key: user.email, password: "password123" } },
+           headers: { "X-Platform" => "web" }
+      expect(response).to have_http_status(:ok)
+      second_token = response_meta["token"]
+
+      expect(first_token).to be_present
+      expect(second_token).to be_present
+      expect(second_token).not_to eq(first_token)
+
+      get "/v1/users/current", headers: authorization_headers(first_token).merge("X-Platform" => "web")
+      expect(response).to have_http_status(:unauthorized)
+
+      get "/v1/users/current", headers: authorization_headers(second_token).merge("X-Platform" => "web")
+      expect(response).to have_http_status(:ok)
+    end
+
     it "clears only the matching session during sign-out" do
       user = create(:user)
       token = jwt_for(user)
@@ -220,6 +251,39 @@ RSpec.describe "Authentication sessions", type: :request do
       delete "/signout", headers: authorization_headers(token)
       expect(response).to have_http_status(:ok)
       expect(CacheService).to have_received(:delete).with("active_session:user:#{user.id}:web")
+    end
+
+    it "preserves other platform sessions and user JTI when signing out of one platform" do
+      user = create(:user)
+      grant_users_read_permission(user)
+      original_jti = user.jti
+
+      session_store = {}
+      allow(CacheService).to receive(:write) { |key, value, **_options| session_store[key] = value }
+      allow(CacheService).to receive(:read) { |key| session_store[key] }
+      allow(CacheService).to receive(:delete) { |key| session_store.delete(key) }
+
+      post "/signin",
+           params: { user: { signin_key: user.email, password: "password123" } },
+           headers: { "X-Platform" => "web" }
+      expect(response).to have_http_status(:ok)
+      web_token = response_meta["token"]
+
+      post "/signin",
+           params: { user: { signin_key: user.email, password: "password123" } },
+           headers: { "X-Platform" => "ios" }
+      expect(response).to have_http_status(:ok)
+      ios_token = response_meta["token"]
+
+      delete "/signout", headers: authorization_headers(web_token).merge("X-Platform" => "web")
+      expect(response).to have_http_status(:ok)
+      expect(user.reload.jti).to eq(original_jti)
+
+      get "/v1/users/current", headers: authorization_headers(web_token).merge("X-Platform" => "web")
+      expect(response).to have_http_status(:unauthorized)
+
+      get "/v1/users/current", headers: authorization_headers(ios_token).merge("X-Platform" => "ios")
+      expect(response).to have_http_status(:ok)
     end
 
     it "rejects sign-out without authentication" do

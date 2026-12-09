@@ -322,9 +322,14 @@ Devise.setup do |config|
     jwt.dispatch_requests = [
       [ "POST", %r{^/signin$} ]
     ]
-    jwt.revocation_requests = [
-      [ "DELETE", %r{^/signout$} ]
-    ]
+    # Per-platform sign-out is enforced via CacheService in
+    # Auth::SessionsController#clear_active_session! and
+    # ApplicationController#enforce_active_platform_session!.
+    # Leaving revocation_requests empty prevents JTIMatcher from rotating
+    # users.jti on single-platform sign-out (which would log out all other
+    # platforms). Global revocation (password reset, account discard, IAM
+    # changes) rotates users.jti explicitly.
+    jwt.revocation_requests = []
     jwt.expiration_time = AppConfig::JWT_EXPIRATION.to_i
   end
 

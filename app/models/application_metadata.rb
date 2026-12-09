@@ -40,7 +40,7 @@ class ApplicationMetadata
     end
 
     def changed_in_place?(raw_old_value, new_value)
-      serialize(new_value) != raw_old_value
+      deserialize(raw_old_value) != cast(new_value)
     end
   end
 

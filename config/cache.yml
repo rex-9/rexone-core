@@ -6,7 +6,7 @@ default:
     namespace: <%= Rails.env %>
     max_size: <%= 100.megabytes %>
     # How long to keep entries (TTL) – you can override per environment
-    expires_in: 1.hour
+    expires_in: <%= 1.hour.to_i %>
     # Cap age of oldest cache entry to fulfill retention policies
     # max_age: <%= 60.days.to_i %>
     # encryption_context_properties: { purpose: "cache" }
@@ -23,10 +23,10 @@ test:
   <<: *default
   store_options:
     max_size: <%= 1.megabyte %>
-    expires_in: 1.minute
+    expires_in: <%= 1.minute.to_i %>
 
 production:
   <<: *default
   store_options:
     max_size: <%= 500.megabytes %> # Adjust based on your server’s available RAM/disk
-    expires_in: 1.hour # Global default, can be overridden in code
+    expires_in: <%= 1.hour.to_i %> # Global default, can be overridden in code

@@ -96,5 +96,15 @@ RSpec.describe ApplicationMetadata, type: :model do
       casted = type.cast(original)
       expect(casted).to be(original)
     end
+
+    it "ignores PostgreSQL jsonb whitespace and key ordering in changed_in_place?" do
+      pg_jsonb = '{"active": true, "count": 9, "code": "same"}'
+      deserialized = type.deserialize(pg_jsonb)
+
+      expect(type.changed_in_place?(pg_jsonb, deserialized)).to be(false)
+
+      deserialized.code = "updated"
+      expect(type.changed_in_place?(pg_jsonb, deserialized)).to be(true)
+    end
   end
 end
