@@ -12,7 +12,7 @@ RSpec.describe Ai::PriceSyncService do
           "cache_read_input_token_cost" => 0.000000014,
           "output_cost_per_token" => 0.00000028
         },
-        "gemini/gemini-2.5-flash" => {
+        "gemini/gemini-3.6-flash" => {
           "litellm_provider" => "gemini",
           "input_cost_per_token" => 0.00000015,
           "output_cost_per_token" => 0.00000060
@@ -49,7 +49,7 @@ RSpec.describe Ai::PriceSyncService do
       expect(deepseek_price.output_cost_per_million).to eq(0.28)
       expect(deepseek_price.currency).to eq("usd")
 
-      gemini_price = Ai::Price.find_by(provider: "gemini", model: "gemini-2.5-flash")
+      gemini_price = Ai::Price.find_by(provider: "gemini", model: "gemini-3.6-flash")
       expect(gemini_price).to be_present
       expect(gemini_price.input_cost_per_million).to eq(0.15)
       # Defaults to 50% of input cost when cached cost is omitted

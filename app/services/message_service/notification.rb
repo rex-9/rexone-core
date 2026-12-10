@@ -44,5 +44,8 @@ module MessageService
     BATCH_DELETED = "notification.batch_deleted"
     RECYCLE_BIN_EMPTIED = "notification.recycle_bin_emptied"
     NO_NOTIFICATIONS_SELECTED = "notification.no_notifications_selected"
+    AI_MODEL_DEPRECATED_TITLE = "notification.ai_model_deprecated.title"
+    AI_MODEL_DEPRECATED_MIGRATED_BODY = "notification.ai_model_deprecated.migrated_body"
+    AI_MODEL_DEPRECATED_NO_FALLBACK_BODY = "notification.ai_model_deprecated.no_fallback_body"
   end
 end

@@ -114,6 +114,11 @@ module Ai
           end
 
           clean_model = model_key.sub(%r{^[^/]+/}, "")
+          if Ai::ModelDeprecationService.deprecated?(provider, clean_model)
+            skipped += 1
+            next
+          end
+
           price = Ai::Price.with_discarded.find_or_initialize_by(provider: provider, model: clean_model)
           was_new = price.new_record?
           was_discarded = price.discarded?

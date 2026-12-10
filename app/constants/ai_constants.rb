@@ -14,20 +14,63 @@ module AiConstants
 
     ALL = [ DEEPSEEK, GEMINI, OPENAI, ANTHROPIC ].freeze
 
+    GEMINI_MODELS = %w[
+      gemini-3.5-flash-lite
+      gemini-3.6-flash
+      gemini-3.8-flash
+      gemini-3.5-flash
+      gemini-3.1-flash-lite
+      gemini-3.1-pro-preview
+    ].freeze
+
+    DEEPSEEK_MODELS = %w[
+      deepseek-chat
+      deepseek-reasoner
+      deepseek-v4-flash
+    ].freeze
+
+    FALLBACK_MODELS = {
+      GEMINI => %w[
+        gemini-3.5-flash-lite
+        gemini-3.6-flash
+        gemini-3.8-flash
+      ].freeze,
+      DEEPSEEK => %w[
+        deepseek-chat
+        deepseek-v4-flash
+      ].freeze,
+      OPENAI => %w[
+        gpt-4o-mini
+        gpt-4.1-mini
+      ].freeze,
+      ANTHROPIC => %w[
+        claude-3-5-haiku-latest
+        claude-3-5-sonnet-latest
+      ].freeze
+    }.freeze
+
+    DEPRECATED_MODEL_PATTERNS = [
+      /\Agemini-(?:1\.|2\.0|2\.5)/i,
+      /\Agemini-3-pro-preview\z/i,
+      /\Agemini-3\.1-flash-lite-preview\z/i
+    ].freeze
+
     SPECS = {
       DEEPSEEK => {
         label:        "DeepSeek",
         client:       Ai::Providers::DeepSeek,
         api_key:      -> { AppConfig::DEEPSEEK_API_KEY },
         base_url_key: SettingConstants::Keys::AI_DEEPSEEK_BASE_URL,
-        model_key:    SettingConstants::Keys::AI_DEEPSEEK_MODEL
+        model_key:    SettingConstants::Keys::AI_DEEPSEEK_MODEL,
+        models:       DEEPSEEK_MODELS
       }.freeze,
       GEMINI => {
         label:        "Google Gemini",
         client:       Ai::Providers::Gemini,
         api_key:      -> { AppConfig::GEMINI_API_KEY },
         base_url_key: SettingConstants::Keys::AI_GEMINI_BASE_URL,
-        model_key:    SettingConstants::Keys::AI_GEMINI_MODEL
+        model_key:    SettingConstants::Keys::AI_GEMINI_MODEL,
+        models:       GEMINI_MODELS
       }.freeze,
       OPENAI => {
         label:        "OpenAI",

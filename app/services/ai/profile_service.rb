@@ -106,8 +106,16 @@ module Ai
         all_provider_keys = (AiConstants::Provider::ALL + prices_by_provider.keys + profile_models_by_provider.keys).uniq
 
         provider_items = all_provider_keys.map do |provider_key|
-          active_profile_model = (profile_models_by_provider[provider_key] || []).map(&:last).find(&:present?)
+          active_profile_model = (profile_models_by_provider[provider_key] || [])
+            .map(&:last)
+            .find { |m| m.present? && !Ai::ModelDeprecationService.deprecated?(provider_key, m) }
           default_model = active_profile_model || default_model_for_provider(provider_key)
+          if default_model.present? && Ai::ModelDeprecationService.deprecated?(provider_key, default_model)
+            default_model = Ai::ModelDeprecationService.next_adjacent_model(
+              provider: provider_key,
+              current_model: default_model
+            )
+          end
           db_prices = prices_by_provider[provider_key] || []
           price_lookup = {}
 
@@ -122,10 +130,12 @@ module Ai
 
           ordered_model_names = []
           ordered_model_names << default_model if default_model.present?
+          Array(AiConstants::Provider::SPECS.dig(provider_key, :models)).each { |m| ordered_model_names << m }
           (profile_models_by_provider[provider_key] || []).each { |(_, m)| ordered_model_names << m if m.present? }
           db_prices.each { |p| ordered_model_names << p.model }
           (run_models_by_provider[provider_key] || []).each { |(_, m)| ordered_model_names << m if m.present? }
           ordered_model_names.uniq!
+          ordered_model_names.reject! { |model_name| Ai::ModelDeprecationService.deprecated?(provider_key, model_name) }
 
           models = ordered_model_names.map do |model_name|
             rates = price_lookup[model_name]
@@ -147,9 +157,17 @@ module Ai
           }
         end
 
+        resolved_default_model = chat_profile&.model.presence || default_model_for_provider(default_prov, chat_profile)
+        if resolved_default_model.present? && Ai::ModelDeprecationService.deprecated?(default_prov, resolved_default_model)
+          resolved_default_model = Ai::ModelDeprecationService.next_adjacent_model(
+            provider: default_prov,
+            current_model: resolved_default_model
+          )
+        end
+
         {
           default_provider: default_prov,
-          default_model: chat_profile&.model.presence || default_model_for_provider(default_prov, chat_profile),
+          default_model: resolved_default_model,
           defaults: {
             temperature: AiConstants::Defaults::TEMPERATURE,
             max_output_tokens: AiConstants::Defaults::MAX_OUTPUT_TOKENS,

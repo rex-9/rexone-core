@@ -46,7 +46,7 @@ RexOne natively supports 4 swappable AI providers (`AI_DEFAULT_PROVIDER` default
 - **Environment Variables**:
   - `GEMINI_API_KEY`: API key generated from Google AI Studio.
   - `GEMINI_BASE_URL`: Defaults to `https://generativelanguage.googleapis.com/v1beta/openai`.
-  - `GEMINI_MODEL`: Default model (e.g. `gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-2.0-flash`).
+  - `GEMINI_MODEL`: Default model (e.g. `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.6-flash`).
 
 ### 2.2 DeepSeek (`deepseek`)
 

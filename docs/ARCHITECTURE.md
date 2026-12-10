@@ -208,7 +208,7 @@ flowchart TD
 ### 3.6 AI Control Plane & Real-Time Speech
 - **Durable Queued Chat**: Prompts are persisted before background generation begins, eliminating lost chats on disconnect.
 - **Telegram-Style Multi-Chunk Streaming**: Responses stream in natural conversational chunks with live "thinking" state.
-- **Swappable Providers**: Provider-neutral client dynamically executing DeepSeek (`deepseek-v4-flash`), Google Gemini (`gemini-2.5-flash`), or OpenAI-compatible models.
+- **Swappable Providers**: Provider-neutral client dynamically executing DeepSeek (`deepseek-v4-flash`), Google Gemini (`gemini-3.5-flash`), or OpenAI-compatible models.
 - **Speech Pipelines**: Synchronous/asynchronous MP3 text-to-speech (TTS), speech-to-text (STT), and live 16kHz mono PCM streaming over Action Cable (`SpeechLiveChannel`).
 
 ### 3.7 Notification Center & Alert Operations

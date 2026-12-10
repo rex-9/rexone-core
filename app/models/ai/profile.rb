@@ -15,6 +15,7 @@ module Ai
     validates :temperature, numericality: { greater_than_or_equal_to: 0, less_than_or_equal_to: 2 }
     validates :max_output_tokens, :context_max_tokens, :history_max_messages, :timeout_seconds,
               numericality: { only_integer: true, greater_than: 0 }
+    validate :model_not_deprecated, if: -> { will_save_change_to_model? || will_save_change_to_provider? }
 
     has_metadata Ai::Profile::Settings, attribute_name: :settings
 
@@ -30,6 +31,13 @@ module Ai
 
     def disable
       self.enabled = false
+    end
+
+    def model_not_deprecated
+      return if model.blank? || provider.blank?
+      return unless Ai::ModelDeprecationService.deprecated?(provider, model)
+
+      errors.add(:model, "is deprecated for #{provider} and cannot be selected")
     end
   end
 end

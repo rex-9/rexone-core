@@ -37,7 +37,12 @@ RSpec.describe Ai::RunService do
     end
 
     it "records failure telemetry when LLM returns error" do
-      allow(Ai::Providers::Client).to receive(:chat).and_return({ error: "API rate limit exceeded" })
+      allow(Ai::Providers::Client).to receive(:chat).and_return({
+        error: "AI service is temporarily unavailable",
+        http_status: 429,
+        raw_error: "API rate limit exceeded",
+        deprecated_model: false
+      })
 
       described_class.execute_chat(
         user: user,
@@ -48,7 +53,50 @@ RSpec.describe Ai::RunService do
 
       run = Ai::Run.last
       expect(run.status).to eq(AiConstants::RunStatus::FAILED)
-      expect(run.error).to eq("API rate limit exceeded")
+      expect(run.error).to eq("AI service is temporarily unavailable")
+      expect(run.metadata.http_status).to eq(429)
+      expect(run.metadata.provider_error).to eq("API rate limit exceeded")
+    end
+
+    it "auto-migrates deprecated model to an adjacent affordable model and retries transparently" do
+      profile.update!(provider: "gemini", model: "gemini-3.5-flash-lite")
+      super_admin = create(:user)
+      role = Iam::Role.find_or_create_by!(name: IamConstants::Role::SUPER_ADMIN) { |r| r.description = "Full access" }
+      Iam::UserRole.find_or_create_by!(user: super_admin, role: role)
+      allow(NotificationService::Center).to receive(:ai_model_deprecated)
+
+      call_models = []
+      allow(Ai::Providers::Client).to receive(:chat) do |kwargs|
+        call_models << kwargs[:model]
+        if kwargs[:model] == "gemini-3.5-flash-lite"
+          {
+            error: "AI service is temporarily unavailable",
+            http_status: 404,
+            raw_error: "models/gemini-3.5-flash-lite is not found for API version v1beta",
+            deprecated_model: true
+          }
+        else
+          {
+            "choices" => [ { "message" => { "content" => "Recovered transparently!" } } ],
+            "usage" => { "prompt_tokens" => 12, "completion_tokens" => 6, "total_tokens" => 18 }
+          }
+        end
+      end
+
+      result = described_class.execute_chat(
+        user: user,
+        feature: AiConstants::RunFeature::CHAT,
+        profile_key: profile.key,
+        messages: [ { role: "user", content: "Hi" } ]
+      )
+
+      expect(result[:error]).to be_nil
+      expect(result.dig("choices", 0, "message", "content")).to eq("Recovered transparently!")
+      expect(call_models).to eq([ "gemini-3.5-flash-lite", "gemini-3.6-flash" ])
+      expect(profile.reload.model).to eq("gemini-3.6-flash")
+      expect(Ai::Run.last.status).to eq(AiConstants::RunStatus::COMPLETED)
+      expect(Ai::Run.last.model).to eq("gemini-3.6-flash")
+      expect(NotificationService::Center).to have_received(:ai_model_deprecated).once
     end
   end
 

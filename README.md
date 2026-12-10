@@ -318,7 +318,7 @@ Just deliberate engineering, tested boundaries, and a foundation built to remain
 | 💳 **Universal Commerce** | Stripe checkout & billing, Google Play / Apple IAP contracts, discount coupons, referral ledger, durable access entitlements | Multi-provider architecture; entitlement engine divorces billing vendor from access rights. |
 | ⚡ **Hybrid Queues (Solid Queue)** | Rails 8 Fiber isolation (50 I/O workers) + isolated OS threads for media & cron, zero Redis dependency | Blazing fast concurrency on PostgreSQL; zero extra server RAM or external Redis costs. |
 | 📦 **S3 Storage & Media Engine** | Self-hosted Garage S3, async libvips image optimization, FFmpeg video transcoding, SRT subtitles, signed URLs | 100% self-hosted object storage with zero egress fees; dedicated media container prevents CPU lockup. |
-| 🤖 **Queued AI & Speech** | DeepSeek V3/V4 + Gemini 2.5 Flash, universal TOON serialization, Telegram chunking, live 16kHz STT & binary TTS | Saves 30–60% tokens (no raw JSON); background queued inference survives client disconnects. |
+| 🤖 **Queued AI & Speech** | DeepSeek V3/V4 + Gemini 3.5 Flash, universal TOON serialization, Telegram chunking, live 16kHz STT & binary TTS | Saves 30-60% tokens (no raw JSON); background queued inference survives client disconnects with automatic model-deprecation fallback. |
 | 📱 **Native Tri-Platform Synchrony** | Rails 8.1 API + React 19 Web + Flutter 3 native app, shared OpenAPI v1 specs, Drift SQLite offline storage | Exact contract parity across Web and Mobile; true 60fps native Flutter with offline-first sync. |
 | 📊 **Glass-Box Observability** | Rails Pulse metrics, Rails Error Dashboard (RED), client log ingestion, dual admin portals (internal + API) | Zero external SaaS monitoring fees (Datadog/Sentry); complete operational visibility out of the box. |
 
@@ -362,7 +362,7 @@ Just deliberate engineering, tested boundaries, and a foundation built to remain
 | | Synchronized SRT Subtitle & Lyric Extraction | ✅ | N/A | ✅ | [Media Playback](docs/MEDIA_PLAYBACK.md) |
 | | Short-Lived Signed Playback URLs (`/playback`) | ✅ | ✅ | ✅ | [Media Playback](docs/MEDIA_PLAYBACK.md) |
 | | Offline AES-GCM Encrypted Media Downloads (Drift SQLite) | N/A | N/A | ✅ | [Ecosystem Matrix](ECOSYSTEM.md#3-rexone_mobile-the-flutter-mobile-client) |
-| **🤖 AI & Speech Workflows** | Multi-Provider LLM Engine (DeepSeek V3/V4 & Gemini 2.5) | ✅ | ✅ | ✅ | [AI Manual](docs/AI_MANUAL.md) |
+| **🤖 AI & Speech Workflows** | Multi-Provider LLM Engine (DeepSeek V3/V4 & Gemini 3.5+) | ✅ | ✅ | ✅ | [AI Manual](docs/AI_MANUAL.md) |
 | | Universal TOON Serialization (30–60% Token Savings) | ✅ | ✅ | ✅ | [AI Manual](docs/AI_MANUAL.md) |
 | | Durable Background Queued Inference | ✅ | ✅ | ✅ | [AI Manual](docs/AI_MANUAL.md) |
 | | Telegram-Style Message Chunking (2,000-char limits) | ✅ | ✅ | ✅ | [AI Manual](docs/AI_MANUAL.md) |
@@ -518,7 +518,7 @@ Built-in operational consoles are mounted directly into the engine, secured by a
 
 - **Resource Administration**: `/admin` (Administrate engine for core models, users, and credentials)
 - **Runtime Settings**: `/admin/settings` & `/v1/admin/settings` (53 typed runtime configuration keys across 8 categories persisted in PostgreSQL, hot-reloaded without redeploying while keeping `.env` strictly for secrets, boot & storage infrastructure)
-- **AI Profiles, Runs & Pricing**: `/admin/ai/profiles` & `/v1/admin/ai/profiles` (prompt models), `/admin/ai/prices` & `/v1/admin/ai/prices` (token rate cards CRUD + upstream sync), & `/admin/ai/runs` & `/v1/admin/ai/runs` (telemetry & cost audit)
+- **AI Profiles, Runs & Pricing**: `/admin/ai/profiles` & `/v1/admin/ai/profiles` (prompt models, auto-recovered via `Ai::ModelDeprecationService` + `ai.deprecated_models` with `ai_model_deprecated` Super Admin alerts), `/admin/ai/prices` & `/v1/admin/ai/prices` (token rate cards CRUD + upstream sync), & `/admin/ai/runs` & `/v1/admin/ai/runs` (telemetry, `http_status`/`provider_error` diagnostics & cost audit)
 - **Application Performance Monitoring (APM)**: `/admin/pulse` (request, SQL query, and job latency metrics)
 - **Error Tracking**: `/admin/red` (Rails Error Dashboard with stack traces, request parameters, and optional Discord alerts via `DISCORD_WEBHOOK_URL`)
 - **Queue & Real-Time Inspection**: `/admin/queue` (Solid Queue), `/admin/cache`, and `/admin/cable`

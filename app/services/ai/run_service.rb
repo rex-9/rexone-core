@@ -34,10 +34,10 @@ module Ai
         run = create_run!(user, profile, feature, llm_messages, chat_message, metadata)
         started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-        result = Ai::Providers::Client.chat(
-          provider: profile.provider,
+        result = invoke_chat_with_recovery(
+          profile: profile,
+          run: run,
           messages: llm_messages,
-          model: profile.model,
           temperature: profile.temperature.to_f,
           max_tokens: profile.max_output_tokens,
           timeout_seconds: profile.timeout_seconds
@@ -114,6 +114,10 @@ module Ai
         )
 
         run.metadata.cached_tokens = cached_tokens if cached_tokens.positive?
+        if result.is_a?(Hash)
+          run.metadata.http_status = result[:http_status] if result[:http_status].present?
+          run.metadata.provider_error = result[:raw_error].to_s.truncate(500) if result[:raw_error].present?
+        end
         run.update!(
           status: AiConstants::RunStatus::COMPLETED,
           output_chars: output.length,
@@ -145,6 +149,10 @@ module Ai
         end
 
         run.metadata.cached_tokens = cached_tokens if cached_tokens.positive?
+        if result.is_a?(Hash)
+          run.metadata.http_status = result[:http_status] if result[:http_status].present?
+          run.metadata.provider_error = result[:raw_error].to_s.truncate(500) if result[:raw_error].present?
+        end
         run.update!(
           status: AiConstants::RunStatus::FAILED,
           output_chars: 0,
@@ -155,6 +163,47 @@ module Ai
           latency_ms: latency_ms,
           error: error
         )
+      end
+
+      def invoke_chat_with_recovery(profile:, run:, messages:, temperature:, max_tokens:, timeout_seconds:)
+        max_attempts = (AiConstants::Provider::FALLBACK_MODELS[profile.provider]&.size || 0) + 1
+        active_model = profile.model
+        attempts = 0
+
+        if Ai::ModelDeprecationService.deprecated?(profile.provider, active_model)
+          replacement = Ai::ModelDeprecationService.recover!(
+            profile: profile,
+            failed_model: active_model,
+            raw_error: "Configured model '#{active_model}' is marked deprecated"
+          )
+          if replacement.present? && replacement != active_model
+            active_model = replacement
+            run.update!(model: replacement)
+          end
+        end
+
+        loop do
+          attempts += 1
+          result = Ai::Providers::Client.chat(
+            provider: profile.provider,
+            messages: messages,
+            model: active_model,
+            temperature: temperature,
+            max_tokens: max_tokens,
+            timeout_seconds: timeout_seconds
+          )
+          return result unless result[:deprecated_model] && attempts < max_attempts
+
+          replacement = Ai::ModelDeprecationService.recover!(
+            profile: profile,
+            failed_model: active_model,
+            raw_error: result[:raw_error]
+          )
+          return result if replacement.blank? || replacement == active_model
+
+          active_model = replacement
+          run.update!(model: replacement)
+        end
       end
 
       def extract_cached_tokens(usage)

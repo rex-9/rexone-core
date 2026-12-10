@@ -14,7 +14,10 @@ module Ai
       end
 
       def base_url
-        SettingService.get(SettingConstants::Keys::AI_GEMINI_BASE_URL)
+        url = SettingService.get(SettingConstants::Keys::AI_GEMINI_BASE_URL).to_s.strip.chomp("/")
+        return "#{url}/v1beta/openai" if url == "https://generativelanguage.googleapis.com"
+
+        url
       end
 
       def default_model

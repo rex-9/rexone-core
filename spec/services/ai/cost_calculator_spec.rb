@@ -7,8 +7,8 @@ RSpec.describe Ai::CostCalculator do
     [
       { provider: "deepseek", model: "deepseek-chat", input: 0.14, cached: 0.014, output: 0.28 },
       { provider: "deepseek", model: "deepseek-reasoner", input: 0.55, cached: 0.14, output: 2.19 },
-      { provider: "gemini", model: "gemini-2.5-flash", input: 0.15, cached: 0.0375, output: 0.60 },
-      { provider: "gemini", model: "gemini-2.5-pro", input: 1.25, cached: 0.3125, output: 5.00 },
+      { provider: "gemini", model: "gemini-3.6-flash", input: 0.15, cached: 0.0375, output: 0.60 },
+      { provider: "gemini", model: "gemini-3.1-pro-preview", input: 1.25, cached: 0.3125, output: 5.00 },
       { provider: "openai", model: "gpt-4o-mini", input: 0.15, cached: 0.075, output: 0.60 },
       { provider: "openai", model: "gpt-4o", input: 2.50, cached: 1.25, output: 10.00 },
       { provider: "openai", model: "o1", input: 15.00, cached: 7.50, output: 60.00 },
@@ -58,7 +58,7 @@ RSpec.describe Ai::CostCalculator do
         end
       end
 
-      context "with Gemini 2.5 Flash / 3.8 Flash (high-throughput low-cost model)" do
+      context "with Gemini 3.6 Flash / 3.8 Flash (high-throughput low-cost model)" do
         # Rates: input = $0.15 / 1M, cached = $0.0375 / 1M, output = $0.60 / 1M
         it "calculates cost for 50,000 prompt tokens and 10,000 completion tokens" do
           # 50k * 0.15 / 1M = 0.0075
@@ -66,7 +66,7 @@ RSpec.describe Ai::CostCalculator do
           # Total = 0.0135
           cost = described_class.calculate(
             provider: "gemini",
-            model: "gemini-2.5-flash",
+            model: "gemini-3.6-flash",
             prompt_tokens: 50_000,
             completion_tokens: 10_000,
             cached_tokens: 0
@@ -127,7 +127,7 @@ RSpec.describe Ai::CostCalculator do
         end
       end
 
-      context "with Gemini 2.5 Pro / 3.8 Pro" do
+      context "with Gemini 3.1 Pro Preview" do
         # Rates: input = $1.25 / 1M, cached = $0.3125 / 1M, output = $5.00 / 1M
         it "calculates cost for complex reasoning analysis" do
           # 100,000 prompt, 10,000 completion
@@ -136,7 +136,7 @@ RSpec.describe Ai::CostCalculator do
           # Total = 0.175
           cost = described_class.calculate(
             provider: "gemini",
-            model: "gemini-2.5-pro",
+            model: "gemini-3.1-pro-preview",
             prompt_tokens: 100_000,
             completion_tokens: 10_000
           )
@@ -218,7 +218,7 @@ RSpec.describe Ai::CostCalculator do
           # Total = 0.065625
           cost = described_class.calculate(
             provider: "gemini",
-            model: "gemini-2.5-flash",
+            model: "gemini-3.6-flash",
             prompt_tokens: 1_000_000,
             completion_tokens: 0,
             cached_tokens: 750_000

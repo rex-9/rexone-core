@@ -20,10 +20,25 @@ RSpec.describe Ai::Providers::Gemini do
       response
     end
 
-    result = provider.chat(messages: [ { role: "user", content: "Hi" } ], model: "gemini-2.5-flash", temperature: 0.5, max_tokens: 100)
+    result = provider.chat(messages: [ { role: "user", content: "Hi" } ], model: "gemini-3.5-flash", temperature: 0.5, max_tokens: 100)
     expect(result.dig("choices", 0, "message", "content")).to eq("Hello from Gemini")
     expect(request["Authorization"]).to start_with("Bearer ")
-    expect(JSON.parse(request.body)).to include("model" => "gemini-2.5-flash", "stream" => false)
+    expect(JSON.parse(request.body)).to include("model" => "gemini-3.5-flash", "stream" => false)
+  end
+
+  it "flags deprecated or removed model errors only on 404/410/400 deprecation messages" do
+    not_found_body = { error: { code: 404, message: "models/gemini-2.5-flash is not found for API version v1beta" } }.to_json
+    allow(http).to receive(:request).and_return(instance_double(Net::HTTPResponse, code: "404", body: not_found_body))
+    not_found_result = provider.chat(messages: [ { role: "user", content: "Hi" } ], model: "gemini-2.5-flash")
+    expect(not_found_result[:deprecated_model]).to be(true)
+    expect(not_found_result[:http_status]).to eq(404)
+    expect(not_found_result[:raw_error]).to include("not found")
+
+    quota_body = { error: { code: 429, message: "Quota exceeded for models/gemini-3.5-flash" } }.to_json
+    allow(http).to receive(:request).and_return(instance_double(Net::HTTPResponse, code: "429", body: quota_body))
+    quota_result = provider.chat(messages: [ { role: "user", content: "Hi" } ], model: "gemini-3.5-flash")
+    expect(quota_result[:deprecated_model]).to be(false)
+    expect(quota_result[:http_status]).to eq(429)
   end
 
   it "returns localized provider error on failure" do

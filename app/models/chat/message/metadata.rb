@@ -26,7 +26,7 @@ module Chat
       # Provider token usage payload (e.g. prompt_tokens, completion_tokens, total_tokens).
       attribute :usage
 
-      # Specific model identifier used for inference (e.g. "gemini-2.5-flash", "gpt-4o").
+      # Specific model identifier used for inference (e.g. "gemini-3.5-flash", "gpt-4o").
       attribute :model, :string
 
       # Text-to-speech generation state ('pending', 'processing', 'ready', 'failed').

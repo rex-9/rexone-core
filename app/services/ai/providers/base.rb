@@ -23,9 +23,15 @@ module Ai
         if response.code == "200"
           JSON.parse(response.body)
         else
+          http_status = response.code.to_i
           message = extract_error_message(response.body) || "HTTP #{response.code}"
           Rails.logger.error("#{log_prefix} Error: #{response.code} - #{response.body}")
-          { error: MessageService::Ai.t(MessageService::Ai::PROVIDER_ERROR, details: message) }
+          {
+            error: MessageService::Ai.t(MessageService::Ai::PROVIDER_ERROR, details: message),
+            http_status: http_status,
+            raw_error: message,
+            deprecated_model: model_deprecated_response?(http_status, message)
+          }
         end
       rescue JSON::ParserError => error
         Rails.logger.error("#{log_prefix} JSON Parse Error: #{error.message}")
@@ -126,6 +132,18 @@ module Ai
         (error.is_a?(Hash) ? error["message"] : error.to_s.presence) || entry["message"]
       rescue JSON::ParserError
         nil
+      end
+
+      def model_deprecated_response?(http_status, message)
+        return false unless [ 400, 404, 410 ].include?(http_status)
+        return false if message.blank?
+
+        text = message.to_s
+        if [ 404, 410 ].include?(http_status)
+          return text.match?(/models?\/|not found|deprecated|discontinued|retired|shut\s*down|no longer (?:available|supported)|does not exist|not supported for generatecontent/i)
+        end
+
+        text.match?(/(?:model|models\/).*(?:deprecated|discontinued|retired|shut\s*down|no longer (?:available|supported))|(?:deprecated|discontinued|retired|shut\s*down|no longer (?:available|supported)).*(?:model|models\/)/i)
       end
     end
   end

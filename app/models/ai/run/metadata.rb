@@ -19,6 +19,10 @@ module Ai
 
       # Number of prompt tokens served from provider prompt cache at discounted rate.
       attribute :cached_tokens, :integer
+
+      # Diagnostic upstream error status and message for failed runs.
+      attribute :http_status, :integer
+      attribute :provider_error, :string
     end
   end
 end

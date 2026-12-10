@@ -57,3 +57,7 @@ en:
     batch_deleted: "Selected notifications permanently deleted."
     recycle_bin_emptied: "Recycle bin emptied."
     no_notifications_selected: "No notifications selected."
+    ai_model_deprecated:
+      title: "AI Model Deprecated & Auto-Switched"
+      migrated_body: "%{provider} model '%{deprecated_model}' was deprecated upstream while running '%{profile}'. Switched affected profiles automatically to '%{replacement_model}'."
+      no_fallback_body: "%{provider} model '%{deprecated_model}' was deprecated upstream while running '%{profile}', and no fallback model is available."

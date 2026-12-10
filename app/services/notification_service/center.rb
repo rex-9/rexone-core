@@ -441,6 +441,48 @@ module NotificationService
         )
       end
 
+      def ai_model_deprecated(user, profile:, provider:, deprecated_model:, replacement_model:, raw_error: nil)
+        title = notification_message(MessageService::Notification::AI_MODEL_DEPRECATED_TITLE)
+        body = if replacement_model.present?
+          notification_message(
+            MessageService::Notification::AI_MODEL_DEPRECATED_MIGRATED_BODY,
+            provider: provider.to_s.upcase,
+            deprecated_model: deprecated_model,
+            profile: profile.key,
+            replacement_model: replacement_model
+          )
+        else
+          notification_message(
+            MessageService::Notification::AI_MODEL_DEPRECATED_NO_FALLBACK_BODY,
+            provider: provider.to_s.upcase,
+            deprecated_model: deprecated_model,
+            profile: profile.key
+          )
+        end
+
+        notify(
+          user_id: user.id,
+          user_email: user.email,
+          title: title,
+          message: body,
+          push_title: title,
+          push_body: body,
+          link: NotificationConstants::Link::ADMIN_AI_PROFILES,
+          clients: NotificationConstants::Client::DEFAULT,
+          data: {
+            type: NotificationConstants::NotificationType::AI_MODEL_DEPRECATED,
+            provider: provider,
+            deprecated_model: deprecated_model,
+            replacement_model: replacement_model,
+            profile_key: profile.key,
+            raw_error: raw_error&.to_s&.truncate(240)
+          }.compact,
+          send_socket: true,
+          send_push: true,
+          send_email: true
+        )
+      end
+
       # ===== EMAIL ONLY =====
 
       def confirmation_email(email:, code:, **kwargs)
@@ -479,10 +521,11 @@ module NotificationService
       private
 
       def notification_clients(clients, link)
+        explicit = Array(clients).map(&:to_s).reject(&:blank?).uniq
+        return explicit if explicit.any?
         return NotificationConstants::Client::ADMIN_PORTAL if link.to_s.start_with?(NotificationConstants::Link::ADMIN_PREFIX)
 
-        values = Array(clients.presence || NotificationConstants::Client::DEFAULT).map(&:to_s).uniq
-        values.presence || NotificationConstants::Client::DEFAULT
+        NotificationConstants::Client::DEFAULT
       end
 
       def template_for(event)

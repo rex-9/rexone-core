@@ -69,20 +69,20 @@ RSpec.describe "V1 Admin AI Runs API", type: :request do
 
     it "filters runs by provider and model" do
       create(:ai_run, provider: "deepseek", model: "deepseek-chat")
-      create(:ai_run, provider: "gemini", model: "gemini-2.5-flash")
+      create(:ai_run, provider: "gemini", model: "gemini-3.5-flash")
 
-      get "/v1/admin/ai/runs", params: { provider: "gemini", model: "gemini-2.5-flash" }, headers: headers
+      get "/v1/admin/ai/runs", params: { provider: "gemini", model: "gemini-3.5-flash" }, headers: headers
 
       expect(response).to have_http_status(:ok)
       expect(response_data.size).to eq(1)
       expect(response_data.first.dig("attributes", "provider")).to eq("gemini")
-      expect(response_data.first.dig("attributes", "model")).to eq("gemini-2.5-flash")
+      expect(response_data.first.dig("attributes", "model")).to eq("gemini-3.5-flash")
     end
 
     it "filters runs by search term across feature, model, provider, and profile key" do
       custom_profile = create(:ai_profile, key: "support_bot", name: "Support Bot")
       create(:ai_run, profile: custom_profile, feature: "chat", provider: "anthropic", model: "claude-sonnet-4-6")
-      create(:ai_run, feature: "summarize", provider: "gemini", model: "gemini-2.5-pro")
+      create(:ai_run, feature: "summarize", provider: "gemini", model: "gemini-3.8-flash")
 
       get "/v1/admin/ai/runs", params: { search: "support_bot" }, headers: headers
 
