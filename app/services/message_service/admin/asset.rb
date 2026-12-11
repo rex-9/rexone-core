@@ -19,7 +19,9 @@ module MessageService
       COMPRESSION_ENQUEUED = "admin.asset.compression_enqueued".freeze
       COMPRESSION_NOT_SUPPORTED = "admin.asset.compression_not_supported".freeze
       COMPRESSION_IN_PROGRESS = "admin.asset.compression_in_progress".freeze
+      COMPRESSION_IN_PROGRESS_UNTITLED = "admin.asset.compression_in_progress_untitled".freeze
       COMPRESSION_COMPLETED = "admin.asset.compression_completed".freeze
+      COMPRESSION_COMPLETED_UNTITLED = "admin.asset.compression_completed_untitled".freeze
       THUMBNAIL_GENERATED = "admin.asset.thumbnail_generated".freeze
       THUMBNAIL_GENERATING = "admin.asset.thumbnail_generating".freeze
       THUMBNAIL_FAILED = "admin.asset.thumbnail_failed".freeze
@@ -31,6 +33,7 @@ module MessageService
       SUBTITLE_SRT_REQUIRED = "admin.asset.subtitle_srt_required".freeze
       SUBTITLE_PARENT_REQUIRED = "admin.asset.subtitle_parent_required".freeze
       COMPRESSION_FAILED = "admin.asset.compression_failed".freeze
+      COMPRESSION_FAILED_UNTITLED = "admin.asset.compression_failed_untitled".freeze
       COMPRESSION_OPTIMAL = "admin.asset.compression_optimal".freeze
       COMPRESSION_ALREADY_OPTIMAL = "admin.asset.compression_already_optimal".freeze
       FILE_SIZE_EXCEEDED = "admin.asset.file_size_exceeded".freeze

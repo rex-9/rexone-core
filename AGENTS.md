@@ -47,6 +47,14 @@
      - **Spacing scale (`1` = `4px` / `0.25rem`)**: Use native numeric spacing scale (`min-w-45`, `w-100`, `max-h-75`), NEVER arbitrary pixel equivalents (`min-w-[180px]`, `w-[400px]`, `max-h-[300px]`).
      - **Tailwind v4 utility names**: Use `shrink-0` (not `flex-shrink-0`), `grow` (not `flex-grow`), and `bg-linear-to-*` (not `bg-gradient-to-*`).
 
-9. **Zero Em-Dashes (No AI Punctuation)**:
-   - NEVER use the Unicode em-dash character (U+2014) in written code, comments, UI copy, locales, tests, or documentation (do not modify auto-generated files, schemas, or migrations for this).
-   - Use standard keyboard punctuation instead: a regular hyphen (`-` or ` - `), comma, colon, or parentheses.
+9. **Anti-AI-Writing Standard & Zero Em-Dashes (`Wikipedia:Signs_of_AI_writing`)**:
+   - Reference standard: `https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing`. Avoid AND actively clean all AI writing tells whenever writing or editing code, comments, UI copy, locales, AI prompts, tests, or documentation (do not modify auto-generated schema or migration files for this).
+   - **Zero Em-Dashes**: NEVER use the Unicode em-dash character (U+2014). Use standard keyboard punctuation instead: a regular hyphen (`-` or ` - `), comma, colon, or parentheses.
+   - **No Inflated Significance or Puffery**: Avoid promotional filler such as "pivotal moment", "testament to", "enduring legacy", "shaping the future", or exaggerated claims.
+   - **No Cliché AI Vocabulary**: Avoid overused AI words including `delve`, `tapestry`, `vibrant`, `seamless`, `elevate`, `foster`, `beacon`, `realm`, `crucial`, `underscore`, `showcase`, `landscape`, `game-changer`, and `intricate`.
+   - **No Structural Tells**: Avoid rule-of-three synonym padding, negative parallelisms ("not just X, it's Y" / "not only X, but also Y"), superficial `-ing` participial tack-ons ("...highlighting its importance"), sycophantic filler ("Great question!", "Certainly!"), and hollow wrap-up conclusions ("In summary, this demonstrates...").
+   - Write direct, factual, plain English that reads like a skilled human engineer or executive wrote it.
+
+10. **Confidentiality & Zero Technical Exposure in Public SEO/GEO Docs**:
+   - Public-facing files and outputs (`public/robots.txt`, `public/sitemap.xml`, `public/llms.txt`, `public/llms-full.txt`, dynamic SSR HTML/JSON-LD, meta tags, and public marketing copy) MUST NEVER expose confidential technical architecture, tech stack, frameworks, databases, storage engines, internal API or WebSocket routes (`/v1/*`, `/cable`), admin routes (`/admin/*`), repository names, internal schema/column names, or any reverse-engineerable or attack-surface details.
+   - Public SEO/GEO artifacts must describe only the human-facing product vision, user experience, and public discovery URLs.

@@ -119,7 +119,7 @@ module Media
         operation_id: @operation_id,
         operation_type: NotificationConstants::OperationType::ASSET_COMPRESSION,
         operation_status: operation_status(status),
-        message: MessageService::Admin::Asset.t(message_key(status), name: @asset.title.presence || @asset.name),
+        message: compression_message(status),
         link: "/admin/assets/#{@asset.id}",
         data: {
           type: socket_event_type(status),
@@ -141,6 +141,38 @@ module Media
         MediaConstants::SocketEvent::ASSET_COMPRESSION_FAILED
       else
         MediaConstants::SocketEvent::ASSET_COMPRESSING
+      end
+    end
+
+    def compression_message(status)
+      asset_title = safe_notification_title
+      if asset_title.present?
+        MessageService::Admin::Asset.t(message_key(status), name: asset_title)
+      else
+        MessageService::Admin::Asset.t(untitled_message_key(status))
+      end
+    end
+
+    def safe_notification_title
+      raw = @asset.title.to_s.strip
+      return nil if raw.blank?
+      return nil if raw == @asset.name.to_s.strip
+      return nil if raw.include?("/") || raw.match?(/\.[a-z0-9]{2,5}\z/i)
+      return nil if raw.match?(/\Aimage_picker_/i) || raw.match?(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i)
+
+      raw
+    end
+
+    def untitled_message_key(status)
+      case status
+      when MediaConstants::Status::READY
+        MessageService::Admin::Asset::COMPRESSION_COMPLETED_UNTITLED
+      when MediaConstants::Status::OPTIMAL
+        MessageService::Admin::Asset::COMPRESSION_ALREADY_OPTIMAL
+      when MediaConstants::Status::FAILED
+        MessageService::Admin::Asset::COMPRESSION_FAILED_UNTITLED
+      else
+        MessageService::Admin::Asset::COMPRESSION_IN_PROGRESS_UNTITLED
       end
     end
 
