@@ -59,6 +59,9 @@ COPY . .
 # Precompile Bootsnap
 RUN bundle exec bootsnap precompile app/ lib/
 
+# Precompile assets for production without requiring a live secret key
+RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
+
 
 # ============================================================
 # Final runtime image
@@ -77,7 +80,8 @@ RUN groupadd --system --gid 1000 rails && \
       --gid 1000 \
       --create-home \
       --shell /bin/bash && \
-    chown -R rails:rails db log storage tmp
+    mkdir -p public/assets && \
+    chown -R rails:rails db log storage tmp public
 
 USER 1000:1000
 
