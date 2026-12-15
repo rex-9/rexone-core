@@ -22,6 +22,7 @@ module MediaService
       validate_input!
 
       image = Vips::Image.new_from_file(@input_path)
+      image = image.autorot
       image = resize_if_needed(image)
 
       ext = File.extname(@input_path).delete(".").downcase

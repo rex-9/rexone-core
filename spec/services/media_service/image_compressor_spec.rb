@@ -35,6 +35,7 @@ RSpec.describe MediaService::ImageCompressor do
       resized_image = double("Vips::Image", width: 1920, height: 1080)
 
       allow(Vips::Image).to receive(:new_from_file).with(input_path).and_return(vips_image)
+      allow(vips_image).to receive(:autorot).and_return(vips_image)
       allow(vips_image).to receive(:resize).with(0.5).and_return(resized_image)
       allow(resized_image).to receive(:pngsave).with(
         output_path,
@@ -47,6 +48,7 @@ RSpec.describe MediaService::ImageCompressor do
       result = described_class.compress(input_path, output_path: output_path)
 
       expect(result).to eq(output_path)
+      expect(vips_image).to have_received(:autorot)
       expect(resized_image).to have_received(:pngsave).with(
         output_path,
         palette: true,
@@ -69,6 +71,7 @@ RSpec.describe MediaService::ImageCompressor do
 
       vips_image = double("Vips::Image", width: 800, height: 600)
       allow(Vips::Image).to receive(:new_from_file).with(input_path).and_return(vips_image)
+      allow(vips_image).to receive(:autorot).and_return(vips_image)
       allow(vips_image).to receive(:pngsave).with(
         output_path,
         palette: true,
@@ -91,6 +94,24 @@ RSpec.describe MediaService::ImageCompressor do
       expect do
         described_class.compress(input_path, output_path: output_path)
       end.to raise_error(MediaService::Error, /Image compression failed: Unsupported file format/)
+    end
+
+    it "bakes EXIF orientation into pixels before stripping metadata on JPEG compression" do
+      Dir.mktmpdir do |dir|
+        rotated_jpeg = File.join(dir, "portrait.jpg")
+        compressed_jpeg = File.join(dir, "portrait_compressed.jpg")
+
+        base = Vips::Image.gaussnoise(600, 300).cast(:uchar)
+        oriented = base.mutate { |img| img.set_type!(GObject.g_type_from_name("gint"), "orientation", 6) }
+        oriented.jpegsave(rotated_jpeg, Q: 99)
+
+        result = described_class.compress(rotated_jpeg, output_path: compressed_jpeg)
+        reloaded = Vips::Image.new_from_file(result)
+
+        expect(File.size(result)).to be < File.size(rotated_jpeg)
+        expect(reloaded.width).to eq(300)
+        expect(reloaded.height).to eq(600)
+      end
     end
   end
 end

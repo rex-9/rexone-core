@@ -554,6 +554,7 @@ To maintain high architectural discipline without cluttering the primary showcas
 The production image is multi-stage, runs as an unprivileged non-root user, precompiles Bootsnap, and includes health-check probes.
 
 - **Zero-Trust Boot Guard**: Refuses to boot if production keys (`RAILS_SECRET_KEY_BASE`, `PG_PASSWORD`, `S3_ADMIN_TOKEN`) match placeholders.
+- **Workstation & Prod VPS Health Doctor**: Run `./scripts/doctor.sh` on macOS, Linux/WSL, or Windows Git Bash (`sh scripts/doctor.sh`) to automatically run Local Dev checks on developer machines and Production VPS checks on headless Linux/Coolify servers (optional flags: `--ai` for AI-ready Markdown, `--json` for structured JSON, `--fast` for instant checks, `--dev`/`--prod` to override). Inspects CPU/RAM/swap, cloud-sync traps, Docker/JVM contention, rebuildable caches, and Before/During/After workflow practices without reading secrets or mutating files.
 - **Automated VPS, IAM & AI Pricing Maintenance**: Includes [`./scripts/vps_cleanup.sh`](scripts/vps_cleanup.sh) for recurring Coolify image pruning and builder cache recycling, [`./scripts/sync_iam_permissions.sh`](scripts/sync_iam_permissions.sh) for non-destructive IAM permission catalog and system role synchronization whenever new models/resources are introduced, and [`./scripts/sync_ai_prices.sh`](scripts/sync_ai_prices.sh) for transparent upstream AI pricing syncs with per-provider breakdown and active-profile rate auditing.
 
 For the complete production deployment playbook, see **[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)**.
