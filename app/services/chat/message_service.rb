@@ -138,7 +138,9 @@ module Chat
             messages << message
           end
 
-          Chat::ProcessMessageJob.perform_later(message.id)
+          job = Chat::ProcessMessageJob.perform_later(message.id)
+          operation_id = operation_id_for(message)
+          link = link_for(room)
         end
 
         Result.new(message: message, job: job, operation_id: operation_id, link: link, messages: messages)
