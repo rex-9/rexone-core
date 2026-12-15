@@ -88,6 +88,30 @@ RSpec.describe Payment::Providers::Stripe do
         )
       )
     end
+
+    it "defaults mobile platform checkout URLs to Web /payment/mobile-return" do
+      service = described_class.new
+      user = create(:user, stripe_customer_id: "cus_mobile")
+      product = create(:payment_product, unit_amount: 1_500, interval: nil)
+      session = instance_double("Stripe::Checkout::Session", url: "https://checkout.stripe.test/mobile", id: "cs_mobile")
+      base = AppConfig::CLIENT_BASE_URL.to_s.chomp("/")
+
+      allow(Stripe::Checkout::Session).to receive(:create).and_return(session)
+
+      result = service.create_checkout_session(
+        user_id: user.id,
+        product_id: product.id,
+        platform: AuthConstants::Platform::IOS
+      )
+
+      expect(result).to eq(checkout_url: "https://checkout.stripe.test/mobile", session_id: "cs_mobile")
+      expect(Stripe::Checkout::Session).to have_received(:create).with(
+        hash_including(
+          success_url: "#{base}/payment/mobile-return?status=success&session_id={CHECKOUT_SESSION_ID}",
+          cancel_url: "#{base}/payment/mobile-return?status=cancel"
+        )
+      )
+    end
   end
 
   describe "#create_product" do
@@ -1055,6 +1079,209 @@ RSpec.describe Payment::Providers::Stripe do
       access = Access.find_by(user_id: user.id, product_id: one_time_product.id)
       expect(access.expires_at).to be_nil
       expect(access).to be_active
+    end
+  end
+
+  describe "#create_checkout_session" do
+    let(:service) { described_class.new }
+    let(:user) { create(:user, stripe_customer_id: "cus_stale_1") }
+    let(:recurring_plan) { create(:payment_product, interval: "month", unit_amount: 1_900, stripe_price_id: "price_month_19") }
+    let(:free_coupon) { create(:payment_coupon, coupon_type: :percentage, amount: 100, code: "FREE100", provider_coupon_id: "cp_stale_1") }
+
+    it "sets payment_method_collection if_required for $0 recurring coupons and recovers stale Stripe customer/coupon IDs" do
+      captured_params = nil
+      attempts = 0
+      allow(service).to receive(:create_customer) do |args|
+        args[:user].update!(stripe_customer_id: "cus_fresh_1")
+        { customer_id: "cus_fresh_1" }
+      end
+      allow(CouponService).to receive(:ensure_stripe_coupon).and_return("cp_stale_1", "cp_fresh_1")
+
+      allow(Stripe::Checkout::Session).to receive(:create) do |params|
+        attempts += 1
+        captured_params = params
+        if attempts == 1
+          raise Stripe::InvalidRequestError.new("No such customer: 'cus_stale_1'", "customer")
+        elsif attempts == 2
+          raise Stripe::InvalidRequestError.new("No such coupon: 'cp_stale_1'", "discounts")
+        end
+        OpenStruct.new(id: "cs_recovered_1", url: "https://checkout.stripe.com/pay/cs_recovered_1")
+      end
+
+      result = service.create_checkout_session(
+        user_id: user.id,
+        product_id: recurring_plan.id,
+        coupon: free_coupon
+      )
+
+      expect(result[:session_id]).to eq("cs_recovered_1")
+      expect(captured_params[:payment_method_collection]).to eq("if_required")
+      expect(captured_params[:customer]).to eq("cus_fresh_1")
+      expect(captured_params[:discounts]).to eq([ { coupon: "cp_fresh_1" } ])
+    end
+  end
+
+  describe "Failure & expiration webhook events" do
+    let!(:service) { described_class.new }
+    let(:user) { create(:user, stripe_customer_id: "cus_fail_test") }
+    let(:product) { create(:payment_product, interval: nil, unit_amount: 1_500) }
+
+    it "persists failed payment intent metadata and sends payment_failed with nil subscription" do
+      allow(NotificationService::Center).to receive(:payment_failed)
+
+      event = OpenStruct.new(
+        id: "evt_pi_fail_1",
+        type: PaymentConstants::StripeEvent::PAYMENT_INTENT_PAYMENT_FAILED,
+        data: OpenStruct.new(
+          object: OpenStruct.new(
+            id: "pi_failed_1",
+            status: "requires_payment_method",
+            amount: 1_500,
+            currency: "usd",
+            customer: "cus_fail_test",
+            amount_received: 0,
+            amount_capturable: 0,
+            metadata: { user_id: user.id, product_id: product.id },
+            last_payment_error: OpenStruct.new(
+              code: "card_declined",
+              decline_code: "insufficient_funds",
+              message: "Your card has insufficient funds."
+            )
+          )
+        )
+      )
+
+      allow(service).to receive(:normalize_webhook_event).and_return(event)
+      result = service.process_webhook(event)
+
+      expect(result[:status]).to eq(200)
+      purchase = Payment::Purchase.find_by!(provider_payment_id: "pi_failed_1")
+      expect(purchase.status).to eq("requires_payment_method")
+      expect(purchase.metadata["decline_code"]).to eq("insufficient_funds")
+      expect(NotificationService::Center).to have_received(:payment_failed).with(user, product, nil)
+    end
+
+    it "handles invoice.payment_failed by notifying even when subscription is incomplete" do
+      plan = create(:payment_product, interval: "month", unit_amount: 1_000, stripe_price_id: "price_inv_fail")
+      period_start = Time.current.to_i
+      period_end = 1.month.from_now.to_i
+      incomplete_sub = OpenStruct.new(
+        id: "sub_inv_fail_1",
+        status: "incomplete",
+        customer: "cus_fail_test",
+        currency: "usd",
+        start_date: period_start,
+        current_period_start: period_start,
+        current_period_end: period_end,
+        cancel_at_period_end: false,
+        cancel_at: nil,
+        ended_at: nil,
+        canceled_at: nil,
+        default_payment_method: nil,
+        metadata: { user_id: user.id, product_id: plan.id },
+        items: OpenStruct.new(
+          data: [
+            OpenStruct.new(
+              id: "si_inv_fail_1",
+              quantity: 1,
+              current_period_start: period_start,
+              current_period_end: period_end,
+              price: OpenStruct.new(
+                id: plan.stripe_price_id,
+                unit_amount: plan.unit_amount,
+                currency: "usd",
+                recurring: OpenStruct.new(interval: "month", interval_count: 1)
+              )
+            )
+          ]
+        )
+      )
+
+      allow(Stripe::Subscription).to receive(:retrieve).with("sub_inv_fail_1").and_return(incomplete_sub)
+      allow(NotificationService::Center).to receive(:payment_failed)
+
+      event = OpenStruct.new(
+        id: "evt_inv_fail_1",
+        type: PaymentConstants::StripeEvent::INVOICE_PAYMENT_FAILED,
+        data: OpenStruct.new(object: OpenStruct.new(subscription: "sub_inv_fail_1"))
+      )
+
+      allow(service).to receive(:normalize_webhook_event).and_return(event)
+      expect(service.process_webhook(event)[:status]).to eq(200)
+      expect(NotificationService::Center).to have_received(:payment_failed).with(
+        user,
+        plan,
+        Payment::Subscription.find_by!(provider_subscription_id: "sub_inv_fail_1")
+      )
+    end
+
+    it "handles checkout.session.async_payment_failed and checkout.session.expired" do
+      allow(NotificationService::Center).to receive(:payment_failed)
+      purchase = create(:payment_purchase, user: user, product: product, provider_payment_id: "pi_async_1", status: "processing")
+
+      async_event = OpenStruct.new(
+        id: "evt_async_fail_1",
+        type: PaymentConstants::StripeEvent::CHECKOUT_SESSION_ASYNC_PAYMENT_FAILED,
+        data: OpenStruct.new(
+          object: OpenStruct.new(
+            id: "cs_async_1",
+            customer: "cus_fail_test",
+            payment_intent: "pi_async_1",
+            metadata: { user_id: user.id, product_id: product.id }
+          )
+        )
+      )
+      expired_event = OpenStruct.new(
+        id: "evt_expired_1",
+        type: PaymentConstants::StripeEvent::CHECKOUT_SESSION_EXPIRED,
+        data: OpenStruct.new(object: OpenStruct.new(id: "cs_expired_1"))
+      )
+
+      allow(service).to receive(:normalize_webhook_event).with(async_event).and_return(async_event)
+      allow(service).to receive(:normalize_webhook_event).with(expired_event).and_return(expired_event)
+
+      expect(service.process_webhook(async_event)[:status]).to eq(200)
+      expect(purchase.reload.status).to eq("canceled")
+      expect(NotificationService::Center).to have_received(:payment_failed).with(user, product, nil).once
+
+      expect(service.process_webhook(expired_event)[:status]).to eq(200)
+      expect(NotificationService::Center).to have_received(:payment_failed).once
+    end
+
+    it "alerts the user when setup_intent.setup_failed arrives for a 3DS failure" do
+      plan = create(:payment_product, interval: "month", stripe_price_id: "price_setup_fail")
+      create(
+        :payment_subscription,
+        user: user,
+        product: plan,
+        provider: PaymentConstants::Provider::STRIPE,
+        provider_subscription_id: "sub_setup_fail",
+        provider_customer_id: "cus_fail_test",
+        status: "incomplete"
+      )
+      allow(NotificationService::Center).to receive(:payment_failed)
+
+      setup_intent = OpenStruct.new(
+        id: "seti_fail_1",
+        customer: "cus_fail_test",
+        metadata: {},
+        last_setup_error: OpenStruct.new(
+          code: "setup_intent_authentication_failure",
+          decline_code: "authentication_required",
+          message: "3D Secure authentication failed."
+        )
+      )
+
+      event = OpenStruct.new(
+        id: "evt_setup_fail_1",
+        type: PaymentConstants::StripeEvent::SETUP_INTENT_SETUP_FAILED,
+        data: OpenStruct.new(object: setup_intent)
+      )
+
+      allow(service).to receive(:normalize_webhook_event).and_return(event)
+      result = service.process_webhook(event)
+      expect(result[:status]).to eq(200)
+      expect(NotificationService::Center).to have_received(:payment_failed).with(user, plan, nil).once
     end
   end
 end

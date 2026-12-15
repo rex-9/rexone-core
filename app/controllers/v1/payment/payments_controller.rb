@@ -96,7 +96,8 @@ class V1::Payment::PaymentsController < V1::ApplicationController
       user_id: current_user.id,
       product_id: product.id,
       success_url: payment_params[:success_url],
-      cancel_url: payment_params[:cancel_url]
+      cancel_url: payment_params[:cancel_url],
+      platform: platform_session
     }
     checkout_kwargs[:coupon] = coupon if coupon.present?
 

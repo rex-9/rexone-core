@@ -138,23 +138,7 @@ module Chat
             messages << message
           end
 
-          job = Chat::ProcessMessageJob.perform_later(message.id)
-          operation_id = operation_id_for(message)
-          link = link_for(room)
-
-          ::NotificationService::Center.operation(
-            user_id: user.id,
-            operation_id: operation_id,
-            operation_type: NotificationConstants::OperationType::AI_RESPONSE,
-            operation_status: NotificationConstants::OperationStatus::QUEUED,
-            message: ::MessageService::Ai.t(::MessageService::Ai::RESPONSE_QUEUED),
-            link: link,
-            data: {
-              type: NotificationConstants::NotificationType::AI_RESPONSE_READY,
-              room_id: room.id,
-              message_id: message.id
-            }
-          )
+          Chat::ProcessMessageJob.perform_later(message.id)
         end
 
         Result.new(message: message, job: job, operation_id: operation_id, link: link, messages: messages)
@@ -165,11 +149,6 @@ module Chat
         return if message.metadata.status == Chat::Message::STATUSES[:completed]
 
         update_status!(message, Chat::Message::STATUSES[:processing])
-        notify_operation(
-          message,
-          NotificationConstants::OperationStatus::PROCESSING,
-          ::MessageService::Ai.t(::MessageService::Ai::RESPONSE_QUEUED)
-        )
 
         result = Ai::RunService.execute_chat(
           user: message.room.user,
@@ -222,7 +201,7 @@ module Chat
           operation_type: NotificationConstants::OperationType::AI_RESPONSE,
           operation_status: NotificationConstants::OperationStatus::FAILED,
           link: link_for(room),
-          send_push: false,
+          send_push: true,
           send_socket: true,
           send_email: false
         )
@@ -320,24 +299,6 @@ module Chat
         assistant_messages.size > 1 ? assistant_messages : assistant_messages.first
       end
 
-      def notify_operation(message, status, text, error: nil)
-        payload_data = {
-          room_id: message.room_id,
-          message_id: message.id
-        }
-        payload_data[:error] = error if error.present?
-
-        ::NotificationService::Center.operation(
-          user_id: message.room.user_id,
-          operation_id: operation_id_for(message),
-          operation_type: NotificationConstants::OperationType::AI_RESPONSE,
-          operation_status: status,
-          message: text,
-          link: link_for(message.room),
-          data: payload_data
-        )
-      end
-
       def notify_completed(user_message, assistant_response)
         room = user_message.room
         message_text = ::MessageService::Ai.t(::MessageService::Ai::RESPONSE_READY)
@@ -360,7 +321,7 @@ module Chat
           operation_type: NotificationConstants::OperationType::AI_RESPONSE,
           operation_status: NotificationConstants::OperationStatus::COMPLETED,
           link: link_for(room),
-          send_push: false,
+          send_push: true,
           send_socket: true,
           send_email: false
         )

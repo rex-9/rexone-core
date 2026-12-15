@@ -19,7 +19,8 @@ RSpec.describe "V1 Payments API", type: :request do
           user_id: user.id,
           product_id: product.id,
           success_url: "https://example.com/success",
-          cancel_url: "https://example.com/cancel"
+          cancel_url: "https://example.com/cancel",
+          platform: AuthConstants::Platform::WEB
         )
         .and_return(checkout_url: "https://stripe.com/pay", session_id: "cs_test_123")
 
@@ -84,6 +85,7 @@ RSpec.describe "V1 Payments API", type: :request do
           product_id: product.id,
           success_url: "https://example.com/success",
           cancel_url: "https://example.com/cancel",
+          platform: AuthConstants::Platform::WEB,
           coupon: coupon
         )
         .and_return(checkout_url: "https://stripe.com/pay", session_id: "cs_test_coupon")
@@ -132,6 +134,7 @@ RSpec.describe "V1 Payments API", type: :request do
           product_id: recurring_product.id,
           success_url: nil,
           cancel_url: nil,
+          platform: AuthConstants::Platform::WEB,
           coupon: free_coupon
         )
         .and_return(checkout_url: "https://stripe.com/pay_sub", session_id: "cs_test_sub_100")
@@ -146,6 +149,25 @@ RSpec.describe "V1 Payments API", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response_data["session_id"]).to eq("cs_test_sub_100")
       expect(response_data["checkout_url"]).to eq("https://stripe.com/pay_sub")
+    end
+
+    it "forwards X-Platform to Checkout creation for mobile clients" do
+      allow(Payment::Providers::Client).to receive(:create_checkout_session)
+        .with(
+          user_id: user.id,
+          product_id: product.id,
+          success_url: nil,
+          cancel_url: nil,
+          platform: AuthConstants::Platform::IOS
+        )
+        .and_return(checkout_url: "https://stripe.com/pay_ios", session_id: "cs_test_ios")
+
+      post "/v1/payment/session",
+           params: { product_id: product.id },
+           headers: headers.merge(AuthConstants::Headers::PLATFORM => AuthConstants::Platform::IOS)
+
+      expect(response).to have_http_status(:ok)
+      expect(response_data["session_id"]).to eq("cs_test_ios")
     end
 
     it "rejects checkout when coupon code is invalid" do

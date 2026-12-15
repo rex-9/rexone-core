@@ -321,12 +321,13 @@ module NotificationService
         )
       end
 
-      def payment_failed(user, product, subscription, **kwargs)
+      def payment_failed(user, product, subscription = nil, **kwargs)
         template = template_for(NotificationConstants::NotificationType::PAYMENT_FAILED)
+        due_date = subscription&.current_period_end ? format_date(subscription.current_period_end) : ""
         context = {
           product_name: product.name,
           amount: product.display_price,
-          due_date: format_date(subscription.current_period_end)
+          due_date: due_date
         }
 
         title = template ? template.render_text(template.in_app_title, user: user, context: context) : payment_message(MessageService::Payment::PAYMENT_FAILED_TITLE)
@@ -353,7 +354,7 @@ module NotificationService
           email_template_data: {
             user_name: user.name || user.username,
             product_name: product.name,
-            due_date: format_date(subscription.current_period_end)
+            due_date: due_date
           },
           **kwargs
         )

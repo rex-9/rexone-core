@@ -2598,6 +2598,13 @@ module Openapi
           errors: [ 401, 403, 404 ]
         )
       }
+      paths["/v1/admin/settings/sync"] = {
+        post: operation(
+          tags: "Admin / Settings",
+          summary: "Sync default runtime settings from the registry without overwriting customized values",
+          errors: [ 401, 403 ]
+        )
+      }
 
       paths.each_value do |methods|
         methods.each_value do |definition|

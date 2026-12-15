@@ -8,6 +8,7 @@ module Payment
     class Stripe < Base
       Stripe = ::Stripe
       STRIPE_LOG_PREFIX = "[Stripe]".freeze
+      MOBILE_RETURN_PATH = "/payment/mobile-return".freeze
       SUPPORTED_WEBHOOK_EVENT_TYPES = PaymentConstants::StripeEvent::ALL
 
       def initialize
@@ -34,7 +35,14 @@ module Payment
       end
 
       # ===== SESSION =====
-      def create_checkout_session(user_id:, product_id:, success_url: nil, cancel_url: nil, coupon: nil)
+      def create_checkout_session(
+        user_id:,
+        product_id:,
+        success_url: nil,
+        cancel_url: nil,
+        coupon: nil,
+        platform: AuthConstants::Platform::WEB
+      )
         with_stripe_error("Create Checkout Session") do
           user = User.find(user_id)
           product = Payment::Product.find(product_id)
@@ -44,9 +52,8 @@ module Payment
             product_id: product.id
           }
 
-          resolved_success_url = success_url || client_redirect_url(
-            SettingService.get(SettingConstants::Keys::PAYMENT_STRIPE_SUCCESS_PATH)
-          )
+          default_success_url, default_cancel_url = default_checkout_urls(platform)
+          resolved_success_url = success_url.presence || default_success_url
           unless resolved_success_url.include?("{CHECKOUT_SESSION_ID}")
             delimiter = resolved_success_url.include?("?") ? "&" : "?"
             resolved_success_url = "#{resolved_success_url}#{delimiter}session_id={CHECKOUT_SESSION_ID}"
@@ -60,9 +67,7 @@ module Payment
             } ],
             mode: product.recurring? ? PaymentConstants::StripeMode::SUBSCRIPTION : PaymentConstants::StripeMode::PAYMENT,
             success_url: resolved_success_url,
-            cancel_url: cancel_url || client_redirect_url(
-              SettingService.get(SettingConstants::Keys::PAYMENT_STRIPE_CANCEL_PATH)
-            ),
+            cancel_url: cancel_url.presence || default_cancel_url,
             metadata: meta
           }
 
@@ -70,6 +75,10 @@ module Payment
             stripe_coupon_id = CouponService.ensure_stripe_coupon(coupon)
             checkout_params[:discounts] = [ { coupon: stripe_coupon_id } ] if stripe_coupon_id.present?
             meta[:coupon_id] = coupon.id
+          end
+
+          if product.recurring? && coupon.present? && coupon.calculate_discount(product)[:final_amount].to_i.zero?
+            checkout_params[:payment_method_collection] = "if_required"
           end
 
           if product.recurring?
@@ -82,7 +91,11 @@ module Payment
             }
           end
 
-          session = Stripe::Checkout::Session.create(checkout_params)
+          session = create_stripe_checkout_session_with_recovery(
+            user: user,
+            coupon: coupon,
+            checkout_params: checkout_params
+          )
 
           { checkout_url: session.url, session_id: session.id }
         end
@@ -403,6 +416,16 @@ module Payment
         case event.type
         when PaymentConstants::StripeEvent::CHECKOUT_SESSION_COMPLETED
           handle_checkout_completed(event.data.object)
+        when PaymentConstants::StripeEvent::CHECKOUT_SESSION_ASYNC_PAYMENT_FAILED
+          handle_checkout_async_payment_failed(event.data.object)
+        when PaymentConstants::StripeEvent::CHECKOUT_SESSION_EXPIRED
+          handle_checkout_session_expired(event.data.object)
+        when PaymentConstants::StripeEvent::INVOICE_PAYMENT_FAILED
+          handle_invoice_payment_failed(event.data.object)
+        when PaymentConstants::StripeEvent::PAYMENT_INTENT_PAYMENT_FAILED
+          handle_payment_intent_payment_failed(event.data.object)
+        when PaymentConstants::StripeEvent::SETUP_INTENT_SETUP_FAILED
+          handle_setup_intent_setup_failed(event.data.object)
         when PaymentConstants::StripeEvent::SUBSCRIPTION_CREATED
           handle_subscription_updated(event.data.object)
         when PaymentConstants::StripeEvent::SUBSCRIPTION_UPDATED
@@ -959,18 +982,20 @@ module Payment
             end
           end
 
-          AccessService.grant(
-            user_id: user_id,
-            product_id: product_id,
-            expires_at: period[:ends_at]
-          )
-
-          if new_subscription
-            NotificationService::Center.subscription_created(
-              user,
-              product,
-              subscription
+          if %w[active trialing].include?(subscription.status)
+            AccessService.grant(
+              user_id: user_id,
+              product_id: product_id,
+              expires_at: period[:ends_at]
             )
+
+            if new_subscription
+              NotificationService::Center.subscription_created(
+                user,
+                product,
+                subscription
+              )
+            end
           end
         else
           unless session.payment_status == PaymentConstants::StripeStatus::PAID
@@ -1113,12 +1138,156 @@ module Payment
         Rails.logger.error("#{STRIPE_LOG_PREFIX} Failed to handle coupon deleted webhook: #{e.message}")
       end
 
+      def handle_invoice_payment_failed(invoice)
+        subscription_id = invoice_subscription_id(invoice)
+        return if subscription_id.blank?
+
+        existing_subscription = Payment::Subscription.find_by(
+          provider: PaymentConstants::Provider::STRIPE,
+          provider_subscription_id: subscription_id
+        )
+        was_past_due = existing_subscription&.past_due? == true
+
+        stripe_sub = Stripe::Subscription.retrieve(subscription_id)
+        subscription = sync_subscription(stripe_sub)
+        return unless subscription&.user && subscription&.product
+
+        # sync_subscription emits payment_failed on first transition into past_due.
+        # Notify here when initial payment fails (incomplete) or on repeat past_due attempts.
+        if was_past_due || !subscription.past_due?
+          NotificationService::Center.payment_failed(
+            subscription.user,
+            subscription.product,
+            subscription
+          )
+        end
+      rescue StandardError => e
+        Rails.logger.error("#{STRIPE_LOG_PREFIX} Invoice payment failed handling failed: #{e.message}")
+      end
+
+      def handle_payment_intent_payment_failed(payment_intent)
+        metadata = (payment_intent.try(:metadata)&.to_h || {}).with_indifferent_access
+        user, product = resolve_user_and_product(
+          user_id: metadata[:user_id],
+          product_id: metadata[:product_id],
+          customer_id: stripe_object_id(payment_intent.try(:customer))
+        )
+
+        last_error = payment_intent.try(:last_payment_error)
+        error_details = {
+          failure_code: last_error.try(:code),
+          decline_code: last_error.try(:decline_code),
+          failure_message: last_error.try(:message)
+        }.compact
+
+        Rails.logger.warn(
+          "#{STRIPE_LOG_PREFIX} PaymentIntent failed: id=#{payment_intent.id} " \
+          "user=#{user&.id || metadata[:user_id] || 'unknown'} " \
+          "product=#{product&.id || metadata[:product_id] || 'unknown'} " \
+          "details=#{error_details.to_json}"
+        )
+
+        return if user.nil? || product.nil?
+
+        status_value = payment_intent.try(:status).to_s
+        resolved_status = Payment::Purchase.statuses.values.include?(status_value) ? status_value : PaymentConstants::PurchaseStatus::REQUIRES_PAYMENT_METHOD
+
+        purchase = Payment::Purchase.find_or_initialize_by(
+          provider: PaymentConstants::Provider::STRIPE,
+          provider_payment_id: payment_intent.id
+        )
+        existing_metadata = purchase.metadata.respond_to?(:to_h) ? purchase.metadata.to_h : {}
+        merged_metadata = existing_metadata.merge(payment_intent.try(:metadata)&.to_h || {}).merge(error_details.stringify_keys)
+
+        purchase.assign_attributes(
+          provider: PaymentConstants::Provider::STRIPE,
+          user_id: user.id,
+          product_id: product.id,
+          unit_amount: payment_intent.try(:amount).to_i,
+          currency: payment_intent.try(:currency).presence || product.currency,
+          status: resolved_status,
+          provider_customer_id: stripe_object_id(payment_intent.try(:customer)),
+          amount_received: payment_intent.try(:amount_received).to_i,
+          amount_capturable: payment_intent.try(:amount_capturable).to_i,
+          metadata: clean_purchase_metadata(merged_metadata)
+        )
+        purchase.save!
+
+        NotificationService::Center.payment_failed(user, product, nil)
+      rescue StandardError => e
+        Rails.logger.error("#{STRIPE_LOG_PREFIX} PaymentIntent failed handling failed: #{e.message}")
+      end
+
+      def handle_checkout_async_payment_failed(session)
+        metadata = (session.try(:metadata)&.to_h || {}).with_indifferent_access
+        user, product = resolve_user_and_product(
+          user_id: metadata[:user_id],
+          product_id: metadata[:product_id],
+          customer_id: stripe_object_id(session.try(:customer))
+        )
+
+        Rails.logger.warn(
+          "#{STRIPE_LOG_PREFIX} Async checkout payment failed: session=#{session.id} " \
+          "user=#{user&.id || metadata[:user_id] || 'unknown'}"
+        )
+
+        if session.try(:payment_intent).present?
+          pi_id = stripe_object_id(session.payment_intent)
+          purchase = Payment::Purchase.find_by(
+            provider: PaymentConstants::Provider::STRIPE,
+            provider_payment_id: pi_id
+          )
+          if purchase && !purchase.succeeded?
+            purchase.update!(status: PaymentConstants::PurchaseStatus::CANCELED)
+          end
+        end
+
+        NotificationService::Center.payment_failed(user, product, nil) if user && product
+      rescue StandardError => e
+        Rails.logger.error("#{STRIPE_LOG_PREFIX} Async checkout failed handling failed: #{e.message}")
+      end
+
+      def handle_checkout_session_expired(session)
+        Rails.logger.info("#{STRIPE_LOG_PREFIX} Checkout session expired: #{session.id}")
+      end
+
+      def handle_setup_intent_setup_failed(setup_intent)
+        metadata = (setup_intent.try(:metadata)&.to_h || {}).with_indifferent_access
+        user, product = resolve_user_and_product(
+          user_id: metadata[:user_id],
+          product_id: metadata[:product_id],
+          customer_id: stripe_object_id(setup_intent.try(:customer))
+        )
+        if product.nil? && user.present?
+          product = user.subscriptions.order(created_at: :desc).first&.product
+        end
+
+        last_error = setup_intent.try(:last_setup_error)
+        error_details = {
+          failure_code: last_error.try(:code),
+          decline_code: last_error.try(:decline_code),
+          failure_message: last_error.try(:message)
+        }.compact
+
+        Rails.logger.warn(
+          "#{STRIPE_LOG_PREFIX} SetupIntent failed: id=#{setup_intent.id} " \
+          "user=#{user&.id || metadata[:user_id] || 'unknown'} " \
+          "product=#{product&.id || metadata[:product_id] || 'unknown'} " \
+          "details=#{error_details.to_json}"
+        )
+
+        NotificationService::Center.payment_failed(user, product, nil) if user && product
+      rescue StandardError => e
+        Rails.logger.error("#{STRIPE_LOG_PREFIX} SetupIntent failed handling failed: #{e.message}")
+      end
+
       def handle_subscription_updated(stripe_subscription)
         sync_subscription(current_subscription(stripe_subscription))
       end
 
       def handle_subscription_deleted(stripe_subscription)
         subscription = sync_subscription(stripe_subscription)
+        return unless subscription
 
         subscription.update!(
           status: PaymentConstants::StripeStatus::CANCELED,
@@ -1127,9 +1296,65 @@ module Payment
         )
       end
 
+      def create_stripe_checkout_session_with_recovery(user:, coupon:, checkout_params:)
+        retried_customer = false
+        retried_coupon = false
+
+        begin
+          Stripe::Checkout::Session.create(checkout_params)
+        rescue Stripe::InvalidRequestError => e
+          if !retried_customer && e.message.include?("No such customer")
+            user.update!(stripe_customer_id: nil)
+            recreated = create_customer(user: user)
+            raise e if recreated[:error]
+
+            checkout_params[:customer] = recreated[:customer_id]
+            retried_customer = true
+            retry
+          elsif !retried_coupon && coupon.present? && e.message.include?("No such coupon")
+            coupon.update_column(:provider_coupon_id, nil)
+            new_coupon_id = CouponService.ensure_stripe_coupon(coupon, raise_on_error: true)
+            checkout_params[:discounts] = [ { coupon: new_coupon_id } ]
+            retried_coupon = true
+            retry
+          end
+
+          raise
+        end
+      end
+
+      def invoice_subscription_id(invoice)
+        stripe_object_id(invoice.try(:subscription)) ||
+          stripe_object_id(invoice.try(:parent)&.try(:subscription_details)&.try(:subscription))
+      end
+
+      def resolve_user_and_product(user_id:, product_id:, customer_id:)
+        user = User.find_by(id: user_id) if user_id.present?
+        if user.nil? && customer_id.present?
+          user = User.find_by(stripe_customer_id: customer_id)
+        end
+
+        product = Payment::Product.find_by(id: product_id) if product_id.present?
+        [ user, product ]
+      end
+
       # Whitelists incoming Stripe subscription metadata strictly to known Payment::Subscription::Metadata attributes.
       # Prevents duplicate database foreign keys ('user_id', 'product_id') and undeclared provider tags
       # from entering JSON metadata (Law U14 & U19).
+      def default_checkout_urls(platform)
+        if platform.to_s != AuthConstants::Platform::WEB
+          return [
+            client_redirect_url("#{MOBILE_RETURN_PATH}?status=success&session_id={CHECKOUT_SESSION_ID}"),
+            client_redirect_url("#{MOBILE_RETURN_PATH}?status=cancel")
+          ]
+        end
+
+        [
+          client_redirect_url(SettingService.get(SettingConstants::Keys::PAYMENT_STRIPE_SUCCESS_PATH)),
+          client_redirect_url(SettingService.get(SettingConstants::Keys::PAYMENT_STRIPE_CANCEL_PATH))
+        ]
+      end
+
       def client_redirect_url(path)
         base = AppConfig::CLIENT_BASE_URL.to_s.chomp("/")
         suffix = path.to_s.start_with?("/") ? path.to_s : "/#{path}"

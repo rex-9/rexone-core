@@ -112,4 +112,66 @@ RSpec.describe "V1 Admin Settings API", type: :request do
       expect(response_data.dig("attributes", "customized")).to be(false)
     end
   end
+
+  describe "POST /v1/admin/settings/sync" do
+    it "syncs registry defaults without overwriting customized runtime values" do
+      string_entries = SettingConstants::REGISTRY.select do |entry|
+        entry[:value_type] == SettingConstants::ValueType::STRING && entry[:allowed_values].blank?
+      end
+      first_entry = string_entries.first
+      second_entry = string_entries.second
+      create(
+        :setting,
+        key: first_entry[:key],
+        category: first_entry[:category],
+        label: "Outdated Label",
+        value_type: first_entry[:value_type],
+        value: "custom_override_value",
+        default_value: first_entry[:default_value].to_s,
+        allowed_values: first_entry[:allowed_values] || []
+      )
+      create(
+        :setting,
+        key: second_entry[:key],
+        category: second_entry[:category],
+        label: second_entry[:label],
+        value_type: second_entry[:value_type],
+        value: "stale_default",
+        default_value: "stale_default",
+        allowed_values: second_entry[:allowed_values] || []
+      )
+      create(:setting, key: "obsolete.removed_key", category: SettingConstants::Category::GENERAL, value: "old", default_value: "old")
+
+      post "/v1/admin/settings/sync", headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response_meta["synced_count"]).to eq(SettingConstants::REGISTRY.size)
+      expect(response_meta["categories"]).to eq(SettingConstants::Category::ALL)
+      expect(response_meta["integrations"]).to be_an(Array)
+      expect(response_data.size).to eq(SettingConstants::REGISTRY.size)
+
+      preserved = Setting.find_by!(key: first_entry[:key])
+      expect(preserved.value).to eq("custom_override_value")
+      expect(preserved.label).to eq(first_entry[:label])
+
+      refreshed = Setting.find_by!(key: second_entry[:key])
+      expect(refreshed.value).to eq(second_entry[:default_value].to_s)
+      expect(Setting.unscoped.find_by(key: "obsolete.removed_key")).to be_nil
+    end
+
+    it "forbids read-only admins from syncing default settings" do
+      readonly_admin = create(:user)
+      readonly_token = jwt_for(readonly_admin)
+      allow(CacheService).to receive(:read).and_return(readonly_token)
+      grant_admin_role(readonly_admin)
+      readonly_role = create(:role, name: "settings_sync_reader_admin")
+      read_perm = Iam::Permission.find_or_create_by!(action: "read", resource: IamConstants::Resource::SETTINGS)
+      create(:role_permission, role: readonly_role, permission: read_perm)
+      create(:user_role, user: readonly_admin, role: readonly_role)
+
+      post "/v1/admin/settings/sync", headers: authorization_headers(readonly_token)
+
+      expect(response).to have_http_status(:forbidden)
+    end
+  end
 end

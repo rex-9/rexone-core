@@ -439,7 +439,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 | `paid_at`                | `datetime` |    ✔️    | `NULL`                      | When payment succeeded                                 |
 | `canceled_at`            | `datetime` |    ✔️    | `NULL`                      | When payment was canceled                              |
 | `refunded_at`            | `datetime` |    ✔️    | `NULL`                      | When purchase was refunded                             |
-| `metadata`               | `jsonb`    |    ✔️    | `{}`                        | Validated key-value hash (Payment::Purchase::Metadata)      |
+| `metadata`               | `jsonb`    |    ✔️    | `{}`                        | Validated key-value hash (`Payment::Purchase::Metadata`: `coupon_id`, `order_id`, `failure_code`, `decline_code`, `failure_message`) |
 | `created_by_id`          | `uuid`     |    ✔️    | `NULL`                      | Auditing: Creator                                      |
 | `updated_by_id`          | `uuid`     |    ✔️    | `NULL`                      | Auditing: Modifier                                     |
 | `discarded_by_id`        | `uuid`     |    ✔️    | `NULL`                      | Auditing: Discarder                                    |

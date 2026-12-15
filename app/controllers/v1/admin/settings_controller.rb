@@ -65,6 +65,27 @@ class V1::Admin::SettingsController < V1::ApplicationController
     )
   end
 
+  # POST /v1/admin/settings/sync
+  def update_sync
+    synced_count = SettingService.sync_defaults!
+    records = sort(
+      Setting.all,
+      columns: SortConstants::Columns::SETTING,
+      default_direction: SortConstants::Order::ASC
+    )
+
+    render_json_response(
+      status_code: 200,
+      message: setting_message(MessageService::Setting::SYNCED),
+      data: SettingSerializer.collection(records),
+      meta: {
+        synced_count: synced_count,
+        categories: SettingConstants::Category::ALL,
+        integrations: SettingService.integration_statuses
+      }
+    )
+  end
+
   private
 
   def set_setting

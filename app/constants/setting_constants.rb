@@ -228,7 +228,7 @@ module SettingConstants
       label: "Stripe Checkout Success Path",
       description: "Relative client path appended to CLIENT_BASE_URL when a Stripe checkout session completes.",
       value_type: ValueType::STRING,
-      default_value: "/success",
+      default_value: "/payment/success",
       required: true
     },
     {
@@ -237,7 +237,7 @@ module SettingConstants
       label: "Stripe Checkout Cancel Path",
       description: "Relative client path appended to CLIENT_BASE_URL when a user cancels Stripe checkout.",
       value_type: ValueType::STRING,
-      default_value: "/cancel",
+      default_value: "/payment/cancel",
       required: true
     },
     {

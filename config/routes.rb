@@ -309,6 +309,10 @@ Rails.application.routes.draw do
       get "analytics/overview", to: "analytics#read_overview"
 
       resources :settings, only: %i[index show update] do
+        collection do
+          post :update_sync, path: "sync"
+        end
+
         member do
           post :update_reset, path: "reset"
         end

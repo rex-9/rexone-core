@@ -87,6 +87,13 @@ class CouponService
         # Acquire lock on user to serialize concurrent checkout requests for the same user
         user.lock!
 
+        existing = Payment::UserCoupon.find_by(
+          coupon_id: coupon.id,
+          payment_id: payment_id,
+          payment_type: payment_type
+        )
+        return existing if existing
+
         # Enforce per-user usage limit under transactional lock
         if coupon.max_usage_per_user.to_i.positive?
           user_redemption_count = Payment::UserCoupon.where(user_id: user.id, coupon_id: coupon.id).count

@@ -541,8 +541,9 @@ the Stripe destination was created with **Thin** (`v2.core.event`) payload style
 2. **Payload style**: **Snapshot** (never Thin)
 3. **API version**: `2026-08-26.dahlia` (matching `PaymentConstants::StripeApi::VERSION` in `app/constants/payment_constants.rb`; newer versions also work if Snapshot is selected)
 4. **Endpoint URL**: `https://api.<domain>/webhooks/stripe`
-5. **Events (All 13 events from `PaymentConstants::StripeEvent::ALL`)**:
-   - `checkout.session.completed`
+5. **Events (All 18 events from `PaymentConstants::StripeEvent::ALL`)**:
+   - `checkout.session.completed`, `checkout.session.async_payment_failed`, `checkout.session.expired`
+   - `invoice.payment_failed`, `payment_intent.payment_failed`, `setup_intent.setup_failed`
    - `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`
    - `product.updated`
    - `price.created`, `price.updated`, `price.deleted`

@@ -42,6 +42,8 @@ module AppConfig
   SERVER_BASE_URL             = env_or.call("RAILS_SERVER_BASE_URL", "http://localhost:3000")
   CLIENT_BASE_URL             = env_or.call("RAILS_CLIENT_BASE_URL", "http://localhost:4000")
   PRODUCT_DOMAIN              = env_or.call("PRODUCT_DOMAIN", nil)
+  APP_NAME                    = env_or.call("APP_NAME", "RexOne")
+  APP_DEEP_LINK_SCHEME        = env_or.call("APP_DEEP_LINK_SCHEME", "rexone").to_s.downcase
   SERVER_TIMEZONE             = env_or.call("RAILS_TIMEZONE", "UTC").freeze
   CORS_ORIGINS                = env_or.call("CORS_ORIGINS", "").split(",").map(&:strip).reject(&:empty?).freeze
   CORS_ALLOW_LOCALHOST        = env_or.call("CORS_ALLOW_LOCALHOST") == "true"
@@ -176,7 +178,7 @@ module AppConfig
       return base if path.blank?
 
       p = path.to_s.strip
-      return p if p.start_with?("http://", "https://", "mailto:", "tel:", "rexone://")
+      return p if p.start_with?("http://", "https://", "mailto:", "tel:", "#{APP_DEEP_LINK_SCHEME}://")
 
       p = "/#{p}" unless p.start_with?("/")
       "#{base}#{p}"

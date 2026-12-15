@@ -76,12 +76,12 @@ RSpec.describe "V1 Chat Messages API", type: :request do
   end
 
   describe "POST /v1/chat/messages" do
-    it "queues an AI response when role is user and auto_respond is true" do
+    it "queues an AI response when role is user and auto_respond is true without creating notifications" do
       expect {
         post "/v1/chat/messages",
              params: { message: "Hello AI", room_id: room.id },
              headers: headers
-      }.to have_enqueued_job(Chat::ProcessMessageJob)
+      }.to have_enqueued_job(Chat::ProcessMessageJob).and change(UserNotification, :count).by(0)
 
       expect(response).to have_http_status(:accepted)
       expect(response_data.dig("attributes", "content")).to eq("Hello AI")

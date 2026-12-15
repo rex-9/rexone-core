@@ -60,23 +60,33 @@ module PaymentConstants
   end
 
   module StripeEvent
-    CHECKOUT_SESSION_COMPLETED = "checkout.session.completed".freeze
-    SUBSCRIPTION_CREATED       = "customer.subscription.created".freeze
-    SUBSCRIPTION_UPDATED       = "customer.subscription.updated".freeze
-    SUBSCRIPTION_DELETED       = "customer.subscription.deleted".freeze
-    SUBSCRIPTION_PAUSED        = "customer.subscription.paused".freeze
-    SUBSCRIPTION_RESUMED       = "customer.subscription.resumed".freeze
-    PRODUCT_UPDATED            = "product.updated".freeze
-    PRICE_CREATED              = "price.created".freeze
-    PRICE_UPDATED              = "price.updated".freeze
-    PRICE_DELETED              = "price.deleted".freeze
+    CHECKOUT_SESSION_COMPLETED            = "checkout.session.completed".freeze
+    CHECKOUT_SESSION_ASYNC_PAYMENT_FAILED = "checkout.session.async_payment_failed".freeze
+    CHECKOUT_SESSION_EXPIRED              = "checkout.session.expired".freeze
+    INVOICE_PAYMENT_FAILED                = "invoice.payment_failed".freeze
+    PAYMENT_INTENT_PAYMENT_FAILED         = "payment_intent.payment_failed".freeze
+    SETUP_INTENT_SETUP_FAILED             = "setup_intent.setup_failed".freeze
+    SUBSCRIPTION_CREATED                  = "customer.subscription.created".freeze
+    SUBSCRIPTION_UPDATED                  = "customer.subscription.updated".freeze
+    SUBSCRIPTION_DELETED                  = "customer.subscription.deleted".freeze
+    SUBSCRIPTION_PAUSED                   = "customer.subscription.paused".freeze
+    SUBSCRIPTION_RESUMED                  = "customer.subscription.resumed".freeze
+    PRODUCT_UPDATED                       = "product.updated".freeze
+    PRICE_CREATED                         = "price.created".freeze
+    PRICE_UPDATED                         = "price.updated".freeze
+    PRICE_DELETED                         = "price.deleted".freeze
 
-    COUPON_CREATED             = "coupon.created".freeze
-    COUPON_UPDATED             = "coupon.updated".freeze
-    COUPON_DELETED             = "coupon.deleted".freeze
+    COUPON_CREATED                        = "coupon.created".freeze
+    COUPON_UPDATED                        = "coupon.updated".freeze
+    COUPON_DELETED                        = "coupon.deleted".freeze
 
     ALL = [
       CHECKOUT_SESSION_COMPLETED,
+      CHECKOUT_SESSION_ASYNC_PAYMENT_FAILED,
+      CHECKOUT_SESSION_EXPIRED,
+      INVOICE_PAYMENT_FAILED,
+      PAYMENT_INTENT_PAYMENT_FAILED,
+      SETUP_INTENT_SETUP_FAILED,
       SUBSCRIPTION_CREATED,
       SUBSCRIPTION_UPDATED, SUBSCRIPTION_DELETED,
       SUBSCRIPTION_PAUSED, SUBSCRIPTION_RESUMED,

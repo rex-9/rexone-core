@@ -14,6 +14,7 @@ class SettingService
       SettingConstants::REGISTRY.each do |entry|
         setting = Setting.unscoped.find_or_initialize_by(key: entry[:key])
         is_new = setting.new_record?
+        previous_default = setting.default_value
 
         setting.assign_attributes(
           category: entry[:category],
@@ -25,7 +26,7 @@ class SettingService
           is_public: entry[:is_public] == true,
           discarded_at: nil
         )
-        setting.value = entry[:default_value].to_s if is_new
+        setting.value = entry[:default_value].to_s if is_new || setting.value == previous_default
         setting.save!
       end
 
