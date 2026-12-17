@@ -29,6 +29,11 @@ module RexOneCore
     # Media variants are handled by the custom Garage/Vips pipeline.
     config.active_storage.variant_processor = :disabled
 
+    # The legacy SassC-based CSS compressor cannot parse modern media range
+    # syntax (e.g. `@media (width >= 40rem)` used by solid_web_ui/rails_pulse),
+    # which aborts asset compilation. Modern CSS passes through untouched.
+    config.assets.css_compressor = nil
+
     # Admin API translations are grouped by resource under locales/admin.
     config.i18n.load_path += Dir[Rails.root.join("config/locales/admin/**/*.{rb,yml}")]
     config.i18n.available_locales = %i[en my]
@@ -42,7 +47,7 @@ module RexOneCore
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
 
-    Rails.application.config.secret_key_base = AppConfig::SECRET_KEY_BASE.presence || Rails.application.credentials.secret_key_base
+    Rails.application.config.secret_key_base = AppConfig::SECRET_KEY_BASE.presence || Rails.application.credentials.secret_key_base unless AppConfig::SECRET_KEY_BASE_DUMMY
 
     # Enable Flash, Cookies, MethodOverride for Administrate Gem
     config.middleware.use ActionDispatch::Flash

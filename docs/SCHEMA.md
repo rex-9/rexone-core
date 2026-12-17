@@ -854,7 +854,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 | `size_bytes`        | `bigint`   |    ✔️    | `NULL`              | File size in bytes                                                                              |
 | `duration_secs`     | `integer`  |    ✔️    | `NULL`              | Video/audio duration in seconds                                                                 |
 | `status`            | `string`   |    ❌    | `"pending"`         | Pipeline status: `pending`, `processing`, `ready`, `optimal`, `failed`                          |
-| `metadata`          | `jsonb`    |    ❌    | `{}`                | Strictly typed metadata sub-model ([`Asset::Metadata`](app/models/asset/metadata.rb)) |
+| `metadata`          | `jsonb`    |    ❌    | `{}`                | Strictly typed metadata sub-model ([`Asset::Metadata`](app/models/asset/metadata.rb), including direct-upload state keys `upload_id`, `upload_strategy`, `upload_part_size`, `upload_total_parts`, `intended_parent_asset_id`) |
 | `assetable_type`    | `string`   |    ✔️    | `NULL`              | Polymorphic owner type (`User`, `Chat::Message`, etc.)                                          |
 | `assetable_id`      | `uuid`     |    ✔️    | `NULL`              | Polymorphic owner ID                                                                            |
 | `parent_asset_id`   | `uuid`     |    ✔️    | `NULL`              | Source asset for a thumbnail or subtitle child (compressible video or audio parent)             |

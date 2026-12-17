@@ -143,7 +143,7 @@ RSpec.describe "V1 Admin Assets API", type: :request do
     end
   end
 
-  describe "POST /v1/admin/assets/upload" do
+  describe "POST /v1/admin/assets/uploads" do
     let(:image_file) { fixture_file_upload("avatar.png", "image/png") }
 
     before do
@@ -158,7 +158,7 @@ RSpec.describe "V1 Admin Assets API", type: :request do
 
     it "uploads an asset to subfolder and sets status according to compression policy" do
       expect do
-        post "/v1/admin/assets/upload", params: { file: image_file, type: "thumbnail" }, headers: headers
+        post "/v1/admin/assets/uploads", params: { file: image_file, type: "thumbnail" }, headers: headers
       end.to change(Asset, :count).by(1)
 
       expect(response).to have_http_status(:created)
@@ -170,7 +170,7 @@ RSpec.describe "V1 Admin Assets API", type: :request do
     end
 
     it "persists title and description on upload" do
-      post "/v1/admin/assets/upload",
+      post "/v1/admin/assets/uploads",
            params: { file: image_file, type: "thumbnail", title: "Admin Uploaded Avatar", description: "Admin photo" },
            headers: headers
 
@@ -187,7 +187,7 @@ RSpec.describe "V1 Admin Assets API", type: :request do
       max_mb = MediaConstants.max_image_size_mb
       allow_any_instance_of(ActionDispatch::Http::UploadedFile).to receive(:size).and_return(max_mb.megabytes + 1)
 
-      post "/v1/admin/assets/upload", params: { file: image_file, type: "thumbnail" }, headers: headers
+      post "/v1/admin/assets/uploads", params: { file: image_file, type: "thumbnail" }, headers: headers
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(response_status["error"]).to eq("File size exceeds maximum allowed limit (#{max_mb}MB).")
@@ -197,7 +197,7 @@ RSpec.describe "V1 Admin Assets API", type: :request do
       max_mb = MediaConstants.max_image_size_mb
       allow_any_instance_of(ActionDispatch::Http::UploadedFile).to receive(:size).and_return(max_mb.megabytes + 1)
 
-      post "/v1/admin/assets/upload",
+      post "/v1/admin/assets/uploads",
            params: { file: image_file, type: "thumbnail" },
            headers: headers.merge("X-Locale" => "my")
 
@@ -216,7 +216,7 @@ RSpec.describe "V1 Admin Assets API", type: :request do
         resource_type: "image"
       )
 
-      post "/v1/admin/assets/upload", params: { file: svg_file, type: "general" }, headers: headers
+      post "/v1/admin/assets/uploads", params: { file: svg_file, type: "general" }, headers: headers
 
       expect(response).to have_http_status(:created)
       expect(Asset.last).to have_attributes(extension: "svg", format: "image", status: "pending")

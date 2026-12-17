@@ -13,6 +13,12 @@ module StorageService
                :download,
                :playback_url,
                :storage_stats,
+               :supports_direct_upload?,
+               :init_direct_upload,
+               :presign_upload_parts,
+               :complete_direct_upload,
+               :abort_multipart_upload,
+               :configure_bucket_cors!,
                to: :provider
 
       def reset_provider!

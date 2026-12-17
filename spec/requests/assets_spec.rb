@@ -13,12 +13,12 @@ RSpec.describe "Asset uploads", type: :request do
   let(:file) { fixture_file_upload("avatar.png", "image/png") }
 
   it "requires authentication" do
-    post "/v1/assets/upload", params: { file: file }
+    post "/v1/assets/uploads", params: { file: file }
     expect(response).to have_http_status(:unauthorized)
   end
 
   it "requires a file" do
-    post "/v1/assets/upload", headers: headers
+    post "/v1/assets/uploads", headers: headers
     expect(response).to have_http_status(:unprocessable_content)
     expect(response_status["success"]).to be(false)
   end
@@ -33,7 +33,7 @@ RSpec.describe "Asset uploads", type: :request do
     )
 
     expect do
-      post "/v1/assets/upload", params: { file: file, type: "avatar", assetable_type: "user", assetable_id: user.id }, headers: headers
+      post "/v1/assets/uploads", params: { file: file, type: "avatar", assetable_type: "user", assetable_id: user.id }, headers: headers
     end.to change(Asset, :count).by(1)
 
     expect(response).to have_http_status(:created)
@@ -61,7 +61,7 @@ RSpec.describe "Asset uploads", type: :request do
       resource_type: "image"
     )
 
-    post "/v1/assets/upload", params: { file: file, title: "My Avatar", description: "Profile photo description" }, headers: headers
+    post "/v1/assets/uploads", params: { file: file, title: "My Avatar", description: "Profile photo description" }, headers: headers
 
     expect(response).to have_http_status(:created)
     expect(Asset.last).to have_attributes(
@@ -79,7 +79,7 @@ RSpec.describe "Asset uploads", type: :request do
     )
     document = fixture_file_upload("report.pdf", "application/pdf")
 
-    post "/v1/assets/upload", params: { file: document }, headers: headers
+    post "/v1/assets/uploads", params: { file: document }, headers: headers
     expect(response).to have_http_status(:created)
     expect(Asset.last.format).to eq("doc")
     expect(StorageService::Client).to have_received(:upload).with(anything, hash_including(resource_type: "raw"))
@@ -93,7 +93,7 @@ RSpec.describe "Asset uploads", type: :request do
     allow(StorageService::Client).to receive(:delete)
 
     expect do
-      post "/v1/assets/upload", params: { file: file }, headers: headers
+      post "/v1/assets/uploads", params: { file: file }, headers: headers
     end.not_to change(Asset, :count)
 
     expect(response).to have_http_status(:unprocessable_content)
@@ -104,7 +104,7 @@ RSpec.describe "Asset uploads", type: :request do
     allow(StorageService::Client).to receive(:upload).and_raise(StorageService::Error, "storage offline")
 
     expect do
-      post "/v1/assets/upload", params: { file: file }, headers: headers
+      post "/v1/assets/uploads", params: { file: file }, headers: headers
     end.not_to change(Asset, :count)
     expect(response).to have_http_status(:internal_server_error)
     expect(response_status["error"]).to eq("Storage upload failed")
@@ -114,7 +114,7 @@ RSpec.describe "Asset uploads", type: :request do
     max_mb = MediaConstants.max_image_size_mb
     allow_any_instance_of(ActionDispatch::Http::UploadedFile).to receive(:size).and_return(max_mb.megabytes + 1)
 
-    post "/v1/assets/upload", params: { file: file }, headers: headers
+    post "/v1/assets/uploads", params: { file: file }, headers: headers
 
     expect(response).to have_http_status(:unprocessable_content)
     expect(response_status["error"]).to eq("File size exceeds maximum allowed limit (#{max_mb}MB)")
@@ -124,7 +124,7 @@ RSpec.describe "Asset uploads", type: :request do
     max_mb = MediaConstants.max_image_size_mb
     allow_any_instance_of(ActionDispatch::Http::UploadedFile).to receive(:size).and_return(max_mb.megabytes + 1)
 
-    post "/v1/assets/upload", params: { file: file }, headers: headers.merge("X-Locale" => "my")
+    post "/v1/assets/uploads", params: { file: file }, headers: headers.merge("X-Locale" => "my")
 
     expect(response).to have_http_status(:unprocessable_content)
     expect(response_status["error"]).to eq("ဖိုင်အရွယ်အစားသည် သတ်မှတ်ထားသော ကန့်သတ်ချက်ထက် ကျော်လွန်နေပါသည် (#{max_mb}MB)")
@@ -141,7 +141,7 @@ RSpec.describe "Asset uploads", type: :request do
       resource_type: "image"
     )
 
-    post "/v1/assets/upload", params: { file: svg_file }, headers: headers
+    post "/v1/assets/uploads", params: { file: svg_file }, headers: headers
 
     expect(response).to have_http_status(:created)
     expect(Asset.last).to have_attributes(extension: "svg", format: "image", status: "pending")

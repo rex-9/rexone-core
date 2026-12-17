@@ -611,6 +611,39 @@ module Openapi
         duration_secs: { type: :integer, description: "Duration in seconds for audio / video files." },
         size_bytes: { type: :integer, description: "Exact file size in bytes." }
       ),
+      direct_upload_init_request: object(
+        required: %i[filename size_bytes],
+        filename: { type: :string, description: "Original client filename with extension." },
+        size_bytes: { type: :integer, description: "Exact file size in bytes." },
+        content_type: { type: :string, description: "Optional MIME content type for presigned PUT headers." },
+        title: { type: :string, description: "Optional display title (defaults to filename)." },
+        description: { type: :string, description: "Optional asset description." },
+        type: { type: :string, default: "general", enum: AssetConstants::AssetType::ALL },
+        assetable_type: { type: :string, description: "Optional polymorphic target type." },
+        assetable_id: UUID.merge(description: "Optional polymorphic target UUID."),
+        parent_asset_id: UUID.merge(description: "Optional parent asset UUID (admin thumbnail/subtitle uploads)."),
+        duration_secs: { type: :integer, description: "Optional audio/video duration in seconds." }
+      ),
+      direct_upload_parts_request: object(
+        required: [ :part_numbers ],
+        part_numbers: {
+          type: :array,
+          minItems: 1,
+          items: { type: :integer },
+          description: "1-based part numbers requiring fresh presigned PUT URLs."
+        }
+      ),
+      direct_upload_complete_request: object(
+        parts: {
+          type: :array,
+          items: object(
+            required: %i[part_number etag],
+            part_number: { type: :integer },
+            etag: { type: :string }
+          ),
+          description: "Completed part numbers and ETags (required for multipart strategy)."
+        }
+      ),
       asset_thumbnail_upload_request: object(
         required: [ :file ],
         file: { type: :string, format: :binary, description: "Image upload limited by MEDIA_MAX_IMAGE_SIZE_MB." }
@@ -988,6 +1021,40 @@ module Openapi
             bytes: { type: :integer },
             format: { type: :string }
           )
+        )
+      ),
+      direct_upload_part_url: object(
+        required: %i[part_number url],
+        part_number: { type: :integer },
+        url: { type: :string, format: :uri }
+      ),
+      direct_upload_init_response: object(
+        required: %i[status data],
+        status: ref(:response_status),
+        data: object(
+          required: %i[asset upload],
+          asset: ref(:asset),
+          upload: object(
+            required: %i[strategy storage_key part_size total_parts parts expires_at],
+            strategy: { type: :string, enum: [ MediaConstants::DirectUpload::STRATEGY_SINGLE, MediaConstants::DirectUpload::STRATEGY_MULTIPART ] },
+            upload_id: { type: :string, nullable: true },
+            storage_key: { type: :string },
+            content_type: { type: :string, nullable: true },
+            part_size: { type: :integer },
+            total_parts: { type: :integer },
+            parts: { type: :array, items: ref(:direct_upload_part_url) },
+            expires_at: DATE_TIME
+          )
+        )
+      ),
+      direct_upload_parts_response: object(
+        required: %i[status data],
+        status: ref(:response_status),
+        data: object(
+          required: %i[asset_id parts expires_at],
+          asset_id: UUID,
+          parts: { type: :array, items: ref(:direct_upload_part_url) },
+          expires_at: DATE_TIME
         )
       ),
       asset_playback_response: object(
@@ -1877,20 +1944,43 @@ module Openapi
         }
       end
 
-      paths["/v1/assets/upload"] = {
+      paths["/v1/assets/uploads"] = {
         post: operation(tags: "Media", summary: "Upload and persist an asset",
                         description: "Stores the upload immediately. Compressible media and SVG-to-PNG conversion are processed asynchronously by the dedicated media queue. Upload limits are selected independently for video, audio, image, and other formats.",
                         success: 201,
                         body: ref(:asset_upload_request), errors: [ 401, 422, 500 ],
                         success_schema: ref(:asset_upload_response))
       }
-      paths["/v1/assets/upload"][:post][:requestBody] = {
+      paths["/v1/assets/uploads"][:post][:requestBody] = {
         required: true,
         content: {
           "multipart/form-data" => {
             schema: ref(:asset_upload_request)
           }
         }
+      }
+      paths["/v1/assets/uploads/init"] = {
+        post: operation(tags: "Media", summary: "Initialize a direct-to-storage presigned upload",
+                        description: "Creates a pending Asset and returns short-lived presigned S3 PUT URL(s) for single or multipart direct upload.",
+                        success: 201,
+                        body: ref(:direct_upload_init_request), errors: [ 401, 422, 500, 501 ],
+                        success_schema: ref(:direct_upload_init_response))
+      }
+      paths["/v1/assets/uploads/{id}/parts"] = {
+        post: operation(tags: "Media", summary: "Presign additional parts for a pending direct upload",
+                        parameters: [ path_parameter(:id) ],
+                        body: ref(:direct_upload_parts_request), errors: [ 401, 404, 409, 422, 500 ],
+                        success_schema: ref(:direct_upload_parts_response))
+      }
+      paths["/v1/assets/uploads/{id}/complete"] = {
+        post: operation(tags: "Media", summary: "Complete a direct-to-storage upload",
+                        parameters: [ path_parameter(:id) ],
+                        body: ref(:direct_upload_complete_request), errors: [ 401, 404, 409, 422, 500 ],
+                        success_schema: ref(:asset_upload_response))
+      }
+      paths["/v1/assets/uploads/{id}"] = {
+        delete: operation(tags: "Media", summary: "Abort a pending direct-to-storage upload",
+                          parameters: [ path_parameter(:id) ], errors: [ 401, 404, 500 ])
       }
       paths["/v1/admin/notifications"] = {
         get: operation(
@@ -2241,20 +2331,42 @@ module Openapi
                           body: ref(:id_batch_request), errors: [ 401, 403, 404, 422 ])
         }
       end
-      paths["/v1/admin/assets/upload"] = {
+      paths["/v1/admin/assets/uploads"] = {
         post: operation(tags: "Admin / Assets", summary: "Upload and persist an asset via admin",
                         description: "Stores the upload immediately. Compressible media and SVG-to-PNG conversion are processed asynchronously by the dedicated media queue. Upload limits are selected independently for video, audio, image, and other formats.",
                         success: 201,
                         body: ref(:asset_upload_request), errors: [ 401, 403, 422, 500 ],
                         success_schema: ref(:asset_upload_response))
       }
-      paths["/v1/admin/assets/upload"][:post][:requestBody] = {
+      paths["/v1/admin/assets/uploads"][:post][:requestBody] = {
         required: true,
         content: {
           "multipart/form-data" => {
             schema: ref(:asset_upload_request)
           }
         }
+      }
+      paths["/v1/admin/assets/uploads/init"] = {
+        post: operation(tags: "Admin / Assets", summary: "Initialize a direct-to-storage presigned upload via admin",
+                        success: 201,
+                        body: ref(:direct_upload_init_request), errors: [ 401, 403, 422, 500, 501 ],
+                        success_schema: ref(:direct_upload_init_response))
+      }
+      paths["/v1/admin/assets/uploads/{id}/parts"] = {
+        post: operation(tags: "Admin / Assets", summary: "Presign additional parts for an admin direct upload",
+                        parameters: [ path_parameter(:id) ],
+                        body: ref(:direct_upload_parts_request), errors: [ 401, 403, 404, 409, 422, 500 ],
+                        success_schema: ref(:direct_upload_parts_response))
+      }
+      paths["/v1/admin/assets/uploads/{id}/complete"] = {
+        post: operation(tags: "Admin / Assets", summary: "Complete an admin direct-to-storage upload",
+                        parameters: [ path_parameter(:id) ],
+                        body: ref(:direct_upload_complete_request), errors: [ 401, 403, 404, 409, 422, 500 ],
+                        success_schema: ref(:asset_upload_response))
+      }
+      paths["/v1/admin/assets/uploads/{id}"] = {
+        delete: operation(tags: "Admin / Assets", summary: "Abort an admin pending direct upload",
+                          parameters: [ path_parameter(:id) ], errors: [ 401, 403, 404, 500 ])
       }
       paths["/v1/admin/assets/{id}"] = {
         get: operation(tags: "Admin / Assets", summary: "Get an admin-managed asset",

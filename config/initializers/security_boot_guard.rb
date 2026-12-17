@@ -65,6 +65,7 @@ module SecurityBootGuard
   class << self
     def check!(env = Rails.env)
       return if env.test? && !AppConfig::TEST_BOOT_GUARD
+      return if AppConfig::SECRET_KEY_BASE_DUMMY
 
       critical_violations = find_critical_violations
       integration_warnings = find_integration_warnings

@@ -140,8 +140,8 @@ RSpec.describe "OpenAPI V1 document" do
       [ "/v1/users/current", :get ] => :current_user_response,
       [ "/v1/users/current", :put ] => :current_user_response,
       [ "/v1/users/current", :delete ] => :current_user_response,
-      [ "/v1/assets/upload", :post ] => :asset_upload_response,
-      [ "/v1/admin/assets/upload", :post ] => :asset_upload_response,
+      [ "/v1/assets/uploads", :post ] => :asset_upload_response,
+      [ "/v1/admin/assets/uploads", :post ] => :asset_upload_response,
       [ "/v1/admin/assets/{id}/compress", :post ] => :asset_operation_response,
       [ "/v1/admin/assets/{id}/thumbnail/regenerate", :post ] => :asset_operation_response,
       [ "/v1/chat/messages", :post ] => :ai_chat_response

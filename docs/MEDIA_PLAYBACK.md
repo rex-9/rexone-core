@@ -20,7 +20,7 @@ Core stays responsible for identity, authorization, asset readiness, and provide
 
 ## Endpoints
 
-- `POST /v1/assets/upload` uploads client media.
+- `POST /v1/assets/uploads` uploads client media.
 - `GET /v1/assets/:id/playback` returns a temporary playback contract for playable audio/video assets, including pre-fetched subtitle text (`content`) and Core proxy URLs (`core_url`) for all attached `.srt` tracks. Storage URLs are dynamically presigned against the requesting client's host (e.g., `10.0.2.2:3100` for Android emulators, LAN IPs, or `localhost:3100`).
 - `GET /v1/assets/:id/subtitles/:subtitle_id` streams raw VTT/SRT text inline with standard CORS headers (`Access-Control-Allow-Origin: *`).
 

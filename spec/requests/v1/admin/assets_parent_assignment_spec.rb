@@ -81,7 +81,7 @@ RSpec.describe "V1 Admin Assets Parent Assignment", type: :request do
     end
   end
 
-  describe "POST /v1/admin/assets/upload parent assignment" do
+  describe "POST /v1/admin/assets/uploads parent assignment" do
     let!(:video_parent) { create(:asset, type: "general", format: "video", name: "main_video.mp4", url: "https://example.com/main_video.mp4") }
     let(:file) { fixture_file_upload("avatar.png", "image/png") }
 
@@ -97,7 +97,7 @@ RSpec.describe "V1 Admin Assets Parent Assignment", type: :request do
     it "automatically replaces an existing thumbnail when uploading a new thumbnail for a parent asset" do
       existing_thumb = create(:asset, type: "thumbnail", format: "image", parent_asset: video_parent, url: "https://example.com/old_thumb.png")
 
-      post "/v1/admin/assets/upload",
+      post "/v1/admin/assets/uploads",
            params: { file: file, type: "thumbnail", parent_asset_id: video_parent.id },
            headers: headers
 

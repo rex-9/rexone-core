@@ -1,6 +1,6 @@
 class V1::Admin::Payment::ProductsController < V1::ApplicationController
-  before_action :set_active_product, only: %i[show update discard]
-  before_action :set_product_including_discarded, only: :undiscard
+  before_action :set_active_product, only: %i[update discard]
+  before_action :set_product_including_discarded, only: %i[show undiscard]
 
   # GET /v1/admin/payment/products
   def index

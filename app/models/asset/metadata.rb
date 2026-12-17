@@ -13,6 +13,13 @@ class Asset
     # Original filename of the client upload before storage key hashing or sanitization.
     attribute :original_filename, :string
 
+    # Direct-to-Garage presigned upload tracking attributes (cleared once completed).
+    attribute :upload_id, :string
+    attribute :upload_strategy, :string
+    attribute :upload_part_size, :integer
+    attribute :upload_total_parts, :integer
+    attribute :intended_parent_asset_id, :string
+
     # Dispatches to the appropriate metadata class based on the asset's format and type.
     def self.for(format: nil, type: nil)
       case format.to_s.downcase

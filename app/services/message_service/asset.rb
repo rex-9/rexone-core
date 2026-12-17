@@ -24,5 +24,12 @@ module MessageService
     PLAYBACK_UNSUPPORTED = "asset.playback_unsupported"
     PLAYBACK_STORAGE_FAILED = "asset.playback_storage_failed"
     PLAYBACK_STORAGE_MISSING = "asset.playback_storage_missing"
+    DIRECT_UPLOAD_INITIALIZED = "asset.direct_upload_initialized"
+    DIRECT_UPLOAD_PARTS_SIGNED = "asset.direct_upload_parts_signed"
+    DIRECT_UPLOAD_COMPLETED = "asset.direct_upload_completed"
+    DIRECT_UPLOAD_ABORTED = "asset.direct_upload_aborted"
+    DIRECT_UPLOAD_UNSUPPORTED = "asset.direct_upload_unsupported"
+    DIRECT_UPLOAD_INVALID = "asset.direct_upload_invalid"
+    DIRECT_UPLOAD_NOT_PENDING = "asset.direct_upload_not_pending"
   end
 end

@@ -28,6 +28,7 @@ module AppConfig
   # 🔐 Security, Identity & Cryptography
   # ----------------------------------------------------------------------------
   SECRET_KEY_BASE              = env_or.call("RAILS_SECRET_KEY_BASE") || env_or.call("SECRET_KEY_BASE") || "secret-key-base"
+  SECRET_KEY_BASE_DUMMY       = !env_or.call("SECRET_KEY_BASE_DUMMY").nil?
   MASTER_KEY                  = env_or.call("RAILS_MASTER_KEY") || env_or.call("MASTER_KEY") || "master-key"
   JWT_SECRET_KEY              = env_or.call("RAILS_JWT_SECRET_KEY", "rexone")
   JWT_TOKEN                   = ->(user) { Warden::JWTAuth::UserEncoder.new.call(user, :user, nil).first }

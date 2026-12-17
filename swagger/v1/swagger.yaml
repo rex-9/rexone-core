@@ -1314,6 +1314,79 @@ components:
           description: Exact file size in bytes.
       required:
       - file
+    direct_upload_init_request:
+      type: object
+      properties:
+        filename:
+          type: string
+          description: Original client filename with extension.
+        size_bytes:
+          type: integer
+          description: Exact file size in bytes.
+        content_type:
+          type: string
+          description: Optional MIME content type for presigned PUT headers.
+        title:
+          type: string
+          description: Optional display title (defaults to filename).
+        description:
+          type: string
+          description: Optional asset description.
+        type:
+          type: string
+          default: general
+          enum:
+          - avatar
+          - thumbnail
+          - subtitle
+          - tts
+          - attachment
+          - general
+        assetable_type:
+          type: string
+          description: Optional polymorphic target type.
+        assetable_id:
+          type: string
+          format: uuid
+          description: Optional polymorphic target UUID.
+        parent_asset_id:
+          type: string
+          format: uuid
+          description: Optional parent asset UUID (admin thumbnail/subtitle uploads).
+        duration_secs:
+          type: integer
+          description: Optional audio/video duration in seconds.
+      required:
+      - filename
+      - size_bytes
+    direct_upload_parts_request:
+      type: object
+      properties:
+        part_numbers:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+          description: 1-based part numbers requiring fresh presigned PUT URLs.
+      required:
+      - part_numbers
+    direct_upload_complete_request:
+      type: object
+      properties:
+        parts:
+          type: array
+          items:
+            type: object
+            properties:
+              part_number:
+                type: integer
+              etag:
+                type: string
+            required:
+            - part_number
+            - etag
+          description: Completed part numbers and ETags (required for multipart strategy).
+      required: []
     asset_thumbnail_upload_request:
       type: object
       properties:
@@ -2348,6 +2421,94 @@ components:
       - status
       - data
       - meta
+    direct_upload_part_url:
+      type: object
+      properties:
+        part_number:
+          type: integer
+        url:
+          type: string
+          format: uri
+      required:
+      - part_number
+      - url
+    direct_upload_init_response:
+      type: object
+      properties:
+        status:
+          "$ref": "#/components/schemas/response_status"
+        data:
+          type: object
+          properties:
+            asset:
+              "$ref": "#/components/schemas/asset"
+            upload:
+              type: object
+              properties:
+                strategy:
+                  type: string
+                  enum:
+                  - single
+                  - multipart
+                upload_id:
+                  type: string
+                  nullable: true
+                storage_key:
+                  type: string
+                content_type:
+                  type: string
+                  nullable: true
+                part_size:
+                  type: integer
+                total_parts:
+                  type: integer
+                parts:
+                  type: array
+                  items:
+                    "$ref": "#/components/schemas/direct_upload_part_url"
+                expires_at:
+                  type: string
+                  format: date-time
+                  nullable: true
+              required:
+              - strategy
+              - storage_key
+              - part_size
+              - total_parts
+              - parts
+              - expires_at
+          required:
+          - asset
+          - upload
+      required:
+      - status
+      - data
+    direct_upload_parts_response:
+      type: object
+      properties:
+        status:
+          "$ref": "#/components/schemas/response_status"
+        data:
+          type: object
+          properties:
+            asset_id:
+              type: string
+              format: uuid
+            parts:
+              type: array
+              items:
+                "$ref": "#/components/schemas/direct_upload_part_url"
+            expires_at:
+              type: string
+              format: date-time
+              nullable: true
+          required:
+          - asset_id
+          - parts
+          - expires_at
+      required:
+      - status
+      - data
     asset_playback_response:
       type: object
       properties:
@@ -8903,7 +9064,7 @@ paths:
                 "$ref": "#/components/schemas/error_response"
       security:
       - bearerAuth: []
-  "/v1/assets/upload":
+  "/v1/assets/uploads":
     post:
       tags:
       - Media
@@ -8965,6 +9126,286 @@ paths:
           multipart/form-data:
             schema:
               "$ref": "#/components/schemas/asset_upload_request"
+  "/v1/assets/uploads/init":
+    post:
+      tags:
+      - Media
+      summary: Initialize a direct-to-storage presigned upload
+      parameters:
+      - name: X-Locale
+        in: header
+        required: false
+        description: Response language. Accepts en or my; Accept-Language is also
+          supported.
+        schema:
+          type: string
+          enum:
+          - en
+          - my
+      - name: X-Platform
+        in: header
+        required: false
+        description: Active-session namespace.
+        schema:
+          type: string
+          enum:
+          - web
+          - mobile
+          default: web
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/direct_upload_init_response"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '422':
+          description: Unprocessable Content
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '501':
+          description: Not Implemented
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+      description: Creates a pending Asset and returns short-lived presigned S3 PUT
+        URL(s) for single or multipart direct upload.
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/direct_upload_init_request"
+  "/v1/assets/uploads/{id}/parts":
+    post:
+      tags:
+      - Media
+      summary: Presign additional parts for a pending direct upload
+      parameters:
+      - name: X-Locale
+        in: header
+        required: false
+        description: Response language. Accepts en or my; Accept-Language is also
+          supported.
+        schema:
+          type: string
+          enum:
+          - en
+          - my
+      - name: X-Platform
+        in: header
+        required: false
+        description: Active-session namespace.
+        schema:
+          type: string
+          enum:
+          - web
+          - mobile
+          default: web
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/direct_upload_parts_response"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '422':
+          description: Unprocessable Content
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/direct_upload_parts_request"
+  "/v1/assets/uploads/{id}/complete":
+    post:
+      tags:
+      - Media
+      summary: Complete a direct-to-storage upload
+      parameters:
+      - name: X-Locale
+        in: header
+        required: false
+        description: Response language. Accepts en or my; Accept-Language is also
+          supported.
+        schema:
+          type: string
+          enum:
+          - en
+          - my
+      - name: X-Platform
+        in: header
+        required: false
+        description: Active-session namespace.
+        schema:
+          type: string
+          enum:
+          - web
+          - mobile
+          default: web
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/asset_upload_response"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '422':
+          description: Unprocessable Content
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/direct_upload_complete_request"
+  "/v1/assets/uploads/{id}":
+    delete:
+      tags:
+      - Media
+      summary: Abort a pending direct-to-storage upload
+      parameters:
+      - name: X-Locale
+        in: header
+        required: false
+        description: Response language. Accepts en or my; Accept-Language is also
+          supported.
+        schema:
+          type: string
+          enum:
+          - en
+          - my
+      - name: X-Platform
+        in: header
+        required: false
+        description: Active-session namespace.
+        schema:
+          type: string
+          enum:
+          - web
+          - mobile
+          default: web
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/response"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+      security:
+      - bearerAuth: []
   "/v1/admin/notifications":
     get:
       tags:
@@ -13209,7 +13650,7 @@ paths:
           application/json:
             schema:
               "$ref": "#/components/schemas/id_batch_request"
-  "/v1/admin/assets/upload":
+  "/v1/admin/assets/uploads":
     post:
       tags:
       - Admin / Assets
@@ -13277,6 +13718,308 @@ paths:
           multipart/form-data:
             schema:
               "$ref": "#/components/schemas/asset_upload_request"
+  "/v1/admin/assets/uploads/init":
+    post:
+      tags:
+      - Admin / Assets
+      summary: Initialize a direct-to-storage presigned upload via admin
+      parameters:
+      - name: X-Locale
+        in: header
+        required: false
+        description: Response language. Accepts en or my; Accept-Language is also
+          supported.
+        schema:
+          type: string
+          enum:
+          - en
+          - my
+      - name: X-Platform
+        in: header
+        required: false
+        description: Active-session namespace.
+        schema:
+          type: string
+          enum:
+          - web
+          - mobile
+          default: web
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/direct_upload_init_response"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '422':
+          description: Unprocessable Content
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '501':
+          description: Not Implemented
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/direct_upload_init_request"
+  "/v1/admin/assets/uploads/{id}/parts":
+    post:
+      tags:
+      - Admin / Assets
+      summary: Presign additional parts for an admin direct upload
+      parameters:
+      - name: X-Locale
+        in: header
+        required: false
+        description: Response language. Accepts en or my; Accept-Language is also
+          supported.
+        schema:
+          type: string
+          enum:
+          - en
+          - my
+      - name: X-Platform
+        in: header
+        required: false
+        description: Active-session namespace.
+        schema:
+          type: string
+          enum:
+          - web
+          - mobile
+          default: web
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/direct_upload_parts_response"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '422':
+          description: Unprocessable Content
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/direct_upload_parts_request"
+  "/v1/admin/assets/uploads/{id}/complete":
+    post:
+      tags:
+      - Admin / Assets
+      summary: Complete an admin direct-to-storage upload
+      parameters:
+      - name: X-Locale
+        in: header
+        required: false
+        description: Response language. Accepts en or my; Accept-Language is also
+          supported.
+        schema:
+          type: string
+          enum:
+          - en
+          - my
+      - name: X-Platform
+        in: header
+        required: false
+        description: Active-session namespace.
+        schema:
+          type: string
+          enum:
+          - web
+          - mobile
+          default: web
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/asset_upload_response"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '422':
+          description: Unprocessable Content
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/direct_upload_complete_request"
+  "/v1/admin/assets/uploads/{id}":
+    delete:
+      tags:
+      - Admin / Assets
+      summary: Abort an admin pending direct upload
+      parameters:
+      - name: X-Locale
+        in: header
+        required: false
+        description: Response language. Accepts en or my; Accept-Language is also
+          supported.
+        schema:
+          type: string
+          enum:
+          - en
+          - my
+      - name: X-Platform
+        in: header
+        required: false
+        description: Active-session namespace.
+        schema:
+          type: string
+          enum:
+          - web
+          - mobile
+          default: web
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/response"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+        '500':
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/error_response"
+      security:
+      - bearerAuth: []
   "/v1/admin/assets/{id}":
     get:
       tags:

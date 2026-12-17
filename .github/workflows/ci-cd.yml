@@ -62,6 +62,11 @@ jobs:
       - name: Run Core CI
         run: ./scripts/ci.sh
 
+      - name: Verify Production Asset Precompile
+        run: |
+          env -i PATH="$PATH" HOME="$HOME" RAILS_ENV=production SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
+          rm -rf public/assets
+
   deploy:
     name: Deploy to Coolify
     needs: test

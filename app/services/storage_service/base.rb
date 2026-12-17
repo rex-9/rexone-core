@@ -41,5 +41,29 @@ module StorageService
     def storage_stats
       raise NotImplementedError, "#{self.class} must implement #storage_stats"
     end
+
+    def supports_direct_upload?
+      false
+    end
+
+    def init_direct_upload(**)
+      raise NotImplementedError, "#{self.class} must implement #init_direct_upload"
+    end
+
+    def presign_upload_parts(**)
+      raise NotImplementedError, "#{self.class} must implement #presign_upload_parts"
+    end
+
+    def complete_direct_upload(**)
+      raise NotImplementedError, "#{self.class} must implement #complete_direct_upload"
+    end
+
+    def abort_multipart_upload(**)
+      false
+    end
+
+    def configure_bucket_cors!(origins: nil)
+      false
+    end
   end
 end

@@ -203,7 +203,7 @@ module EmailService
 
         # 3. Call to Action Button
         cta_url_key = config[:cta_url_key]
-        raw_cta_url = cta_url_key ? (data[cta_url_key] || data[cta_url_key.to_s]) : (data[:cta_url] || data[:link])
+        raw_cta_url = cta_url_key ? (data[cta_url_key] || data[cta_url_key.to_s]) : nil
         cta_text = config[:cta_text].presence || data[:cta_text].presence || "Continue"
         cta_html = build_cta_html(raw_cta_url, cta_text, data) if raw_cta_url.present?
 

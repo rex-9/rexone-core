@@ -10,7 +10,7 @@ class V1::Admin::AssetsController < V1::ApplicationController
     filters = filter_params
     discarded = filters[:discarded].to_s == "true"
     scope = discarded ? Asset.with_discarded.discarded : Asset.kept
-    scope = scope.includes(:thumbnail, :subtitles)
+    scope = scope.uploaded_complete.includes(:thumbnail, :subtitles)
     assets = search_assets(scope)
     assets = filter_assets(assets)
     assets = if discarded
@@ -39,116 +39,6 @@ class V1::Admin::AssetsController < V1::ApplicationController
       message: admin_asset_message(MessageService::Admin::Asset::ASSET_RETRIEVED),
       data: AssetSerializer.record(@asset)
     )
-  end
-
-  # POST /v1/admin/assets/upload
-  def create_upload
-    upload = upload_params
-    file = upload[:file]
-
-    if file.blank?
-      render_json_response(
-        status_code: 422,
-        message: admin_asset_message(MessageService::Admin::Asset::NO_FILE_UPLOADED),
-        error: admin_asset_message(MessageService::Admin::Asset::FILE_REQUIRED)
-      )
-      return
-    end
-
-    max_size_mb = upload_limit_mb(file)
-
-    if file.size > max_size_mb.megabytes
-      render_json_response(
-        status_code: 422,
-        message: admin_asset_message(MessageService::Admin::Asset::SAVE_FAILED),
-        error: admin_asset_message(
-          MessageService::Admin::Asset::FILE_SIZE_EXCEEDED,
-          limit: max_size_mb
-        )
-      )
-      return
-    end
-
-    asset_type = upload[:type].presence || AssetConstants::AssetType::GENERAL
-    assetable_type = upload[:assetable_type].presence
-    assetable_id = upload[:assetable_id].presence
-    duration_secs = upload[:duration_secs]
-    title = upload[:title].presence || (file.respond_to?(:original_filename) ? file.original_filename : nil)
-    description = upload[:description].presence
-
-    begin
-      storage_key = AssetConstants::AssetName.for_admin(type: asset_type, original_filename: file.original_filename)
-
-      result = StorageService::Client.upload(
-        file,
-        storage_key: storage_key,
-        resource_type: determine_resource_type(file),
-        metadata: { original_filename: file.original_filename }
-      )
-
-      parent_asset_id = upload[:parent_asset_id].presence
-      if asset_type == AssetConstants::AssetType::THUMBNAIL && parent_asset_id.present?
-        parent = Asset.find_by(id: parent_asset_id)
-        existing_thumb = parent&.thumbnail
-        existing_thumb&.destroy!
-      end
-
-      asset = Asset.find_or_initialize_by(storage_key: result[:storage_key])
-      asset.assign_attributes(
-        name: result[:storage_key],
-        title: title,
-        description: description,
-        url: result[:url],
-        type: asset_type,
-        format: determine_asset_format(file),
-        metadata: { original_filename: file.original_filename },
-        size_bytes: result[:bytes],
-        duration_secs: duration_secs,
-        source: AssetConstants::AssetSource::UPLOAD,
-        assetable_type: assetable_type,
-        assetable_id: assetable_id,
-        parent_asset_id: parent_asset_id,
-        storage_key: result[:storage_key],
-        extension: result[:format] || File.extname(filename_for(file)).delete("."),
-        status: processing_status_for(file)
-      )
-
-      if asset.save
-        enqueue_media_processing_if_needed(asset)
-
-        render_json_response(
-          status_code: 201,
-          message: admin_asset_message(MessageService::Admin::Asset::ASSET_UPLOADED),
-          data: AssetSerializer.record(asset),
-          meta: {
-            storage_details: {
-              storage_key: result[:storage_key],
-              bytes: result[:bytes],
-              format: result[:format]
-            }
-          }
-        )
-      else
-        StorageService::Client.delete(
-          result[:storage_key],
-          resource_type: result[:resource_type]
-        )
-
-        render_json_response(
-          status_code: 422,
-          message: admin_asset_message(MessageService::Admin::Asset::SAVE_FAILED),
-          error: asset.errors.full_messages.to_sentence
-        )
-      end
-    rescue StorageService::Error => e
-      Rails.error.report(e)
-      message = admin_asset_message(MessageService::Admin::Asset::STORAGE_UPLOAD_FAILED)
-      render_json_response(
-        status_code: 500,
-        message: message,
-        error: message
-      )
-    end
   end
 
   # PUT /v1/admin/assets/:id
@@ -661,10 +551,6 @@ class V1::Admin::AssetsController < V1::ApplicationController
     )
   end
 
-  def upload_params
-    params.permit(:file, :type, :assetable_type, :assetable_id, :duration_secs, :title, :description, :parent_asset_id)
-  end
-
   def upload_file_param
     params.permit(:file)
   end
@@ -716,16 +602,6 @@ class V1::Admin::AssetsController < V1::ApplicationController
 
   def filename_for(file_or_name)
     file_or_name.respond_to?(:original_filename) ? file_or_name.original_filename.to_s : file_or_name.to_s
-  end
-
-  def determine_resource_type(file_or_name)
-    ext = File.extname(filename_for(file_or_name)).delete(".").downcase
-    AssetConstants::AssetFormat.storage_resource_type(ext)
-  end
-
-  def determine_asset_format(file_or_name)
-    ext = File.extname(filename_for(file_or_name)).delete(".").downcase
-    AssetConstants::AssetFormat.from_extension(ext)
   end
 
   def upload_limit_mb(file_or_name)

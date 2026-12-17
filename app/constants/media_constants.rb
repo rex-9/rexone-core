@@ -185,4 +185,16 @@ module MediaConstants
 
   # Minimum reduction threshold (3%): if compression yields less than 3%, file is considered already at minimum size
   MIN_REDUCTION_THRESHOLD = 0.03
+
+  # Direct-to-Garage S3 presigned upload thresholds and part defaults.
+  module DirectUpload
+    SINGLE_PUT_THRESHOLD_BYTES = 10 * 1024 * 1024
+    DEFAULT_PART_SIZE_BYTES = 8 * 1024 * 1024
+    MIN_PART_SIZE_BYTES = 5 * 1024 * 1024
+    MAX_PARTS = 10_000
+    MAX_PRESIGNED_PARTS_PER_CALL = 25
+    PRESIGN_TTL_SECONDS = 900
+    STRATEGY_SINGLE = "single".freeze
+    STRATEGY_MULTIPART = "multipart".freeze
+  end
 end

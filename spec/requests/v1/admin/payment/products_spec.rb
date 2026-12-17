@@ -35,6 +35,35 @@ RSpec.describe "V1 Admin Payment Products API", type: :request do
     end
   end
 
+  describe "GET /v1/admin/payment/products/:id" do
+    it "shows an active product" do
+      product = create(:payment_product)
+
+      get "/v1/admin/payment/products/#{product.id}", headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response_data["id"]).to eq(product.id)
+      expect(response_data["attributes"]["discarded_at"]).to be_nil
+    end
+
+    it "shows a discarded product for inspection and restore" do
+      product = create(:payment_product)
+      product.discard!
+
+      get "/v1/admin/payment/products/#{product.id}", headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response_data["id"]).to eq(product.id)
+      expect(response_data["attributes"]["discarded_at"]).to be_present
+    end
+
+    it "returns 404 for a non-existent product" do
+      get "/v1/admin/payment/products/00000000-0000-0000-0000-000000000000", headers: headers
+
+      expect(response).to have_http_status(:not_found)
+    end
+  end
+
   describe "POST /v1/admin/payment/products" do
     it "creates a free product with nil provider and zero unit amount" do
       post "/v1/admin/payment/products",

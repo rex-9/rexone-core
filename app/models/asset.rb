@@ -43,6 +43,7 @@ class Asset < ApplicationRecord
   after_destroy_commit :delete_from_storage, if: :uploaded_file?
 
   scope :uploaded, -> { where(source: AssetConstants::AssetSource::UPLOAD) }
+  scope :uploaded_complete, -> { where("assets.metadata ->> 'upload_strategy' IS NULL") }
   scope :google, -> { where(source: AssetConstants::AssetSource::GOOGLE) }
   scope :for_resource, ->(model, id) { where(assetable_type: model.to_s, assetable_id: id) }
   scope :ready, -> { where(status: MediaConstants::Status::READY) }

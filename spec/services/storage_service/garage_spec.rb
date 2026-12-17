@@ -19,6 +19,20 @@ RSpec.describe StorageService::Garage do
     described_class.new
   end
 
+  describe "#initialize" do
+    it "disables default SDK CRC32 checksum headers for Garage compatibility" do
+      expect(Aws::S3::Client).to receive(:new).with(
+        hash_including(
+          force_path_style: true,
+          request_checksum_calculation: "when_required",
+          response_checksum_validation: "when_required"
+        )
+      ).twice.and_return(s3_client)
+
+      described_class.new
+    end
+  end
+
   describe "#url" do
     it "generates a presigned URL using the public endpoint and bucket" do
       presigner = double("Aws::S3::Presigner")
@@ -341,9 +355,29 @@ RSpec.describe StorageService::Garage do
       stub_const("AppConfig::S3_FOLDER_PREFIX", "custom_folder")
     end
 
-    it "uses AppConfig::S3_FOLDER_PREFIX" do
+    it "uses AppConfig::S3_FOLDER_PREFIX and avoids double-prefixing" do
       expect(adapter.send(:folder_prefix)).to eq("custom_folder")
       expect(adapter.send(:apply_prefix, "my_file.png")).to eq("custom_folder/my_file.png")
+      expect(adapter.send(:apply_prefix, "custom_folder/my_file.png")).to eq("custom_folder/my_file.png")
+    end
+
+    it "configures bucket CORS rules exposing ETag for direct uploads" do
+      expect(s3_client).to receive(:put_bucket_cors).with(
+        bucket: "rexone",
+        cors_configuration: {
+          cors_rules: [
+            {
+              allowed_headers: [ "*" ],
+              allowed_methods: %w[GET PUT HEAD],
+              allowed_origins: [ "https://app.example.com" ],
+              expose_headers: [ "ETag" ],
+              max_age_seconds: 3600
+            }
+          ]
+        }
+      )
+
+      expect(adapter.configure_bucket_cors!(origins: [ "https://app.example.com" ])).to be(true)
     end
   end
 end

@@ -19,7 +19,9 @@ module StorageService
         access_key_id: AppConfig::S3_ACCESS_KEY,
         secret_access_key: AppConfig::S3_SECRET_KEY,
         region: AppConfig::S3_REGION,
-        force_path_style: true
+        force_path_style: true,
+        request_checksum_calculation: "when_required",
+        response_checksum_validation: "when_required"
       }
 
       @client = Aws::S3::Client.new(
@@ -39,6 +41,12 @@ module StorageService
       uri = URI.parse(@public_endpoint)
       host_only = public_host.to_s.split(":").first
       return @public_client if host_only.blank? || host_only == uri.host
+
+      # Rewrite localhost/LAN endpoints for emulators and local devices without
+      # clobbering a dedicated production S3 subdomain (e.g. s3.domain.com).
+      local_endpoint = uri.host == "localhost" || uri.host == "127.0.0.1"
+      local_request = host_only.match?(/\A(localhost|127\.0\.0\.1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/)
+      return @public_client unless local_endpoint && local_request
 
       dynamic_endpoint = "#{uri.scheme}://#{host_only}:#{uri.port}"
       Aws::S3::Client.new(
@@ -238,6 +246,200 @@ module StorageService
       raise Error, e.message
     end
 
+    def supports_direct_upload?
+      true
+    end
+
+    def init_direct_upload(
+      storage_key:,
+      content_type:,
+      size_bytes:,
+      public_host: nil,
+      part_size: nil,
+      expires_in: MediaConstants::DirectUpload::PRESIGN_TTL_SECONDS
+    )
+      key = apply_prefix(storage_key)
+      size = size_bytes.to_i
+      raise UploadError, "size_bytes must be positive" unless size.positive?
+
+      expires_at = Time.current + expires_in.seconds
+      target_client = public_client_for(public_host)
+      signer = Aws::S3::Presigner.new(client: target_client)
+
+      if size <= MediaConstants::DirectUpload::SINGLE_PUT_THRESHOLD_BYTES
+        signed_url = signer.presigned_url(
+          :put_object,
+          bucket: @bucket,
+          key: key,
+          content_type: content_type,
+          expires_in: expires_in
+        )
+        return {
+          strategy: MediaConstants::DirectUpload::STRATEGY_SINGLE,
+          storage_key: key,
+          content_type: content_type,
+          upload_id: nil,
+          part_size: size,
+          total_parts: 1,
+          parts: [ { part_number: 1, url: signed_url } ],
+          expires_at: expires_at
+        }
+      end
+
+      effective_part_size = compute_part_size(size, part_size)
+      total_parts = (size.to_f / effective_part_size).ceil
+      created = @client.create_multipart_upload(
+        bucket: @bucket,
+        key: key,
+        content_type: content_type
+      )
+      upload_id = created.upload_id
+      initial_count = [ total_parts, MediaConstants::DirectUpload::MAX_PRESIGNED_PARTS_PER_CALL ].min
+      parts = (1..initial_count).map do |part_number|
+        {
+          part_number: part_number,
+          url: signer.presigned_url(
+            :upload_part,
+            bucket: @bucket,
+            key: key,
+            upload_id: upload_id,
+            part_number: part_number,
+            expires_in: expires_in
+          )
+        }
+      end
+
+      {
+        strategy: MediaConstants::DirectUpload::STRATEGY_MULTIPART,
+        storage_key: key,
+        content_type: content_type,
+        upload_id: upload_id,
+        part_size: effective_part_size,
+        total_parts: total_parts,
+        parts: parts,
+        expires_at: expires_at
+      }
+    rescue Aws::S3::Errors::ServiceError => e
+      Rails.logger.error("#{LOG_PREFIX} Init direct upload error: #{e.message}")
+      raise UploadError, e.message
+    end
+
+    def presign_upload_parts(
+      storage_key:,
+      part_numbers:,
+      upload_id: nil,
+      content_type: nil,
+      public_host: nil,
+      expires_in: MediaConstants::DirectUpload::PRESIGN_TTL_SECONDS
+    )
+      key = apply_prefix(storage_key)
+      target_client = public_client_for(public_host)
+      signer = Aws::S3::Presigner.new(client: target_client)
+      expires_at = Time.current + expires_in.seconds
+
+      unique_parts = Array(part_numbers).map(&:to_i).select(&:positive?).uniq.first(MediaConstants::DirectUpload::MAX_PRESIGNED_PARTS_PER_CALL)
+      parts = if upload_id.blank?
+        [
+          {
+            part_number: 1,
+            url: signer.presigned_url(
+              :put_object,
+              bucket: @bucket,
+              key: key,
+              content_type: content_type,
+              expires_in: expires_in
+            )
+          }
+        ]
+      else
+        unique_parts.map do |part_number|
+          {
+            part_number: part_number,
+            url: signer.presigned_url(
+              :upload_part,
+              bucket: @bucket,
+              key: key,
+              upload_id: upload_id,
+              part_number: part_number,
+              expires_in: expires_in
+            )
+          }
+        end
+      end
+
+      { parts: parts, expires_at: expires_at }
+    rescue Aws::S3::Errors::ServiceError => e
+      Rails.logger.error("#{LOG_PREFIX} Presign upload parts error: #{e.message}")
+      raise UploadError, e.message
+    end
+
+    def complete_direct_upload(storage_key:, upload_id: nil, parts: [])
+      key = apply_prefix(storage_key)
+
+      if upload_id.present?
+        formatted_parts = Array(parts)
+                          .sort_by { |part| part[:part_number].to_i }
+                          .map do |part|
+          {
+            part_number: part[:part_number].to_i,
+            etag: normalize_etag(part[:etag])
+          }
+        end
+        @client.complete_multipart_upload(
+          bucket: @bucket,
+          key: key,
+          upload_id: upload_id,
+          multipart_upload: { parts: formatted_parts }
+        )
+      end
+
+      head = @client.head_object(bucket: @bucket, key: key)
+      {
+        storage_key: key,
+        url: url(key),
+        bytes: head.content_length.to_i,
+        etag: head.etag
+      }
+    rescue Aws::S3::Errors::ServiceError => e
+      Rails.logger.error("#{LOG_PREFIX} Complete direct upload error: #{e.message}")
+      raise UploadError, e.message
+    end
+
+    def abort_multipart_upload(storage_key:, upload_id:)
+      return false if upload_id.blank?
+
+      key = apply_prefix(storage_key)
+      @client.abort_multipart_upload(bucket: @bucket, key: key, upload_id: upload_id)
+      true
+    rescue Aws::S3::Errors::ServiceError => e
+      return true if e.class.name.end_with?("NoSuchUpload")
+
+      Rails.logger.error("#{LOG_PREFIX} Abort multipart upload error: #{e.message}")
+      raise DeleteError, e.message
+    end
+
+    def configure_bucket_cors!(origins: nil)
+      resolved = Array(origins).compact_blank.presence || default_cors_origins
+      @client.put_bucket_cors(
+        bucket: @bucket,
+        cors_configuration: {
+          cors_rules: [
+            {
+              allowed_headers: [ "*" ],
+              allowed_methods: %w[GET PUT HEAD],
+              allowed_origins: resolved,
+              expose_headers: [ "ETag" ],
+              max_age_seconds: 3600
+            }
+          ]
+        }
+      )
+      true
+    rescue Aws::S3::Errors::ServiceError => e
+      Rails.logger.error("#{LOG_PREFIX} Configure bucket CORS error: #{e.message}")
+      raise Error, e.message
+    end
+
     def download(identifier, destination_path = nil)
       key = apply_prefix(identifier)
       if destination_path
@@ -399,6 +601,24 @@ module StorageService
       end
     end
 
+    def compute_part_size(size_bytes, requested_part_size)
+      base = [
+        (requested_part_size || MediaConstants::DirectUpload::DEFAULT_PART_SIZE_BYTES).to_i,
+        MediaConstants::DirectUpload::MIN_PART_SIZE_BYTES
+      ].max
+      return base if (size_bytes.to_f / base).ceil <= MediaConstants::DirectUpload::MAX_PARTS
+
+      min_needed = (size_bytes.to_f / MediaConstants::DirectUpload::MAX_PARTS).ceil
+      [ min_needed, MediaConstants::DirectUpload::MIN_PART_SIZE_BYTES ].max
+    end
+
+    def normalize_etag(raw)
+      clean = raw.to_s.strip
+      return clean if clean.start_with?('"') && clean.end_with?('"')
+
+      "\"#{clean.delete('"')}\""
+    end
+
     def folder_prefix
       raw = AppConfig::S3_FOLDER_PREFIX if defined?(AppConfig::S3_FOLDER_PREFIX)
       raw.to_s.strip.gsub(%r{\A/+|/+$}, "").presence
@@ -409,9 +629,21 @@ module StorageService
       return key.to_s unless folder_prefix
 
       normalized_key = key.to_s.sub(%r{\A/+}, "")
+      return normalized_key if normalized_key.start_with?("#{folder_prefix}/")
       return normalized_key if ENVIRONMENT_PREFIXES.any? { |prefix| normalized_key.start_with?("#{prefix}/") }
 
       "#{folder_prefix}/#{normalized_key}"
+    end
+
+    def default_cors_origins
+      origins = defined?(AppConfig::CORS_ORIGINS) ? Array(AppConfig::CORS_ORIGINS).dup : []
+      if defined?(AppConfig::PRODUCT_DOMAIN) && AppConfig::PRODUCT_DOMAIN.present?
+        domain = AppConfig::PRODUCT_DOMAIN.to_s.strip
+        origins << "https://#{domain}"
+        origins << "https://www.#{domain}" unless domain.start_with?("www.")
+      end
+      origins = origins.compact_blank.uniq
+      origins.presence || [ "*" ]
     end
 
     def generate_storage_key(file)

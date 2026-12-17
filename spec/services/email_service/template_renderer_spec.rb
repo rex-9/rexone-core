@@ -55,11 +55,15 @@ RSpec.describe EmailService::TemplateRenderer do
         product_name: "Annual Plan",
         period: "annual",
         current_period_start: "Jan 1, 2026",
-        current_period_end: "Dec 31, 2026"
+        current_period_end: "Dec 31, 2026",
+        link: "https://example.com/payment",
+        cta_url: "https://example.com/payment"
       )
       expect(sub_html).to include("Subscription activated")
       expect(sub_html).to include("Annual Plan")
       expect(sub_html).to include("Jan 1, 2026 - Dec 31, 2026")
+      expect(sub_html).not_to include("Continue")
+      expect(sub_html).not_to include("https://example.com/payment")
 
       cancel_html = described_class.render(
         "payment_subscription_canceled",
