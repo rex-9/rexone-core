@@ -14,10 +14,10 @@ module AssetConstants
     # ── Extension Mapping ──────────────────────────────────────────────
     # Single source of truth for file extension → format classification.
 
-    IMAGE_EXTENSIONS    = %w[jpg jpeg png gif webp svg].freeze
-    AUDIO_EXTENSIONS    = %w[mp3 wav m4a aac ogg flac amr].freeze
+    IMAGE_EXTENSIONS    = %w[jpg jpeg png gif webp svg heic heif bmp].freeze
+    AUDIO_EXTENSIONS    = %w[mp3 wav m4a aac ogg flac amr caf].freeze
     VIDEO_EXTENSIONS    = %w[mp4 mov avi webm mkv].freeze
-    DOC_EXTENSIONS      = %w[pdf doc docx txt rtf].freeze
+    DOC_EXTENSIONS      = %w[pdf doc docx xls xlsx ppt pptx txt rtf md markdown csv tsv json].freeze
     ZIP_EXTENSIONS      = %w[zip].freeze
     SUBTITLE_EXTENSIONS = [ MediaConstants::SUBTITLE_EXT_SRT, MediaConstants::SUBTITLE_EXT_VTT ].freeze
 

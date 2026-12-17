@@ -25,6 +25,8 @@ class Notification::DeliverJob < ApplicationJob
       PushNotiService::Client.send_to_user(**payload.symbolize_keys)
     when :email
       deliver_email(payload.symbolize_keys)
+    when :discord
+      NotificationService::Discord.post_embed(**payload.symbolize_keys)
     else
       raise ArgumentError, "Unsupported notification channel: #{channel}"
     end

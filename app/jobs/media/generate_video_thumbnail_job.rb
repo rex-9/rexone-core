@@ -8,8 +8,14 @@ module Media
       duration: 30.minutes
     )
 
-    retry_on MediaService::Error, StorageService::Error,
-             wait: :polynomially_longer, attempts: 3 do |job, error|
+    RETRYABLE_ERRORS = [
+      MediaService::Error,
+      StorageService::Error,
+      ActiveRecord::Deadlocked,
+      ActiveRecord::ConnectionTimeoutError
+    ].freeze
+
+    retry_on(*RETRYABLE_ERRORS, wait: :polynomially_longer, attempts: 3) do |job, error|
       job.send(:broadcast_retry_exhausted!, error)
     end
     discard_on ActiveRecord::RecordNotFound
@@ -23,7 +29,7 @@ module Media
 
       previous_status = asset.status
       asset.mark_processing!
-      broadcast_processing(asset)
+      broadcast_processing(asset) if executions <= 1
 
       temp_dir = Dir.mktmpdir("video_thumbnail")
       input_path = File.join(temp_dir, "input.#{asset.extension.presence || 'mp4'}")
@@ -56,10 +62,11 @@ module Media
       end
       restore_status(asset, previous_status)
       broadcast(asset, thumbnail)
-    rescue MediaService::Error, StorageService::Error
+    rescue *RETRYABLE_ERRORS
       StorageService::Client.delete(result[:storage_key]) if result&.dig(:storage_key) && !thumbnail&.persisted?
       raise
-    rescue StandardError
+    rescue StandardError => error
+      Rails.error.report(error)
       StorageService::Client.delete(result[:storage_key]) if result&.dig(:storage_key) && !thumbnail&.persisted?
       broadcast_failure(asset) if asset
       raise
@@ -94,7 +101,8 @@ module Media
       Rails.logger.error("[GenerateVideoThumbnailJob] Processing broadcast error: #{e.message}")
     end
 
-    def broadcast_retry_exhausted!(_error)
+    def broadcast_retry_exhausted!(error)
+      Rails.error.report(error)
       arguments = self.arguments.first.with_indifferent_access
       asset = Asset.find_by(id: arguments[:asset_id])
       return unless asset

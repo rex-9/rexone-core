@@ -484,6 +484,54 @@ module NotificationService
         )
       end
 
+      def client_error_alert(client_log)
+        return if client_log.blank? || AppConfig::DISCORD_WEBHOOK_URL.blank?
+
+        severity = client_log.severity.to_s
+        return unless [ LogConstants::Severity::ERROR, LogConstants::Severity::CRITICAL ].include?(severity)
+
+        raw_version =
+          if client_log.respond_to?(:metadata) && client_log.metadata.respond_to?(:app_version)
+            client_log.metadata.app_version
+          elsif client_log.respond_to?(:context)
+            client_log.context&.dig("app_version")
+          end
+        app_version = raw_version.presence || client_log.version&.version_number.presence || "N/A"
+
+        platform = client_log.platform.to_s.presence || "unknown"
+        environment = client_log.environment.to_s.presence || Rails.env
+        route = [ client_log.method.presence, client_log.url.presence ].compact.join(" ").presence || "N/A"
+        os_info = [ client_log.os.presence, client_log.os_version.presence ].compact.join(" ").presence || "N/A"
+        device_info = client_log.device.presence || client_log.browser.presence || "N/A"
+        reporter = client_log.user&.email.presence || "Anonymous"
+        trace_lines = Array(client_log.stack_trace).first(8).join("\n").strip
+        description = +"**Message:** #{client_log.message.to_s.truncate(400)}"
+        description << "\n```text\n#{trace_lines.truncate(900)}\n```" if trace_lines.present?
+
+        color = severity == LogConstants::Severity::CRITICAL ? 0xDC2626 : 0xEF4444
+        admin_path = "/admin/logs/#{client_log.id}"
+
+        enqueue(:discord) do
+          {
+            title: "[Client #{severity.upcase}] #{platform} (#{environment}) - #{client_log.message.to_s.truncate(100)}",
+            description: description,
+            url: "#{AppConfig::CLIENT_BASE_URL}#{admin_path}",
+            color: color,
+            fields: [
+              { name: "Platform", value: platform, inline: true },
+              { name: "Environment", value: environment, inline: true },
+              { name: "App Version", value: app_version.to_s, inline: true },
+              { name: "OS", value: os_info, inline: true },
+              { name: "Device / Browser", value: device_info, inline: true },
+              { name: "User", value: reporter, inline: true },
+              { name: "Trigger / Route", value: route, inline: false }
+            ]
+          }
+        end
+      rescue StandardError => error
+        Rails.logger.warn("#{LOG_PREFIX} client_error_alert failed: #{error.message}")
+      end
+
       # ===== EMAIL ONLY =====
 
       def confirmation_email(email:, code:, **kwargs)

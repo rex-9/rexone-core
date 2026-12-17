@@ -42,7 +42,10 @@ module Media
           status: MediaConstants::Status::READY
         )
       end
-    rescue StandardError
+    rescue StorageService::Error, RestClient::Exception
+      raise
+    rescue StandardError => error
+      Rails.error.report(error)
       asset&.mark_failed!
       raise
     end

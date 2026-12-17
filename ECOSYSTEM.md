@@ -162,11 +162,11 @@ Solid Queue operates under a hybrid concurrency architecture configured in `conf
     - `default`: General asynchronous operations.
 - **Thread Maintenance Worker**:
   - Runs 2 dedicated OS threads for sequential, transactional tasks: `solid_queue_recurring` and `default`.
-  - Recurring tasks (`config/recurring.yml`) clean up stale caches, expired access records, processed webhook events, discarded records, and old notifications (`Notification::CleanupJob`: read >30d, unread >90d, discarded >7d).
+  - Recurring tasks (`config/recurring.yml`) clean up stale caches, expired access records, processed webhook events, discarded records, old failed executions (>1 month via `discard_all_in_batches`), and old notifications (`Notification::CleanupJob`: read >30d, unread >90d, discarded >7d).
   - Weekly data reconciliation via `DataSyncJob` calling `DataSyncService.sync_all!`. Lifetime counters (`sent_count`, `read_count`) are maintained atomically.
 - **Quarantined Media Worker (`media`)**:
-  - Runs in a dedicated container with OS threads to prevent CPU-intensive `libvips` and `FFmpeg` workloads from starving I/O-bound fiber queues.
-  - Handles image/audio/video compression (`Media::CompressMediaJob`), SVG-to-PNG conversion (`Media::ConvertImageJob`), and video thumbnail generation.
+  - Runs in a dedicated container with `--skip-recurring` and OS threads to prevent CPU-intensive `libvips` and `FFmpeg` workloads from starving I/O-bound fiber queues or duplicating recurring schedules.
+  - Handles image/audio/video compression (`Media::CompressMediaJob`), SVG-to-PNG conversion (`Media::ConvertImageJob`), and video thumbnail generation. Failure notifications and terminal error reports trigger only after retry attempts are exhausted.
   - Employs an **optimal-first pipeline**: if size reduction is `< 3%` or size does not decrease, the asset is marked `optimal`; otherwise, a configurable pass cap is enforced.
 - **Storage Worker (`storage`)**:
   - `Storage::DeleteJob` asynchronously purges remote objects from Garage S3 after DB transactions commit.
@@ -494,7 +494,7 @@ Used by Web and Mobile clients to report unhandled JavaScript or Dart exceptions
 }
 ```
 
-_Version resolution_: Core maps `app_version` to a matching `Client::Version` record and stores `version_id`. If the version string is unrecognized, `version_id` remains `null` without rejecting the error report (no 422).
+_Version resolution & Discord alerting_: Core maps `app_version` to a matching `Client::Version` record and stores `version_id`. If the version string is unrecognized, `version_id` remains `null` without rejecting the error report (no 422). Newly recorded or re-opened `error`/`critical` reports trigger `NotificationService::Center.client_error_alert` to Discord. On Flutter mobile clients (`FlutterDeepLinkingEnabled = false` + `GetMaterialApp.unknownRoute`), external custom-scheme returns like `/payment?...` are handled cleanly through app links without crashing `GetMaterialApp` route matching.
 
 ### 5. Security & Cooldown Schedules
 

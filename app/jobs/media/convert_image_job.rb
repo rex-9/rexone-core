@@ -8,8 +8,14 @@ module Media
       duration: 30.minutes
     )
 
-    retry_on MediaService::Error, StorageService::Error,
-             wait: :polynomially_longer, attempts: 3 do |job, error|
+    RETRYABLE_ERRORS = [
+      MediaService::Error,
+      StorageService::Error,
+      ActiveRecord::Deadlocked,
+      ActiveRecord::ConnectionTimeoutError
+    ].freeze
+
+    retry_on(*RETRYABLE_ERRORS, wait: :polynomially_longer, attempts: 3) do |job, error|
       job.send(:mark_retry_exhausted!, error)
     end
     discard_on ActiveRecord::RecordNotFound
@@ -22,13 +28,13 @@ module Media
       @operation_id = operation_id.presence || "#{NotificationConstants::OperationType::ASSET_COMPRESSION}:#{@asset.id}:#{job_id}"
 
       @asset.mark_processing!
-      broadcast_status_change(MediaConstants::Status::PROCESSING)
+      broadcast_status_change(MediaConstants::Status::PROCESSING) if executions <= 1
       input_path = download_from_storage
       output_path = MediaService::ImageConversion.encode_png(input_path)
       upload_converted(output_path)
       persist_conversion(output_path)
       enqueue_image_compression
-    rescue MediaService::Error, StorageService::Error
+    rescue *RETRYABLE_ERRORS
       raise
     rescue StandardError => error
       mark_failed!(error)

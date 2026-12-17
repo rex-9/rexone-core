@@ -9,9 +9,11 @@ class V1::Client::LogsController < V1::ApplicationController
     log_client = find_or_initialize_log
 
     if log_client.persisted?
-      # Increment occurrence count and update timestamp
+      was_resolved = log_client.resolved?
+      log_client.unresolve! if was_resolved
       log_client.increment!(:occurrence_count)
       log_client.touch(:last_occurred_at)
+      NotificationService::Center.client_error_alert(log_client) if was_resolved
 
       render_json_response(
         status_code: 200,
@@ -34,6 +36,7 @@ class V1::Client::LogsController < V1::ApplicationController
       log_client.method ||= request.method
 
       if log_client.save
+        NotificationService::Center.client_error_alert(log_client)
         render_json_response(
           status_code: 201,
           message: log_message(MessageService::Log::CREATED),

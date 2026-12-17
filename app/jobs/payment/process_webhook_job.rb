@@ -12,21 +12,29 @@ class Payment::ProcessWebhookJob < ApplicationJob
     duration: 15.minutes
   )
 
+  TRANSIENT_PROVIDER_ERRORS = [
+    Stripe::APIConnectionError,
+    Stripe::RateLimitError,
+    Stripe::APIError,
+    Net::OpenTimeout,
+    Net::ReadTimeout,
+    Timeout::Error
+  ].freeze
+
+  TRANSIENT_DB_ERRORS = [
+    ActiveRecord::Deadlocked,
+    ActiveRecord::ConnectionTimeoutError
+  ].freeze
+
   # Temporary Stripe/network failures should be retried automatically.
-  retry_on Stripe::APIConnectionError,
-           Stripe::RateLimitError,
-           Stripe::APIError,
-           Net::OpenTimeout,
-           Net::ReadTimeout,
-           Timeout::Error,
-           wait: :polynomially_longer,
-           attempts: 10
+  retry_on(*TRANSIENT_PROVIDER_ERRORS, wait: :polynomially_longer, attempts: 10) do |job, error|
+    job.send(:mark_retry_exhausted!, error)
+  end
 
   # Temporary database contention should also be retried.
-  retry_on ActiveRecord::Deadlocked,
-           ActiveRecord::ConnectionTimeoutError,
-           wait: :polynomially_longer,
-           attempts: 5
+  retry_on(*TRANSIENT_DB_ERRORS, wait: :polynomially_longer, attempts: 5) do |job, error|
+    job.send(:mark_retry_exhausted!, error)
+  end
 
   def perform(webhook_event_id)
     webhook_event = Payment::WebhookEvent.find(webhook_event_id)
@@ -44,13 +52,20 @@ class Payment::ProcessWebhookJob < ApplicationJob
     Payment::Providers::Client.process_webhook(webhook_event.payload)
 
     webhook_event.mark_as_processed!
-
+  rescue *TRANSIENT_PROVIDER_ERRORS, *TRANSIENT_DB_ERRORS
+    raise
   rescue StandardError => error
     mark_webhook_as_failed(webhook_event, error)
     raise
   end
 
   private
+
+  def mark_retry_exhausted!(error)
+    Rails.error.report(error)
+    webhook_event = Payment::WebhookEvent.find_by(id: arguments.first)
+    mark_webhook_as_failed(webhook_event, error)
+  end
 
   def mark_webhook_as_failed(webhook_event, error)
     return unless webhook_event.present?

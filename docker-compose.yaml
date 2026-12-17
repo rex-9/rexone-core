@@ -114,7 +114,7 @@ services:
       S3_FOLDER_PREFIX: ${S3_FOLDER_PREFIX:-prod}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY}
       S3_SECRET_KEY: ${S3_SECRET_KEY}
-    command: ["./bin/jobs", "-c", "config/queue.media.yml"]
+    command: ["./bin/jobs", "-c", "config/queue.media.yml", "--skip-recurring"]
     healthcheck:
       test: ["CMD-SHELL", "tr '\\0' ' ' < /proc/1/cmdline | grep -q 'bin/jobs'"]
       interval: 30s

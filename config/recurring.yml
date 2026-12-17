@@ -19,7 +19,7 @@ production:
 
   # CLEAN FAILED JOBS - Weekly on Sunday at 3am (1 month retention)
   clear_solid_queue_failed_jobs:
-    command: "SolidQueue::Job.where('finished_at IS NOT NULL AND finished_at < ?', 1.month.ago).delete_all"
+    command: "SolidQueue::FailedExecution.where('created_at < ?', 1.month.ago).discard_all_in_batches"
     schedule: at 3am every Sunday
 
   # ===== RAILS PULSE MAINTENANCE =====
@@ -89,7 +89,7 @@ development:
     schedule: every hour at minute 12
 
   clear_solid_queue_failed_jobs:
-    command: "SolidQueue::Job.where('finished_at IS NOT NULL AND finished_at < ?', 1.month.ago).delete_all"
+    command: "SolidQueue::FailedExecution.where('created_at < ?', 1.month.ago).discard_all_in_batches"
     schedule: at 3am every Sunday
 
   # ===== RAILS PULSE MAINTENANCE =====

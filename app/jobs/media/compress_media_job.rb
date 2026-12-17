@@ -11,8 +11,14 @@ module Media
       duration: 30.minutes
     )
 
-    retry_on MediaService::Error, StorageService::Error,
-             wait: :polynomially_longer, attempts: 3 do |job, error|
+    RETRYABLE_ERRORS = [
+      MediaService::Error,
+      StorageService::Error,
+      ActiveRecord::Deadlocked,
+      ActiveRecord::ConnectionTimeoutError
+    ].freeze
+
+    retry_on(*RETRYABLE_ERRORS, wait: :polynomially_longer, attempts: 3) do |job, error|
       job.send(:mark_retry_exhausted!, error)
     end
     discard_on ActiveRecord::RecordNotFound
@@ -20,7 +26,8 @@ module Media
     def perform(asset_id:, operation: OPERATION_COMPRESS, notification_user_id: nil, operation_id: nil)
       @asset = Asset.find(asset_id)
       @operation = operation
-      @notification_user_id = notification_user_id.presence || @asset.created_by_id.presence || @asset.updated_by_id.presence
+      @explicit_notification_user_id = notification_user_id.presence
+      @notification_user_id = @explicit_notification_user_id || @asset.created_by_id.presence || @asset.updated_by_id.presence
       @operation_id = operation_id.presence || "#{NotificationConstants::OperationType::ASSET_COMPRESSION}:#{@asset.id}:#{job_id}"
 
       case operation
@@ -29,7 +36,7 @@ module Media
       else
         raise ArgumentError, "Unsupported media operation: #{operation}"
       end
-    rescue MediaService::Error, StorageService::Error => e
+    rescue *RETRYABLE_ERRORS => e
       Rails.logger.warn("#{LOG_PREFIX} Retriable failure for asset #{asset_id}: #{e.message}")
       raise
     rescue StandardError => e
@@ -46,7 +53,7 @@ module Media
       return unless @asset.compressible?
 
       @asset.mark_processing!
-      broadcast_status_change(MediaConstants::Status::PROCESSING)
+      broadcast_status_change(MediaConstants::Status::PROCESSING) if executions <= 1
 
       input_path = download_from_storage
       original_bytes = File.size(input_path)
@@ -100,14 +107,16 @@ module Media
       @asset = Asset.find_by(id: arguments[:asset_id])
       return unless @asset
 
-      @notification_user_id = arguments[:notification_user_id].presence || @asset.created_by_id.presence || @asset.updated_by_id.presence
+      @explicit_notification_user_id = arguments[:notification_user_id].presence
+      @notification_user_id = @explicit_notification_user_id || @asset.created_by_id.presence || @asset.updated_by_id.presence
       @operation_id = arguments[:operation_id].presence || "#{NotificationConstants::OperationType::ASSET_COMPRESSION}:#{@asset.id}:#{job_id}"
       mark_failed!(error)
     end
 
     def mark_failed!(error)
       @asset&.mark_failed! if @asset&.persisted?
-      broadcast_status_change(MediaConstants::Status::FAILED)
+      Rails.error.report(error)
+      broadcast_status_change(MediaConstants::Status::FAILED) if @explicit_notification_user_id.present?
       Rails.logger.error("#{LOG_PREFIX} Failed for asset #{@asset&.id}: #{error.message}")
     end
 

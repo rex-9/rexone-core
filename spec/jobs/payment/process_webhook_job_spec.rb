@@ -26,6 +26,15 @@ RSpec.describe Payment::ProcessWebhookJob, type: :job do
     expect(event.reload).to have_attributes(status: "failed", attempt_count: 1, last_error: "processor failed")
   end
 
+  it "retries transient provider errors without marking webhook failed on intermediate attempts" do
+    event = create(:payment_webhook_event)
+    allow(Payment::Providers::Client).to receive(:process_webhook).and_raise(Stripe::APIConnectionError, "network blip")
+
+    described_class.perform_now(event.id)
+
+    expect(event.reload.status).to eq("processing")
+  end
+
   it "reraises a missing persisted event" do
     expect { described_class.perform_now(SecureRandom.uuid) }.to raise_error(ActiveRecord::RecordNotFound)
   end

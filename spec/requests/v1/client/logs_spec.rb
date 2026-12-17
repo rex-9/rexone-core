@@ -149,6 +149,50 @@ RSpec.describe "V1 Client Logs API", type: :request do
       expect(response).to have_http_status(:ok)
       expect(log.reload.occurrence_count).to eq(2)
     end
+
+    it "alerts Discord via NotificationService::Center on new error logs and resolved recurrences only" do
+      allow(NotificationService::Center).to receive(:client_error_alert)
+
+      post "/v1/client/logs",
+           params: {
+             log: {
+               message: "Fresh mobile crash",
+               severity: "error",
+               platform: "ios",
+               environment: "production"
+             }
+           }
+
+      expect(response).to have_http_status(:created)
+      created_log = Client::Log.find(response_data["id"])
+      expect(NotificationService::Center).to have_received(:client_error_alert).with(created_log).once
+
+      post "/v1/client/logs",
+           params: {
+             log: {
+               message: "Fresh mobile crash",
+               severity: "error",
+               platform: "ios",
+               environment: "production"
+             }
+           }
+      expect(response).to have_http_status(:ok)
+      expect(NotificationService::Center).to have_received(:client_error_alert).once
+
+      created_log.resolve!(resolved_by: user)
+      post "/v1/client/logs",
+           params: {
+             log: {
+               message: "Fresh mobile crash",
+               severity: "error",
+               platform: "ios",
+               environment: "production"
+             }
+           }
+      expect(response).to have_http_status(:ok)
+      expect(created_log.reload.resolved?).to be false
+      expect(NotificationService::Center).to have_received(:client_error_alert).twice
+    end
   end
 
   describe "GET /v1/client/logs" do

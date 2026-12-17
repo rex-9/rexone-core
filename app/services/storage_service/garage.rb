@@ -84,7 +84,7 @@ module StorageService
         original_filename: original_filename,
         resource_type: options[:resource_type] || "auto"
       }
-    rescue Aws::S3::Errors::ServiceError => e
+    rescue Aws::S3::Errors::ServiceError, Seahorse::Client::NetworkingError, Timeout::Error, Errno::ECONNRESET => e
       Rails.logger.error("#{LOG_PREFIX} Upload Error: #{e.message}")
       raise UploadError, e.message
     ensure
@@ -95,7 +95,7 @@ module StorageService
       key = apply_prefix(identifier)
       @client.delete_object(bucket: @bucket, key: key)
       true
-    rescue Aws::S3::Errors::ServiceError => e
+    rescue Aws::S3::Errors::ServiceError, Seahorse::Client::NetworkingError, Timeout::Error, Errno::ECONNRESET => e
       Rails.logger.error("#{LOG_PREFIX} Delete Error: #{e.message}")
       raise DeleteError, e.message
     end
@@ -149,7 +149,7 @@ module StorageService
         format: File.extname(target_destination).delete(".").downcase.presence || "unknown",
         resource_type: options[:resource_type] || "auto"
       }
-    rescue Aws::S3::Errors::ServiceError => e
+    rescue Aws::S3::Errors::ServiceError, Seahorse::Client::NetworkingError, Timeout::Error, Errno::ECONNRESET => e
       Rails.logger.error("#{LOG_PREFIX} Copy Error: #{e.message}")
       raise UploadError, e.message
     end
@@ -216,7 +216,7 @@ module StorageService
         expiry: Time.now + expiry,
         signature: nil
       }
-    rescue Aws::S3::Errors::ServiceError => e
+    rescue Aws::S3::Errors::ServiceError, Seahorse::Client::NetworkingError, Timeout::Error, Errno::ECONNRESET => e
       Rails.logger.error("#{LOG_PREFIX} Signed URL Error: #{e.message}")
       raise Error, e.message
     end
@@ -319,7 +319,7 @@ module StorageService
         parts: parts,
         expires_at: expires_at
       }
-    rescue Aws::S3::Errors::ServiceError => e
+    rescue Aws::S3::Errors::ServiceError, Seahorse::Client::NetworkingError, Timeout::Error, Errno::ECONNRESET => e
       Rails.logger.error("#{LOG_PREFIX} Init direct upload error: #{e.message}")
       raise UploadError, e.message
     end
@@ -368,7 +368,7 @@ module StorageService
       end
 
       { parts: parts, expires_at: expires_at }
-    rescue Aws::S3::Errors::ServiceError => e
+    rescue Aws::S3::Errors::ServiceError, Seahorse::Client::NetworkingError, Timeout::Error, Errno::ECONNRESET => e
       Rails.logger.error("#{LOG_PREFIX} Presign upload parts error: #{e.message}")
       raise UploadError, e.message
     end
@@ -400,7 +400,7 @@ module StorageService
         bytes: head.content_length.to_i,
         etag: head.etag
       }
-    rescue Aws::S3::Errors::ServiceError => e
+    rescue Aws::S3::Errors::ServiceError, Seahorse::Client::NetworkingError, Timeout::Error, Errno::ECONNRESET => e
       Rails.logger.error("#{LOG_PREFIX} Complete direct upload error: #{e.message}")
       raise UploadError, e.message
     end
@@ -411,7 +411,7 @@ module StorageService
       key = apply_prefix(storage_key)
       @client.abort_multipart_upload(bucket: @bucket, key: key, upload_id: upload_id)
       true
-    rescue Aws::S3::Errors::ServiceError => e
+    rescue Aws::S3::Errors::ServiceError, Seahorse::Client::NetworkingError, Timeout::Error, Errno::ECONNRESET => e
       return true if e.class.name.end_with?("NoSuchUpload")
 
       Rails.logger.error("#{LOG_PREFIX} Abort multipart upload error: #{e.message}")
@@ -435,7 +435,7 @@ module StorageService
         }
       )
       true
-    rescue Aws::S3::Errors::ServiceError => e
+    rescue Aws::S3::Errors::ServiceError, Seahorse::Client::NetworkingError, Timeout::Error, Errno::ECONNRESET => e
       Rails.logger.error("#{LOG_PREFIX} Configure bucket CORS error: #{e.message}")
       raise Error, e.message
     end
@@ -449,7 +449,7 @@ module StorageService
         response = @client.get_object(bucket: @bucket, key: key)
         response.body.read
       end
-    rescue Aws::S3::Errors::ServiceError => e
+    rescue Aws::S3::Errors::ServiceError, Seahorse::Client::NetworkingError, Timeout::Error, Errno::ECONNRESET => e
       Rails.logger.error("#{LOG_PREFIX} Download Error: #{e.message}")
       raise Error, e.message
     end
