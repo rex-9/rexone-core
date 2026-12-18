@@ -191,7 +191,7 @@ Here is the unvarnished, brutal truth of what actually happens over the subseque
 │                                                                                        │
 │  Week 2:  Wire your business logic to existing, fully-tested controllers.              │
 │                                                                                        │
-│  Week 3:  Run 1,785+ passing automated tests. Deploy staging. Ship to production.      │
+│  Week 3:  Run 2,000+ passing automated tests. Deploy staging. Ship to production.      │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 Result: 8 to 11 months of soul-crushing plumbing deleted. You launch in weeks.
 ```
@@ -396,7 +396,7 @@ Just deliberate engineering, tested boundaries, and a foundation built to remain
 | | Automated Log Rotation & VPS Cleanup Scripts | ✅ | N/A | N/A | [Maintenance](docs/MAINTENANCE.md) |
 | **🛡️ Quality, Security & Law** | Strict Constitutional Law (`LAW.md` Zero-Shim Discipline) | ✅ | ✅ | ✅ | [Constitutional Law](LAW.md) |
 | | Operational AI Governance (`AGENTS.md`) | ✅ | ✅ | ✅ | [Agent Governance](AGENTS.md) |
-| | 1,785+ Automated Tests (RSpec + Vitest + Flutter) | ✅ | ✅ | ✅ | [Quality Toolchain](docs/FOUNDATION.md#quality-toolchain) |
+| | 2,000+ Automated Tests (RSpec + Vitest + Playwright + Flutter) | ✅ | ✅ | ✅ | [Quality Toolchain](docs/FOUNDATION.md#quality-toolchain) |
 | | Security Boot Guard & Zero-Trust CORS | ✅ | N/A | N/A | [Security Architecture](docs/SECURITY.md) |
 | | Pre-Commit Secret Scanning & Key Entropy Checks | ✅ | ✅ | ✅ | [Security Architecture](docs/SECURITY.md) |
 | | Strict UTC Transport & Client Local Formatting (Law U10) | ✅ | ✅ | ✅ | [Constitutional Law](LAW.md) |

@@ -51,7 +51,7 @@ Teams routinely burn $150,000–$300,000 in runway reinventing password resets, 
 
 ### The RexOne Difference: Day-One Production Reality
 RexOne delivers this entire tri-platform foundation on **Day One**:
-- **1,785+ Automated Tests** (1,071 RSpec + 372 Vitest + 342 Flutter) guaranteeing unbreakable architectural integrity.
+- **2,000+ Automated Tests** (1,195 RSpec + 428 Vitest + 21 Playwright E2E + 377 Flutter) guaranteeing unbreakable architectural integrity.
 - **Strict Constitutional Law (`LAW.md`)** enforcing pure parameter contracts, plain English, and zero dead code.
 - **Self-Hostable & Free**: PostgreSQL 18, self-hosted Garage S3, native Solid Queue. Zero vendor hostage bills.
 
@@ -1167,7 +1167,7 @@ RexOne treats the three repositories as one ecosystem but tests them in their na
   <img src="./images/walkthrough/quality/q01-tests.png" alt="Q01 - Unified Ecosystem Test Suite & Quality Verification Matrix" width="100%">
 </p>
 
-The automated test matrix validates contract integrity and end-to-end functionality across all layers: **842 passing RSpec examples** in Core Backend spanning 106 spec files, **142 passing Playwright and Vitest tests** in Web Frontend with 0 memory leaks, and **48 passing GetX/Patrol unit and widget tests** in Mobile Native.
+The automated test matrix validates contract integrity and end-to-end functionality across all layers: **1,195 passing RSpec examples** in Core Backend spanning 138 spec files, **449 passing Vitest and Playwright E2E tests** in Web Frontend (428 Vitest across 54 files + 21 Playwright across 6 files) with 0 memory leaks, and **377 passing unit, widget, and integration tests** in Mobile Native.
 
 ---
 
