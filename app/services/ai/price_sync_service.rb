@@ -14,6 +14,27 @@ module Ai
         sync_with_report![:synced_count]
       end
 
+      # Inserts missing verified baseline rates without overwriting synced or admin-edited rows.
+      def seed_baseline_prices!
+        created = 0
+        AiConstants::Pricing::BASELINE_RATES.each do |provider, models|
+          models.each do |model, rates|
+            next if Ai::Price.with_discarded.exists?(provider: provider, model: model)
+
+            Ai::Price.create!(
+              provider: provider,
+              model: model,
+              currency: AiConstants::Pricing::DEFAULT_CURRENCY,
+              input_cost_per_million: rates[:input],
+              cached_cost_per_million: rates[:cached],
+              output_cost_per_million: rates[:output]
+            )
+            created += 1
+          end
+        end
+        created
+      end
+
       def sync_with_report!
         started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         registry_url = AiConstants::Pricing.registry_url
@@ -92,6 +113,7 @@ module Ai
 
         divisor = AiConstants::Pricing::PER_MILLION.to_d
         precision = AiConstants::Pricing::DECIMAL_PRECISION
+        selected_entries = {}
 
         data.each do |model_key, info|
           next unless info.is_a?(Hash)
@@ -99,9 +121,15 @@ module Ai
           provider = (info[AiConstants::Pricing::RegistryKeys::PROVIDER] || "").downcase
           next unless tracked_providers.include?(provider)
 
-          input_cost = (info[AiConstants::Pricing::RegistryKeys::INPUT_COST].to_d * divisor).round(precision)
+          raw_input = info[AiConstants::Pricing::RegistryKeys::INPUT_COST]
+          input_cost = (raw_input.to_d * divisor).round(precision)
+          if input_cost.zero? && info[AiConstants::Pricing::RegistryKeys::AUDIO_INPUT_COST].present?
+            input_cost = (info[AiConstants::Pricing::RegistryKeys::AUDIO_INPUT_COST].to_d * divisor).round(precision)
+          end
+
+          has_explicit_cached = !info[AiConstants::Pricing::RegistryKeys::CACHED_INPUT_COST].nil?
           cached_cost =
-            if info[AiConstants::Pricing::RegistryKeys::CACHED_INPUT_COST]
+            if has_explicit_cached
               (info[AiConstants::Pricing::RegistryKeys::CACHED_INPUT_COST].to_d * divisor).round(precision)
             else
               (input_cost * AiConstants::Pricing::DEFAULT_CACHE_DISCOUNT_RATIO.to_d).round(precision)
@@ -119,16 +147,35 @@ module Ai
             next
           end
 
-          price = Ai::Price.with_discarded.find_or_initialize_by(provider: provider, model: clean_model)
+          canonical_key = "#{provider}/#{clean_model}"
+          candidate = {
+            provider: provider,
+            model: clean_model,
+            input_cost: input_cost,
+            cached_cost: cached_cost,
+            output_cost: output_cost,
+            has_explicit_cached: has_explicit_cached,
+            is_canonical_key: model_key == canonical_key
+          }
+
+          pair = [ provider, clean_model ]
+          existing = selected_entries[pair]
+          if existing.nil? || better_registry_entry?(candidate, existing)
+            selected_entries[pair] = candidate
+          end
+        end
+
+        selected_entries.each_value do |entry|
+          price = Ai::Price.with_discarded.find_or_initialize_by(provider: entry[:provider], model: entry[:model])
           was_new = price.new_record?
           was_discarded = price.discarded?
 
-          price.input_cost_per_million = input_cost
-          price.cached_cost_per_million = cached_cost
-          price.output_cost_per_million = output_cost
+          price.input_cost_per_million = entry[:input_cost]
+          price.cached_cost_per_million = entry[:cached_cost]
+          price.output_cost_per_million = entry[:output_cost]
           price.currency = AiConstants::Pricing::DEFAULT_CURRENCY
 
-          stats = by_provider[provider]
+          stats = by_provider[entry[:provider]]
           stats[:total] += 1
 
           if was_new
@@ -159,6 +206,13 @@ module Ai
           skipped_count: skipped,
           by_provider: by_provider
         }
+      end
+
+      def better_registry_entry?(candidate, existing)
+        return true if candidate[:has_explicit_cached] && !existing[:has_explicit_cached]
+        return false if !candidate[:has_explicit_cached] && existing[:has_explicit_cached]
+
+        candidate[:is_canonical_key] && !existing[:is_canonical_key]
       end
 
       def active_profile_snapshot

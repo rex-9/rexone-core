@@ -45,6 +45,8 @@ puts "🌱 Seeding AI profiles..."
 Ai::ProfileService.create_defaults!
 puts "✅ #{Ai::Profile.count} AI profiles ready"
 
+puts "🌱 Seeding baseline AI model prices..."
+Ai::PriceSyncService.seed_baseline_prices!
 puts "🌱 Syncing live AI pricing registry..."
 Ai::PriceSyncService.sync!
 puts "✅ #{Ai::Price.count} AI model prices ready"

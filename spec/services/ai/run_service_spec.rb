@@ -100,6 +100,88 @@ RSpec.describe Ai::RunService do
     end
   end
 
+  describe "usage normalization" do
+    it "handles Anthropic cache read/creation without double subtraction" do
+      profile.update!(provider: AiConstants::Provider::ANTHROPIC, model: "claude-sonnet-4-6")
+      allow(Ai::Providers::Client).to receive(:chat).and_return(
+        {
+          "choices" => [ { "message" => { "content" => "Done." } } ],
+          "usage" => {
+            "input_tokens" => 20_000,
+            "cache_read_input_tokens" => 50_000,
+            "cache_creation_input_tokens" => 30_000,
+            "output_tokens" => 10_000
+          }
+        }
+      )
+
+      described_class.execute_chat(
+        user: user,
+        feature: AiConstants::RunFeature::CHAT,
+        profile_key: profile.key,
+        messages: [ { role: "user", content: "Summarize" } ]
+      )
+
+      run = Ai::Run.last
+      expect(run.prompt_tokens).to eq(100_000)
+      expect(run.completion_tokens).to eq(10_000)
+      expect(run.metadata.cached_tokens).to eq(50_000)
+      expect(run.cost).to be_within(0.000001).of(0.3375)
+    end
+
+    it "counts Gemini native thoughtsTokenCount and OpenAI reasoning_tokens" do
+      profile.update!(provider: AiConstants::Provider::GEMINI, model: "gemini-3.8-flash")
+      allow(Ai::Providers::Client).to receive(:chat).and_return(
+        {
+          "choices" => [ { "message" => { "content" => "Thoughtful." } } ],
+          "usage" => {
+            "promptTokenCount" => 10_000,
+            "candidatesTokenCount" => 1_000,
+            "thoughtsTokenCount" => 500
+          }
+        }
+      )
+
+      described_class.execute_chat(
+        user: user,
+        feature: AiConstants::RunFeature::CHAT,
+        profile_key: profile.key,
+        messages: [ { role: "user", content: "Think" } ]
+      )
+
+      run = Ai::Run.last
+      expect(run.completion_tokens).to eq(1_500)
+      expect(run.total_tokens).to eq(11_500)
+      expect(run.cost).to be_within(0.000001).of(0.013125)
+    end
+
+    it "captures DeepSeek top-level prompt_cache_hit_tokens" do
+      profile.update!(provider: AiConstants::Provider::DEEPSEEK, model: "deepseek-v4-flash")
+      allow(Ai::Providers::Client).to receive(:chat).and_return(
+        {
+          "choices" => [ { "message" => { "content" => "Cached answer." } } ],
+          "usage" => {
+            "prompt_tokens" => 100_000,
+            "prompt_cache_hit_tokens" => 80_000,
+            "completion_tokens" => 10_000,
+            "total_tokens" => 110_000
+          }
+        }
+      )
+
+      described_class.execute_chat(
+        user: user,
+        feature: AiConstants::RunFeature::CHAT,
+        profile_key: profile.key,
+        messages: [ { role: "user", content: "Cache test" } ]
+      )
+
+      run = Ai::Run.last
+      expect(run.metadata.cached_tokens).to eq(80_000)
+      expect(run.cost).to be_within(0.000001).of(0.01848)
+    end
+  end
+
   describe ".list" do
     it "filters runs by feature, status, and user" do
       run1 = create(:ai_run, user: user, feature: AiConstants::RunFeature::CHAT, status: AiConstants::RunStatus::COMPLETED)

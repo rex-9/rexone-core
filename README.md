@@ -258,7 +258,7 @@ Server frameworks on the frontend create clumsy UX; client languages on the back
 
 The foundation is designed to **bend around the product**, never to make the product kneel before the framework.
 
-Instead of hardcoding a rigid SaaS "Teams" hierarchy into domains where it doesn't belong (which is painful to dismantle if the product is an educational platform, clinic, or marketplace), RexOne provides rock-solid IAM primitives (roles, permissions, and 23 canonical resources), leaving domain hierarchy entirely to the business.
+Instead of hardcoding a rigid SaaS "Teams" hierarchy into domains where it doesn't belong (which is painful to dismantle if the product is an educational platform, clinic, or marketplace), RexOne provides rock-solid IAM primitives (roles, permissions, and 26 canonical resources), leaving domain hierarchy entirely to the business.
 
 RexOne Core brings startup speed with battle-tested discipline - and zero final-hour whispers of _“we should probably build that before launch.”_
 
@@ -314,7 +314,7 @@ Just deliberate engineering, tested boundaries, and a foundation built to remain
 | Architectural Pillar | Flagship Capabilities | Differentiator vs Traditional Stacks |
 | :--- | :--- | :--- |
 | 🔐 **Identity & Security** | Devise + JWT, 6-digit passcode auth, Google SSO, single-session lock, self-account deletion | Complete zero-trust lifecycle; zero vendor lock-in to Auth0 or Clerk ($$$). |
-| 🛡️ **IAM & Access Control** | Granular RBAC, 96+ system permissions across 23 resources, declarative `user.can?`, frontend `<AccessGate>` | Eliminates clumsy hardcoded roles; scales seamlessly from simple app to enterprise IAM. |
+| 🛡️ **IAM & Access Control** | Granular RBAC, 104 system permissions across 26 resources, declarative `user.can?`, frontend `<AccessGate>` | Eliminates clumsy hardcoded roles; scales seamlessly from simple app to enterprise IAM. |
 | 💳 **Universal Commerce** | Stripe checkout & billing, Google Play / Apple IAP contracts, discount coupons, referral ledger, durable access entitlements | Multi-provider architecture; entitlement engine divorces billing vendor from access rights. |
 | ⚡ **Hybrid Queues (Solid Queue)** | Rails 8 Fiber isolation (50 I/O workers) + isolated OS threads for media & cron, zero Redis dependency | Blazing fast concurrency on PostgreSQL; zero extra server RAM or external Redis costs. |
 | 📦 **S3 Storage & Media Engine** | Self-hosted Garage S3, async libvips image optimization, FFmpeg video transcoding, SRT subtitles, signed URLs | 100% self-hosted object storage with zero egress fees; dedicated media container prevents CPU lockup. |
@@ -335,8 +335,8 @@ Just deliberate engineering, tested boundaries, and a foundation built to remain
 | | Brute-Force Password Retry Cooldown | ✅ | ✅ | ✅ | [Authentication & Security](docs/FOUNDATION.md#authentication-and-security) |
 | | 6-Digit Password Reset Lifecycle | ✅ | ✅ | ✅ | [Authentication & Security](docs/FOUNDATION.md#authentication-and-security) |
 | | Self-Service Account & Data Deletion (GDPR/Apple) | ✅ | ✅ | ✅ | [Authentication & Security](docs/FOUNDATION.md#authentication-and-security) |
-| **🛡️ Access Control & IAM** | Hierarchical Roles & 96+ System Permissions | ✅ | ✅ | ✅ | [IAM & Access Control](docs/FOUNDATION.md#iam-and-access-control) |
-| | 23 Canonical Domain Resources | ✅ | ✅ | ✅ | [IAM & Access Control](docs/FOUNDATION.md#iam-and-access-control) |
+| **🛡️ Access Control & IAM** | Hierarchical Roles & 104 System Permissions | ✅ | ✅ | ✅ | [IAM & Access Control](docs/FOUNDATION.md#iam-and-access-control) |
+| | 26 Canonical Domain Resources | ✅ | ✅ | ✅ | [IAM & Access Control](docs/FOUNDATION.md#iam-and-access-control) |
 | | Declarative `user.can?(action, resource)` Engine | ✅ | ✅ | ✅ | [IAM & Access Control](docs/FOUNDATION.md#iam-and-access-control) |
 | | UI Access Gates (`<AccessGate>` / `AppAccessGate`) | N/A | ✅ | ✅ | [IAM & Access Control](docs/FOUNDATION.md#iam-and-access-control) |
 | | Client Admin IAM Manager (Roles & Permission Toggles) | ✅ | ✅ | N/A | [IAM & Access Control](docs/FOUNDATION.md#iam-and-access-control) |
@@ -556,7 +556,8 @@ The production image is multi-stage, runs as an unprivileged non-root user, prec
 
 - **Zero-Trust Boot Guard**: Refuses to boot if production keys (`RAILS_SECRET_KEY_BASE`, `PG_PASSWORD`, `S3_ADMIN_TOKEN`) match placeholders.
 - **Workstation & Prod VPS Health Doctor**: Run `./scripts/doctor.sh` on macOS, Linux/WSL, or Windows Git Bash (`sh scripts/doctor.sh`) to automatically run Local Dev checks on developer machines and Production VPS checks on headless Linux/Coolify servers (optional flags: `--ai` for AI-ready Markdown, `--json` for structured JSON, `--fast` for instant checks, `--dev`/`--prod` to override). Inspects CPU/RAM/swap, cloud-sync traps, Docker/JVM contention, rebuildable caches, and Before/During/After workflow practices without reading secrets or mutating files.
-- **Automated VPS, IAM & AI Pricing Maintenance**: Includes [`./scripts/vps_cleanup.sh`](scripts/vps_cleanup.sh) for recurring Coolify image pruning and builder cache recycling, [`./scripts/sync_iam_permissions.sh`](scripts/sync_iam_permissions.sh) for non-destructive IAM permission catalog and system role synchronization whenever new models/resources are introduced, and [`./scripts/sync_ai_prices.sh`](scripts/sync_ai_prices.sh) for transparent upstream AI pricing syncs with per-provider breakdown and active-profile rate auditing.
+- **Automated VPS, IAM & AI Pricing Maintenance**: Includes [`./scripts/vps_cleanup.sh`](scripts/vps_cleanup.sh) for recurring Coolify image pruning and builder cache recycling, [`./scripts/sync_iam_permissions.sh`](scripts/sync_iam_permissions.sh) for non-destructive IAM permission catalog and system role synchronization whenever new models/resources are introduced, and [`./scripts/sync_ai_prices.sh`](scripts/sync_ai_prices.sh) for transparent upstream AI pricing syncs (deduplicating bare/prefixed LiteLLM keys and falling back to audio input rates) with per-provider breakdown and active-profile rate auditing.
+- **Unified AI Cost Normalization & Baseline Rates**: `Ai::RunService` normalizes OpenAI, DeepSeek, Gemini (OpenAI-compatible and native `usageMetadata` including `thoughtsTokenCount`), and Anthropic (cache read/creation without double-subtraction) usage payloads. `Ai::CostCalculator` handles Anthropic 1.25x cache-creation pricing, verified `AiConstants::Pricing::BASELINE_RATES` offline fallbacks (while respecting admin-discarded prices), `calculate_transcription`, and Azure TTS character pricing. Default models: `gemini-3.8-flash` and `claude-sonnet-4-6`.
 
 For the complete production deployment playbook, see **[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)**.
 

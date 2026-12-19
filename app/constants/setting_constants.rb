@@ -312,7 +312,7 @@ module SettingConstants
       label: "Google Gemini Default Model",
       description: "Default Gemini model identifier used when no profile override is specified.",
       value_type: ValueType::STRING,
-      default_value: "gemini-3.5-flash",
+      default_value: "gemini-3.8-flash",
       required: true
     },
     {
@@ -348,7 +348,7 @@ module SettingConstants
       label: "Anthropic Default Model",
       description: "Default Anthropic model identifier used when no profile override is specified.",
       value_type: ValueType::STRING,
-      default_value: "claude-3-5-sonnet-latest",
+      default_value: "claude-sonnet-4-6",
       required: true
     },
 

@@ -97,23 +97,21 @@ module Ai
       end
 
       def complete_run!(run, result, latency_ms)
-        usage = result[AiConstants::UsageKeys::USAGE] || {}
+        normalized = extract_usage(result[AiConstants::UsageKeys::USAGE])
         choice = result.dig(AiConstants::ResponseKeys::CHOICES, 0) || {}
         message_obj = choice[AiConstants::ResponseKeys::MESSAGE] || {}
         output = message_obj[AiConstants::ResponseKeys::CONTENT].to_s
-        prompt_tokens = usage[AiConstants::UsageKeys::PROMPT_TOKENS].to_i
-        completion_tokens = usage[AiConstants::UsageKeys::COMPLETION_TOKENS].to_i
-        cached_tokens = extract_cached_tokens(usage)
 
         cost = Ai::CostCalculator.calculate(
           provider: run.provider,
           model: run.model,
-          prompt_tokens: prompt_tokens,
-          completion_tokens: completion_tokens,
-          cached_tokens: cached_tokens
+          prompt_tokens: normalized[:prompt_tokens],
+          completion_tokens: normalized[:completion_tokens],
+          cached_tokens: normalized[:cached_tokens],
+          cache_creation_tokens: normalized[:cache_creation_tokens]
         )
 
-        run.metadata.cached_tokens = cached_tokens if cached_tokens.positive?
+        run.metadata.cached_tokens = normalized[:cached_tokens] if normalized[:cached_tokens].positive?
         if result.is_a?(Hash)
           run.metadata.http_status = result[:http_status] if result[:http_status].present?
           run.metadata.provider_error = result[:raw_error].to_s.truncate(500) if result[:raw_error].present?
@@ -121,9 +119,9 @@ module Ai
         run.update!(
           status: AiConstants::RunStatus::COMPLETED,
           output_chars: output.length,
-          prompt_tokens: prompt_tokens,
-          completion_tokens: completion_tokens,
-          total_tokens: usage[AiConstants::UsageKeys::TOTAL_TOKENS] || (prompt_tokens + completion_tokens),
+          prompt_tokens: normalized[:prompt_tokens],
+          completion_tokens: normalized[:completion_tokens],
+          total_tokens: normalized[:total_tokens],
           cost: cost,
           latency_ms: latency_ms,
           error: nil
@@ -131,24 +129,22 @@ module Ai
       end
 
       def fail_run!(run, error, latency_ms, result = nil)
-        usage = result ? (result[AiConstants::UsageKeys::USAGE] || {}) : {}
-        prompt_tokens = usage[AiConstants::UsageKeys::PROMPT_TOKENS].to_i
-        completion_tokens = usage[AiConstants::UsageKeys::COMPLETION_TOKENS].to_i
-        cached_tokens = extract_cached_tokens(usage)
+        normalized = extract_usage(result ? result[AiConstants::UsageKeys::USAGE] : nil)
 
-        cost = if prompt_tokens.positive? || completion_tokens.positive?
+        cost = if normalized[:prompt_tokens].positive? || normalized[:completion_tokens].positive?
           Ai::CostCalculator.calculate(
             provider: run.provider,
             model: run.model,
-            prompt_tokens: prompt_tokens,
-            completion_tokens: completion_tokens,
-            cached_tokens: cached_tokens
+            prompt_tokens: normalized[:prompt_tokens],
+            completion_tokens: normalized[:completion_tokens],
+            cached_tokens: normalized[:cached_tokens],
+            cache_creation_tokens: normalized[:cache_creation_tokens]
           )
         else
           0.0
         end
 
-        run.metadata.cached_tokens = cached_tokens if cached_tokens.positive?
+        run.metadata.cached_tokens = normalized[:cached_tokens] if normalized[:cached_tokens].positive?
         if result.is_a?(Hash)
           run.metadata.http_status = result[:http_status] if result[:http_status].present?
           run.metadata.provider_error = result[:raw_error].to_s.truncate(500) if result[:raw_error].present?
@@ -156,9 +152,9 @@ module Ai
         run.update!(
           status: AiConstants::RunStatus::FAILED,
           output_chars: 0,
-          prompt_tokens: prompt_tokens,
-          completion_tokens: completion_tokens,
-          total_tokens: usage[AiConstants::UsageKeys::TOTAL_TOKENS] || (prompt_tokens + completion_tokens),
+          prompt_tokens: normalized[:prompt_tokens],
+          completion_tokens: normalized[:completion_tokens],
+          total_tokens: normalized[:total_tokens],
           cost: cost,
           latency_ms: latency_ms,
           error: error
@@ -206,12 +202,68 @@ module Ai
         end
       end
 
+      def extract_usage(usage)
+        empty = { prompt_tokens: 0, completion_tokens: 0, cached_tokens: 0, cache_creation_tokens: 0, total_tokens: 0 }
+        return empty unless usage.is_a?(Hash)
+
+        # Native Gemini usageMetadata format (camelCase).
+        if usage.key?(AiConstants::UsageKeys::PROMPT_TOKEN_COUNT) || usage.key?(AiConstants::UsageKeys::CANDIDATES_TOKEN_COUNT)
+          prompt = usage[AiConstants::UsageKeys::PROMPT_TOKEN_COUNT].to_i
+          candidates = usage[AiConstants::UsageKeys::CANDIDATES_TOKEN_COUNT].to_i
+          thoughts = usage[AiConstants::UsageKeys::THOUGHTS_TOKEN_COUNT].to_i
+          completion = candidates + thoughts
+          cached = usage[AiConstants::UsageKeys::CACHED_CONTENT_TOKEN_COUNT_CAMEL].to_i
+          total = usage[AiConstants::UsageKeys::TOTAL_TOKEN_COUNT].to_i
+          total = prompt + completion if total <= 0
+          return { prompt_tokens: prompt, completion_tokens: completion, cached_tokens: cached, cache_creation_tokens: 0, total_tokens: total }
+        end
+
+        # Native Anthropic usage format: input_tokens excludes cache read and cache creation tokens.
+        if usage.key?(AiConstants::UsageKeys::INPUT_TOKENS) && !usage.key?(AiConstants::UsageKeys::PROMPT_TOKENS)
+          cache_read = usage[AiConstants::UsageKeys::CACHE_READ_INPUT_TOKENS].to_i
+          cache_creation = usage[AiConstants::UsageKeys::CACHE_CREATION_INPUT_TOKENS].to_i
+          prompt = usage[AiConstants::UsageKeys::INPUT_TOKENS].to_i + cache_read + cache_creation
+          completion = usage[AiConstants::UsageKeys::OUTPUT_TOKENS].to_i
+          return {
+            prompt_tokens: prompt,
+            completion_tokens: completion,
+            cached_tokens: cache_read,
+            cache_creation_tokens: cache_creation,
+            total_tokens: prompt + completion
+          }
+        end
+
+        # OpenAI-compatible format (OpenAI, DeepSeek, Gemini OpenAI-compat).
+        prompt = usage[AiConstants::UsageKeys::PROMPT_TOKENS].to_i
+        completion = usage[AiConstants::UsageKeys::COMPLETION_TOKENS].to_i
+        cached = extract_cached_tokens(usage).to_i
+        cache_creation = usage[AiConstants::UsageKeys::CACHE_CREATION_INPUT_TOKENS].to_i
+        reasoning = usage.dig(AiConstants::UsageKeys::COMPLETION_TOKENS_DETAILS, AiConstants::UsageKeys::REASONING_TOKENS).to_i
+        reported_total = usage[AiConstants::UsageKeys::TOTAL_TOKENS].to_i
+
+        # Only add reasoning_tokens if total_tokens confirms they were excluded from completion_tokens.
+        if reasoning.positive? && reported_total == (prompt + completion + reasoning)
+          completion += reasoning
+        end
+
+        total = reported_total.positive? ? reported_total : (prompt + completion)
+        {
+          prompt_tokens: prompt,
+          completion_tokens: completion,
+          cached_tokens: cached,
+          cache_creation_tokens: cache_creation,
+          total_tokens: total
+        }
+      end
+
       def extract_cached_tokens(usage)
         return 0 unless usage.is_a?(Hash)
 
         usage.dig(AiConstants::UsageKeys::PROMPT_TOKENS_DETAILS, AiConstants::UsageKeys::CACHED_TOKENS) ||
+          usage[AiConstants::UsageKeys::PROMPT_CACHE_HIT_TOKENS] ||
           usage[AiConstants::UsageKeys::CACHE_READ_INPUT_TOKENS] ||
           usage.dig(AiConstants::UsageKeys::USAGE_METADATA, AiConstants::UsageKeys::CACHED_CONTENT_TOKEN_COUNT) ||
+          usage[AiConstants::UsageKeys::CACHED_CONTENT_TOKEN_COUNT_CAMEL] ||
           usage[AiConstants::UsageKeys::CACHED_TOKENS] ||
           0
       end

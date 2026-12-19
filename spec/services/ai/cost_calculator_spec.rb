@@ -331,6 +331,28 @@ RSpec.describe Ai::CostCalculator do
         expect(cost).to eq(0.74)
       end
 
+      it "calculates cache creation tokens at 1.25x input rate for Anthropic" do
+        cost = described_class.calculate(
+          provider: "anthropic",
+          model: "claude-3-5-sonnet",
+          prompt_tokens: 100_000,
+          completion_tokens: 10_000,
+          cached_tokens: 50_000,
+          cache_creation_tokens: 30_000
+        )
+        expect(cost).to eq(0.3375)
+      end
+
+      it "falls back to verified baseline rates when no DB row exists" do
+        cost = described_class.calculate(
+          provider: "gemini",
+          model: "gemini-3.8-flash",
+          prompt_tokens: 100_000,
+          completion_tokens: 10_000
+        )
+        expect(cost).to eq(0.1125)
+      end
+
       it "ignores soft-deleted (discarded) price records and returns 0.0" do
         custom_price.update!(discarded_at: Time.current)
 
@@ -341,6 +363,17 @@ RSpec.describe Ai::CostCalculator do
           completion_tokens: 10_000
         )
         expect(cost).to eq(0.0)
+      end
+    end
+
+    describe ".calculate_transcription and .calculate_tts" do
+      it "prices audio duration for Gemini and Azure STT and characters for Azure TTS" do
+        stub_const("AppConfig::AZURE_STT_USD_PER_MINUTE", "0.016667")
+        stub_const("AppConfig::AZURE_TTS_USD_PER_MILLION_CHARS", "15.0")
+
+        expect(described_class.calculate_transcription(provider: "gemini", model: "gemini-3.5-transcribe-live", audio_seconds: 120.0)).to eq(0.018)
+        expect(described_class.calculate_transcription(provider: "azure", model: "azure-speech", audio_seconds: 60.0)).to eq(0.016667)
+        expect(described_class.calculate_tts(provider: "azure", characters: 2_000)).to eq(0.03)
       end
     end
   end
