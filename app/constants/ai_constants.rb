@@ -56,6 +56,7 @@ module AiConstants
         gemini-3.5-flash-lite
         gemini-3.6-flash
         gemini-3.8-flash
+        gemini-4-hydrogen
       ].freeze,
       DEEPSEEK => %w[
         deepseek-chat
@@ -318,22 +319,22 @@ module AiConstants
         name:                 "Chat".freeze,
         temperature:          TEMPERATURE,
         max_output_tokens:    MAX_OUTPUT_TOKENS,
-        context_max_tokens:   CONTEXT_MAX_TOKENS,
+        context_max_tokens:   16_000,
         history_max_messages: HISTORY_MAX_MESSAGES,
         system_prompt:        nil
       }.freeze,
       ProfileKey::SUMMARIZE => {
         name:                 "Summarize".freeze,
         temperature:          0.5,
-        max_output_tokens:    500,
-        context_max_tokens:   MAX_OUTPUT_TOKENS,
+        max_output_tokens:    4_000,
+        context_max_tokens:   16_000,
         history_max_messages: 1,
         system_prompt:        "Summarize the following text concisely.".freeze
       }.freeze,
       ProfileKey::TRANSLATE => {
         name:                 "Translate".freeze,
         temperature:          0.3,
-        max_output_tokens:    1000,
+        max_output_tokens:    2_500,
         context_max_tokens:   MAX_OUTPUT_TOKENS,
         history_max_messages: 1,
         system_prompt:        "Translate the following text to %{language}. Return only the translation.".freeze
@@ -341,7 +342,7 @@ module AiConstants
       ProfileKey::ANALYZE => {
         name:                 "Analyze".freeze,
         temperature:          0.3,
-        max_output_tokens:    500,
+        max_output_tokens:    2_000,
         context_max_tokens:   MAX_OUTPUT_TOKENS,
         history_max_messages: 1,
         system_prompt:        "Analyze the following text and provide concise insights.".freeze

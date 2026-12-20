@@ -197,6 +197,83 @@ module Ai
         AiConstants::ProfileKey::ALL.each { |key| create_default!(key) }
       end
 
+      def sync_defaults!(provider: AiConstants::Provider.default_provider, model: nil)
+        target_provider = provider.to_s.downcase
+        target_model = model.presence ||
+          AiConstants::Provider.config_for(target_provider)&.dig(:model) ||
+          SettingService.get(SettingConstants::Keys::AI_GEMINI_MODEL)
+
+        created_count = 0
+        updated_count = 0
+        unchanged_count = 0
+        restored_count = 0
+        profiles = []
+
+        DEFAULTS.each do |key, attributes|
+          profile = Ai::Profile.with_discarded.find_or_initialize_by(key: key)
+          was_new = profile.new_record?
+          was_discarded = profile.discarded?
+
+          if was_new
+            profile.assign_attributes(
+              attributes.merge(
+                provider: target_provider,
+                model: target_model,
+                enabled: true,
+                timeout_seconds: AiConstants::Defaults::TIMEOUT_SECONDS
+              )
+            )
+          else
+            profile.assign_attributes(
+              provider: target_provider,
+              model: target_model,
+              max_output_tokens: attributes[:max_output_tokens],
+              context_max_tokens: attributes[:context_max_tokens],
+              enabled: true
+            )
+          end
+
+          changed = profile.changed?
+          profile.undiscard! if was_discarded
+          profile.save! if was_new || changed
+
+          status = if was_new
+            created_count += 1
+            "CREATED"
+          elsif was_discarded
+            restored_count += 1
+            updated_count += 1 if changed
+            "RESTORED"
+          elsif changed
+            updated_count += 1
+            "UPDATED"
+          else
+            unchanged_count += 1
+            "UNCHANGED"
+          end
+
+          profiles << {
+            key: profile.key,
+            provider: profile.provider,
+            model: profile.model,
+            max_output_tokens: profile.max_output_tokens,
+            context_max_tokens: profile.context_max_tokens,
+            enabled: profile.enabled?,
+            status: status
+          }
+        end
+
+        {
+          provider: target_provider,
+          model: target_model,
+          created_count: created_count,
+          updated_count: updated_count,
+          unchanged_count: unchanged_count,
+          restored_count: restored_count,
+          profiles: profiles
+        }
+      end
+
       def prompt_for(profile, **values)
         prompt = profile.system_prompt.to_s
         return nil if prompt.blank?

@@ -315,7 +315,7 @@ module SettingConstants
       label: "Google Gemini Default Model",
       description: "Default Gemini model identifier used when no profile override is specified.",
       value_type: ValueType::STRING,
-      default_value: "gemini-3.8-flash",
+      default_value: "gemini-4-hydrogen",
       required: true
     },
     {
