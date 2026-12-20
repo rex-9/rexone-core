@@ -3,6 +3,12 @@
 module Ai
   module Providers
     class Gemini < Base
+      def self.native_base_url
+        url = SettingService.get(SettingConstants::Keys::AI_GEMINI_BASE_URL).to_s.strip.chomp("/")
+        url = "https://generativelanguage.googleapis.com" if url.blank?
+        url.sub(%r{/v1beta/openai\z|/openai\z}i, "")
+      end
+
       protected
 
       def provider_name

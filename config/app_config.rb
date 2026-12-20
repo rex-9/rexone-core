@@ -145,11 +145,9 @@ module AppConfig
   ANTHROPIC_API_KEY           = env_or.call("ANTHROPIC_API_KEY", "")
 
   # ----------------------------------------------------------------------------
-  # 🎙️ Speech Services (API Key only; endpoints, region & voice in settings)
+  # 🎙️ Speech Services (API Key only; endpoints, region, voice & rates in settings)
   # ----------------------------------------------------------------------------
   AZURE_SPEECH_KEY            = env_or.call("AZURE_SPEECH_KEY", "")
-  AZURE_STT_USD_PER_MINUTE    = env_or.call("AZURE_STT_USD_PER_MINUTE", "0.016667")
-  AZURE_TTS_USD_PER_MILLION_CHARS = env_or.call("AZURE_TTS_USD_PER_MILLION_CHARS", "15.0")
 
   # ----------------------------------------------------------------------------
   # 📊 Telemetry & Observability (Store URLs in settings)

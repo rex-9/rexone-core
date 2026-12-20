@@ -76,9 +76,12 @@ module SettingConstants
     SPEECH_SERVICE_BASE_URL  = "speech.service_base_url".freeze
     SPEECH_TTS_ENDPOINT_PATH = "speech.tts_endpoint_path".freeze
     SPEECH_STT_ENDPOINT_PATH = "speech.stt_endpoint_path".freeze
-    SPEECH_AZURE_REGION      = "speech.azure_region".freeze
-    SPEECH_AZURE_LANGUAGE    = "speech.azure_language".freeze
-    SPEECH_AZURE_VOICE       = "speech.azure_voice".freeze
+    SPEECH_AZURE_REGION                    = "speech.azure_region".freeze
+    SPEECH_AZURE_LANGUAGE                  = "speech.azure_language".freeze
+    SPEECH_AZURE_VOICE                     = "speech.azure_voice".freeze
+    SPEECH_GEMINI_LIVE_AUDIO_USD_PER_MINUTE = "speech.gemini_live_audio_usd_per_minute".freeze
+    SPEECH_AZURE_STT_USD_PER_MINUTE        = "speech.azure_stt_usd_per_minute".freeze
+    SPEECH_AZURE_TTS_USD_PER_MILLION_CHARS = "speech.azure_tts_usd_per_million_chars".freeze
 
     # Media
     MEDIA_MAX_VIDEO_SIZE_MB      = "media.max_video_size_mb".freeze
@@ -406,6 +409,36 @@ module SettingConstants
       default_value: "en-US-AvaNeural",
       required: true
     },
+    {
+      key: Keys::SPEECH_GEMINI_LIVE_AUDIO_USD_PER_MINUTE,
+      category: Category::SPEECH,
+      label: "Gemini Live Audio Rate (USD / min)",
+      description: "Blended USD per minute cost for Gemini Live audio transcription when token usage is not returned.",
+      value_type: ValueType::DECIMAL,
+      default_value: "0.009",
+      required: true,
+      min: 0
+    },
+    {
+      key: Keys::SPEECH_AZURE_STT_USD_PER_MINUTE,
+      category: Category::SPEECH,
+      label: "Azure STT Rate (USD / min)",
+      description: "USD per minute billing rate for Azure Speech-to-Text sessions.",
+      value_type: ValueType::DECIMAL,
+      default_value: "0.016667",
+      required: true,
+      min: 0
+    },
+    {
+      key: Keys::SPEECH_AZURE_TTS_USD_PER_MILLION_CHARS,
+      category: Category::SPEECH,
+      label: "Azure Neural TTS Rate (USD / 1M chars)",
+      description: "USD per 1 million characters billing rate for Azure Neural Text-to-Speech synthesis.",
+      value_type: ValueType::DECIMAL,
+      default_value: "15.0",
+      required: true,
+      min: 0
+    },
 
     # Media (23)
     {
@@ -708,7 +741,13 @@ module SettingConstants
       category: Category::SPEECH,
       label: "Azure Speech",
       env_keys: %w[AZURE_SPEECH_KEY],
-      setting_keys: [ Keys::SPEECH_AZURE_REGION, Keys::SPEECH_AZURE_LANGUAGE, Keys::SPEECH_AZURE_VOICE ]
+      setting_keys: [
+        Keys::SPEECH_AZURE_REGION,
+        Keys::SPEECH_AZURE_LANGUAGE,
+        Keys::SPEECH_AZURE_VOICE,
+        Keys::SPEECH_AZURE_STT_USD_PER_MINUTE,
+        Keys::SPEECH_AZURE_TTS_USD_PER_MILLION_CHARS
+      ]
     }
   ].map { |entry|
     {

@@ -368,8 +368,9 @@ RSpec.describe Ai::CostCalculator do
 
     describe ".calculate_transcription and .calculate_tts" do
       it "prices audio duration for Gemini and Azure STT and characters for Azure TTS" do
-        stub_const("AppConfig::AZURE_STT_USD_PER_MINUTE", "0.016667")
-        stub_const("AppConfig::AZURE_TTS_USD_PER_MILLION_CHARS", "15.0")
+        allow(SettingService).to receive(:get).and_call_original
+        allow(SettingService).to receive(:get).with(SettingConstants::Keys::SPEECH_AZURE_STT_USD_PER_MINUTE).and_return(0.016667)
+        allow(SettingService).to receive(:get).with(SettingConstants::Keys::SPEECH_AZURE_TTS_USD_PER_MILLION_CHARS).and_return(15.0)
 
         expect(described_class.calculate_transcription(provider: "gemini", model: "gemini-3.5-transcribe-live", audio_seconds: 120.0)).to eq(0.018)
         expect(described_class.calculate_transcription(provider: "azure", model: "azure-speech", audio_seconds: 60.0)).to eq(0.016667)

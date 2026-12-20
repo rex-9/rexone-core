@@ -56,7 +56,7 @@ module Ai
         return 0.0 if count <= 0
 
         if provider.to_s.downcase == "azure"
-          rate_per_million = AppConfig::AZURE_TTS_USD_PER_MILLION_CHARS.to_d
+          rate_per_million = SettingService.get(SettingConstants::Keys::SPEECH_AZURE_TTS_USD_PER_MILLION_CHARS).to_d
           return ((count.to_d * rate_per_million) / AiConstants::Pricing::PER_MILLION.to_d)
             .round(AiConstants::Pricing::DECIMAL_PRECISION)
             .to_f
@@ -102,9 +102,9 @@ module Ai
         clean_model = model.sub(%r{^[^/]+/}, "")
         case provider
         when AiConstants::Provider::GEMINI
-          AiConstants::Pricing::AUDIO_USD_PER_MINUTE[clean_model] || BigDecimal("0.009")
+          AiConstants::Pricing::AUDIO_USD_PER_MINUTE[clean_model] || SettingService.get(SettingConstants::Keys::SPEECH_GEMINI_LIVE_AUDIO_USD_PER_MINUTE).to_d
         when "azure"
-          AppConfig::AZURE_STT_USD_PER_MINUTE.to_d
+          SettingService.get(SettingConstants::Keys::SPEECH_AZURE_STT_USD_PER_MINUTE).to_d
         else
           BigDecimal("0")
         end
