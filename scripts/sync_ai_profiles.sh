@@ -1,7 +1,7 @@
 #!/bin/sh
 # scripts/sync_ai_profiles.sh
 # Synchronize default AI settings, baseline pricing, and all system AI profiles
-# to the active Gemini baseline model (gemini-4-hydrogen) with safe token budgets.
+# to the active Gemini baseline model (gemini-3.8-flash) with safe token budgets.
 # Usage:
 #   sh scripts/sync_ai_profiles.sh          # Auto-detect container vs local dev Docker
 #   sh scripts/sync_ai_profiles.sh --local  # Force direct `bundle exec rails runner`
@@ -17,7 +17,7 @@ if [ "${1:-}" = "--local" ]; then
   MODE="local"
 elif [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
   echo "Usage: ./scripts/sync_ai_profiles.sh [--local]"
-  echo "  Syncs default AI settings, baseline pricing, and all system AI profiles to gemini-4-hydrogen."
+  echo "  Syncs default AI settings, baseline pricing, and all system AI profiles to the configured ai.gemini_model default (gemini-3.8-flash)."
   exit 0
 fi
 
@@ -25,7 +25,7 @@ RUNNER_SCRIPT=$(cat <<'RUBY'
 SettingService.sync_defaults!
 
 gemini_setting = Setting.find_by(key: SettingConstants::Keys::AI_GEMINI_MODEL)
-if gemini_setting && gemini_setting.value != "gemini-4-hydrogen"
+if gemini_setting && gemini_setting.value != gemini_setting.default_value
   SettingService.reset!(gemini_setting)
 end
 

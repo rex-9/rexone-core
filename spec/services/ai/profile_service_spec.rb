@@ -120,44 +120,44 @@ RSpec.describe Ai::ProfileService do
   end
 
   describe ".sync_defaults!" do
-    it "creates all 4 system profiles on gemini-4-hydrogen with safe token budgets and is idempotent" do
-      report = described_class.sync_defaults!(provider: "gemini", model: "gemini-4-hydrogen")
+    it "creates all 4 system profiles on gemini-3.8-flash with safe token budgets and is idempotent" do
+      report = described_class.sync_defaults!(provider: "gemini", model: "gemini-3.8-flash")
 
       expect(report[:provider]).to eq("gemini")
-      expect(report[:model]).to eq("gemini-4-hydrogen")
+      expect(report[:model]).to eq("gemini-3.8-flash")
       expect(report[:created_count]).to eq(4)
       expect(report[:profiles].size).to eq(4)
 
       expect(Ai::Profile.find_by!(key: "chat")).to have_attributes(
         provider: "gemini",
-        model: "gemini-4-hydrogen",
+        model: "gemini-3.8-flash",
         max_output_tokens: 10_000,
         context_max_tokens: 16_000,
         enabled: true
       )
       expect(Ai::Profile.find_by!(key: "summarize")).to have_attributes(
         provider: "gemini",
-        model: "gemini-4-hydrogen",
+        model: "gemini-3.8-flash",
         max_output_tokens: 4_000,
         context_max_tokens: 16_000,
         enabled: true
       )
       expect(Ai::Profile.find_by!(key: "translate")).to have_attributes(
         provider: "gemini",
-        model: "gemini-4-hydrogen",
+        model: "gemini-3.8-flash",
         max_output_tokens: 2_500,
         context_max_tokens: 10_000,
         enabled: true
       )
       expect(Ai::Profile.find_by!(key: "analyze")).to have_attributes(
         provider: "gemini",
-        model: "gemini-4-hydrogen",
+        model: "gemini-3.8-flash",
         max_output_tokens: 2_000,
         context_max_tokens: 10_000,
         enabled: true
       )
 
-      repeat = described_class.sync_defaults!(provider: "gemini", model: "gemini-4-hydrogen")
+      repeat = described_class.sync_defaults!(provider: "gemini", model: "gemini-3.8-flash")
       expect(repeat[:created_count]).to eq(0)
       expect(repeat[:updated_count]).to eq(0)
       expect(repeat[:unchanged_count]).to eq(4)
@@ -185,13 +185,13 @@ RSpec.describe Ai::ProfileService do
       )
       summarize.discard!
 
-      report = described_class.sync_defaults!(provider: "gemini", model: "gemini-4-hydrogen")
+      report = described_class.sync_defaults!(provider: "gemini", model: "gemini-3.8-flash")
 
       expect(report[:restored_count]).to eq(1)
       expect(chat.reload).to have_attributes(
         name: "Custom Chat Name",
         provider: "gemini",
-        model: "gemini-4-hydrogen",
+        model: "gemini-3.8-flash",
         temperature: 0.4,
         max_output_tokens: 10_000,
         context_max_tokens: 16_000,
@@ -201,7 +201,7 @@ RSpec.describe Ai::ProfileService do
       expect(summarize.reload).to have_attributes(
         discarded_at: nil,
         provider: "gemini",
-        model: "gemini-4-hydrogen",
+        model: "gemini-3.8-flash",
         max_output_tokens: 4_000,
         context_max_tokens: 16_000,
         enabled: true
