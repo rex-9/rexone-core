@@ -338,6 +338,7 @@ RSpec.describe NotificationService::Center do
       notification = user.user_notifications.last
       expect(notification.metadata.type).to eq(NotificationConstants::NotificationType::SIGN_IN_ALERT)
       expect(notification.metadata.time).to be_present
+      expect(notification.link).to be_nil
     end
   end
 end

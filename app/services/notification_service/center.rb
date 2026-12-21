@@ -407,7 +407,7 @@ module NotificationService
         message = template ? template.render_text(template.in_app_body, user: user, context: context) : notification_message(MessageService::Notification::SIGN_IN_ALERT_BODY, name: user_name)
         push_title = template ? template.render_text(template.push_title.presence || template.in_app_title, user: user, context: context) : title
         push_body = template ? template.render_text(template.push_body.presence || template.in_app_body, user: user, context: context) : message
-        link = template_link(template, NotificationConstants::Link::PROFILE)
+        link = template&.link.presence
 
         notify(
           user_id: user&.id,
