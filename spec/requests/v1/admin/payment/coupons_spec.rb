@@ -19,6 +19,7 @@ RSpec.describe "Admin payment coupons", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response_data.first.dig("attributes", "id")).to eq(coupon.id)
+      expect(response_meta.dig("config", "batch_coupon_limit")).to be_an(Integer).and be > 0
     end
 
     it "filters discarded coupons" do

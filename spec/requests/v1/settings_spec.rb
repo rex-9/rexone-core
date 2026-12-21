@@ -17,6 +17,10 @@ RSpec.describe "V1 Public Settings API", type: :request do
         "media.max_image_size_mb" => 10
       )
       expect(response_data).not_to have_key("email.brevo_base_url")
+      expect(response_meta.dig("media", "extensions", "image")).to eq(AssetConstants::AssetFormat::IMAGE_EXTENSIONS)
+      expect(response_meta.dig("media", "extensions", "audio")).to eq(AssetConstants::AssetFormat::AUDIO_EXTENSIONS)
+      expect(response_meta.dig("media", "extensions", "video")).to eq(AssetConstants::AssetFormat::VIDEO_EXTENSIONS)
+      expect(response_meta.dig("media", "extensions", "doc")).to eq(AssetConstants::AssetFormat::DOC_EXTENSIONS)
     end
   end
 end

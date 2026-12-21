@@ -21,6 +21,9 @@ RSpec.describe "V1 Admin Feedbacks API", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response_data.size).to eq(2)
       expect(response_meta.dig("pagination", "total_count")).to eq(3)
+      expect(response_meta.dig("config", "statuses")).to eq(FeedbackConstants::Status::ALL)
+      expect(response_meta.dig("config", "categories")).to eq(FeedbackConstants::Category::ALL)
+      expect(response_meta.dig("config", "priorities")).to eq(FeedbackConstants::Priority::ALL)
     end
 
     it "filters feedbacks by status and category" do

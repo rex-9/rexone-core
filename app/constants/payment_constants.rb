@@ -8,6 +8,19 @@ module PaymentConstants
     APP_STORE   = "app_store".freeze
     IN_APP      = [ GOOGLE_PLAY, APP_STORE ].freeze
     ALL         = [ STRIPE, GOOGLE_PLAY, APP_STORE ].freeze
+
+    LABELS = {
+      STRIPE      => "Stripe",
+      GOOGLE_PLAY => "Google Play",
+      APP_STORE   => "App Store"
+    }.freeze
+
+    def self.label(provider)
+      key = provider.to_s.strip.downcase
+      return nil if key.empty?
+
+      LABELS[key] || key.tr("_-", " ").split.map(&:capitalize).join(" ")
+    end
   end
 
   module StripeApi

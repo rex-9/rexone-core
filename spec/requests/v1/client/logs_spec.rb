@@ -205,6 +205,9 @@ RSpec.describe "V1 Client Logs API", type: :request do
       expect(response_data.size).to eq(2)
       expect(response_meta.dig("pagination", "limit")).to eq(2)
       expect(response_meta.dig("pagination", "total_count")).to eq(3)
+      expect(response_meta.dig("config", "severities")).to be_an(Array).and be_present
+      expect(response_meta.dig("config", "platforms")).to be_an(Array).and be_present
+      expect(response_meta.dig("config", "environments")).to be_an(Array).and be_present
     end
   end
 

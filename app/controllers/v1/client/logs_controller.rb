@@ -59,11 +59,19 @@ class V1::Client::LogsController < V1::ApplicationController
     logs = sort(logs, columns: SortConstants::Columns::CLIENT_LOG)
 
     pagy, records = pagy(logs)
+    serialized = Client::LogSerializer.collection_pagy(records, pagy)
 
     render_json_response(
       status_code: 200,
       message: log_message(MessageService::Log::FETCHED),
-      **Client::LogSerializer.collection_pagy(records, pagy)
+      data: serialized[:data],
+      meta: serialized[:meta].merge(
+        config: {
+          severities: LogConstants::Severity::ALL,
+          platforms: LogConstants::Platform::ALL,
+          environments: LogConstants::Environment::ALL
+        }
+      )
     )
   end
 

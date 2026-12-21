@@ -14,13 +14,15 @@ class V1::Admin::Payment::ProductsController < V1::ApplicationController
       sort(products, columns: SortConstants::Columns::PRODUCT)
     end
     pagy, records = pagy(products, limit: filters[:limit])
+    serialized = ::Payment::ProductSerializer.collection_pagy(records, pagy)
 
     render_json_response(
       status_code: 200,
       message: payment_message(
         discarded ? MessageService::Payment::DISCARDED_PRODUCTS_FETCHED : MessageService::Payment::PRODUCTS_FETCHED
       ),
-      **::Payment::ProductSerializer.collection_pagy(records, pagy)
+      data: serialized[:data],
+      meta: serialized[:meta].merge(config: product_config_meta)
     )
   end
 
@@ -29,7 +31,8 @@ class V1::Admin::Payment::ProductsController < V1::ApplicationController
     render_json_response(
       status_code: 200,
       message: payment_message(MessageService::Payment::PRODUCT_FETCHED),
-      data: ::Payment::ProductSerializer.record(@product)
+      data: ::Payment::ProductSerializer.record(@product),
+      meta: { config: product_config_meta }
     )
   end
 
@@ -158,6 +161,15 @@ class V1::Admin::Payment::ProductsController < V1::ApplicationController
       message: payment_message(message_key),
       error: error
     )
+  end
+
+  def product_config_meta
+    {
+      currencies: PaymentConstants::Currency::ALL,
+      intervals: PaymentConstants::BillingInterval::ALL,
+      stripe_minimum_amounts: PaymentConstants::StripeMinimumAmount::LIMITS,
+      stripe_default_minimum_amount: PaymentConstants::StripeMinimumAmount::DEFAULT
+    }
   end
 
   def payment_message(key, **options)

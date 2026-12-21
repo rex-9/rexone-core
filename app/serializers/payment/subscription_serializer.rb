@@ -29,6 +29,10 @@ class Payment::SubscriptionSerializer < ApplicationSerializer
   belongs_to :user, serializer: UserSerializer
   belongs_to :product, serializer: Payment::ProductSerializer
 
+  attribute :provider_label do |subscription|
+    PaymentConstants::Provider.label(subscription.provider)
+  end
+
   # Status helpers
   attribute :active do |subscription|
     subscription.active?

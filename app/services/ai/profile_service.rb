@@ -176,6 +176,8 @@ module Ai
             timeout_seconds: AiConstants::Defaults::TIMEOUT_SECONDS
           },
           features: AiConstants::RunFeature::ALL,
+          run_statuses: AiConstants::RunStatus::ALL,
+          profile_statuses: AiConstants::Filter::STATUS_ENABLED.keys,
           profile_key_presets: DEFAULTS.map { |key, cfg| { key: key, name: cfg[:name] } },
           providers: provider_items
         }

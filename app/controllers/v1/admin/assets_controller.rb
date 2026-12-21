@@ -19,13 +19,15 @@ class V1::Admin::AssetsController < V1::ApplicationController
       sort(assets, columns: SortConstants::Columns::ASSET)
     end
     pagy, records = pagy(:offset, assets, limit: filters[:limit])
+    serialized = AssetSerializer.collection_pagy(records, pagy)
 
     render_json_response(
       status_code: 200,
       message: admin_asset_message(
         discarded ? MessageService::Admin::Asset::DISCARDED_ASSETS_RETRIEVED : MessageService::Admin::Asset::ASSETS_RETRIEVED
       ),
-      **AssetSerializer.collection_pagy(records, pagy)
+      data: serialized[:data],
+      meta: serialized[:meta].merge(config: asset_config_meta)
     )
   end
 
@@ -37,7 +39,8 @@ class V1::Admin::AssetsController < V1::ApplicationController
     render_json_response(
       status_code: 200,
       message: admin_asset_message(MessageService::Admin::Asset::ASSET_RETRIEVED),
-      data: AssetSerializer.record(@asset)
+      data: AssetSerializer.record(@asset),
+      meta: { config: asset_config_meta }
     )
   end
 
@@ -655,5 +658,30 @@ class V1::Admin::AssetsController < V1::ApplicationController
   def file_processable?(file)
     ext = File.extname(filename_for(file)).delete(".").downcase
     MediaConstants::Processing::ALL_EXTENSIONS.include?(ext)
+  end
+
+  def asset_config_meta
+    {
+      types: AssetConstants::AssetType::ALL,
+      child_types: AssetConstants::AssetType::CHILD_TYPES,
+      image_types: AssetConstants::AssetType::IMAGE_TYPES,
+      formats: AssetConstants::AssetFormat::ALL,
+      statuses: MediaConstants::Status::ALL,
+      sources: [ AssetConstants::AssetSource::UPLOAD, AssetConstants::AssetSource::GOOGLE ],
+      extensions: {
+        image: AssetConstants::AssetFormat::IMAGE_EXTENSIONS,
+        audio: AssetConstants::AssetFormat::AUDIO_EXTENSIONS,
+        video: AssetConstants::AssetFormat::VIDEO_EXTENSIONS,
+        doc: AssetConstants::AssetFormat::DOC_EXTENSIONS,
+        zip: AssetConstants::AssetFormat::ZIP_EXTENSIONS,
+        subtitle: AssetConstants::AssetFormat::SUBTITLE_EXTENSIONS
+      },
+      max_size_mb: {
+        video: MediaConstants.max_video_size_mb,
+        audio: MediaConstants.max_audio_size_mb,
+        image: MediaConstants.max_image_size_mb,
+        other: MediaConstants.max_other_size_mb
+      }
+    }
   end
 end

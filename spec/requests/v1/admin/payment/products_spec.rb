@@ -21,6 +21,12 @@ RSpec.describe "V1 Admin Payment Products API", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response_data.size).to eq(3)
+      expect(response_meta["config"]).to include(
+        "currencies" => PaymentConstants::Currency::ALL,
+        "intervals" => PaymentConstants::BillingInterval::ALL,
+        "stripe_minimum_amounts" => PaymentConstants::StripeMinimumAmount::LIMITS,
+        "stripe_default_minimum_amount" => PaymentConstants::StripeMinimumAmount::DEFAULT
+      )
     end
 
     it "lists discarded products when discarded=true" do
@@ -44,6 +50,10 @@ RSpec.describe "V1 Admin Payment Products API", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response_data["id"]).to eq(product.id)
       expect(response_data["attributes"]["discarded_at"]).to be_nil
+      expect(response_meta["config"]).to include(
+        "stripe_minimum_amounts" => PaymentConstants::StripeMinimumAmount::LIMITS,
+        "stripe_default_minimum_amount" => PaymentConstants::StripeMinimumAmount::DEFAULT
+      )
     end
 
     it "shows a discarded product for inspection and restore" do

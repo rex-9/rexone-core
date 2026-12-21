@@ -21,6 +21,9 @@ RSpec.describe "V1 Admin Assets API", type: :request do
       expect(response).to have_http_status(:ok)
       expect(response_data.size).to eq(2)
       expect(response_meta.dig("pagination", "total_count")).to eq(3)
+      expect(response_meta.dig("config", "types")).to be_an(Array).and be_present
+      expect(response_meta.dig("config", "statuses")).to eq(MediaConstants::Status::ALL)
+      expect(response_meta.dig("config", "extensions", "video")).to include("mp4")
     end
 
     it "filters assets by status, type, and format" do

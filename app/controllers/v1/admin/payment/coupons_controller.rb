@@ -23,13 +23,19 @@ class V1::Admin::Payment::CouponsController < V1::ApplicationController
     end
 
     pagy, records = pagy(:offset, coupons, limit: filter_params[:limit])
+    serialized = ::Payment::CouponSerializer.collection_pagy(records, pagy)
 
     render_json_response(
       status_code: 200,
       message: payment_message(
         discarded ? MessageService::Payment::DISCARDED_COUPONS_FETCHED : MessageService::Payment::COUPONS_FETCHED
       ),
-      **::Payment::CouponSerializer.collection_pagy(records, pagy)
+      data: serialized[:data],
+      meta: serialized[:meta].merge(
+        config: {
+          batch_coupon_limit: SettingService.get(SettingConstants::Keys::PAYMENT_BATCH_COUPON_LIMIT).to_i
+        }
+      )
     )
   end
 

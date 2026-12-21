@@ -37,6 +37,7 @@ RSpec.describe "V1 Payment Subscriptions API", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response_data).to include("id" => subscription.id)
+      expect(response_data.dig("attributes", "provider_label")).to eq(PaymentConstants::Provider.label(subscription.provider))
     end
   end
 

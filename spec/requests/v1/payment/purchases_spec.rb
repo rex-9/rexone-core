@@ -35,6 +35,7 @@ RSpec.describe "V1 Payment Purchases API", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response_data).to include("id" => purchase.id)
+      expect(response_data.dig("attributes", "provider_label")).to eq(PaymentConstants::Provider.label(purchase.provider))
     end
   end
 

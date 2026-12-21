@@ -12,6 +12,10 @@ class Payment::PurchaseSerializer < ApplicationSerializer
   belongs_to :user, serializer: UserSerializer
   belongs_to :product, serializer: Payment::ProductSerializer, optional: true
 
+  attribute :provider_label do |purchase|
+    PaymentConstants::Provider.label(purchase.provider)
+  end
+
   # Formatted price
   attribute :price do |purchase|
     purchase.display_price

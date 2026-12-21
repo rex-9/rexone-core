@@ -11,7 +11,19 @@ class V1::SettingsController < V1::ApplicationController
     render_json_response(
       status_code: 200,
       message: MessageService::Setting.t(MessageService::Setting::FETCHED),
-      data: SettingService.public_map
+      data: SettingService.public_map,
+      meta: {
+        media: {
+          extensions: {
+            image: AssetConstants::AssetFormat::IMAGE_EXTENSIONS,
+            audio: AssetConstants::AssetFormat::AUDIO_EXTENSIONS,
+            video: AssetConstants::AssetFormat::VIDEO_EXTENSIONS,
+            doc: AssetConstants::AssetFormat::DOC_EXTENSIONS,
+            zip: AssetConstants::AssetFormat::ZIP_EXTENSIONS,
+            subtitle: AssetConstants::AssetFormat::SUBTITLE_EXTENSIONS
+          }
+        }
+      }
     )
   end
 end

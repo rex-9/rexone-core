@@ -12,11 +12,13 @@ class V1::Admin::FeedbacksController < V1::ApplicationController
 
     feedbacks = sort(feedbacks, columns: SortConstants::Columns::FEEDBACK)
     pagy, records = pagy(feedbacks, limit: filters[:limit])
+    serialized = FeedbackSerializer.collection_pagy(records, pagy)
 
     render_json_response(
       status_code: 200,
       message: feedback_message(MessageService::Feedback::FETCHED),
-      **FeedbackSerializer.collection_pagy(records, pagy)
+      data: serialized[:data],
+      meta: serialized[:meta].merge(config: feedback_config_meta)
     )
   end
 
@@ -27,7 +29,8 @@ class V1::Admin::FeedbacksController < V1::ApplicationController
     render_json_response(
       status_code: 200,
       message: feedback_message(MessageService::Feedback::FETCHED),
-      data: FeedbackSerializer.record(feedback)
+      data: FeedbackSerializer.record(feedback),
+      meta: { config: feedback_config_meta }
     )
   rescue ActiveRecord::RecordNotFound
     render_json_response(
@@ -83,6 +86,14 @@ class V1::Admin::FeedbacksController < V1::ApplicationController
 
   def filter_params
     params.permit(:status, :category, :priority, :platform, :user_id, :limit, :page)
+  end
+
+  def feedback_config_meta
+    {
+      statuses: FeedbackConstants::Status::ALL,
+      categories: FeedbackConstants::Category::ALL,
+      priorities: FeedbackConstants::Priority::ALL
+    }
   end
 
   def admin_feedback_params
