@@ -60,7 +60,8 @@ COPY . .
 RUN bundle exec bootsnap precompile app/ lib/
 
 # Precompile assets for production without requiring a live secret key
-RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
+RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile && \
+    mkdir -p db log storage tmp public/assets
 
 
 # ============================================================
@@ -69,19 +70,17 @@ RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
 
 FROM base
 
-# Copy built artifacts: gems, application
-COPY --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
-COPY --from=build /rails /rails
-
-# Run as non-root user
+# Run as non-root user (cached across app code edits)
 RUN groupadd --system --gid 1000 rails && \
     useradd rails \
       --uid 1000 \
       --gid 1000 \
       --create-home \
-      --shell /bin/bash && \
-    mkdir -p public/assets && \
-    chown -R rails:rails db log storage tmp public
+      --shell /bin/bash
+
+# Copy built artifacts: gems, application
+COPY --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
+COPY --from=build --chown=1000:1000 /rails /rails
 
 USER 1000:1000
 

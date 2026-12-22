@@ -9,6 +9,7 @@ x-logging: &default-logging
 
 services:
   api:
+    image: rexone-core:local
     build:
       context: .
       dockerfile: ${RAILS_DOCKERFILE:-Dockerfile}
@@ -48,9 +49,10 @@ services:
 
   # Solid Queue Default Worker
   waka:
-    build:
-      context: .
-      dockerfile: ${RAILS_DOCKERFILE:-Dockerfile}
+    image: rexone-core:local
+    pull_policy: never
+    depends_on:
+      - api
     restart: unless-stopped
     env_file:
       - .env
@@ -91,9 +93,10 @@ services:
 
   # Media Worker (FFmpeg video/image transcoding queue)
   media:
-    build:
-      context: .
-      dockerfile: ${RAILS_DOCKERFILE:-Dockerfile}
+    image: rexone-core:local
+    pull_policy: never
+    depends_on:
+      - api
     restart: unless-stopped
     env_file:
       - .env

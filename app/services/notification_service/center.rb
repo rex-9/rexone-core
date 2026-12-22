@@ -433,12 +433,18 @@ module NotificationService
       end
 
       def iam_updated(user)
+        title = notification_message(MessageService::Notification::IAM_UPDATED_TITLE)
+        body = notification_message(MessageService::Notification::IAM_UPDATED_BODY)
         notify(
           user_id: user.id,
-          title: notification_message(MessageService::Notification::IAM_UPDATED_TITLE),
-          message: notification_message(MessageService::Notification::IAM_UPDATED_BODY),
+          title: title,
+          message: body,
+          push_title: title,
+          push_body: body,
+          clients: NotificationConstants::Client::DEFAULT,
           data: { type: NotificationConstants::NotificationType::IAM_UPDATED },
-          send_socket: true
+          send_socket: true,
+          send_push: true
         )
       end
 

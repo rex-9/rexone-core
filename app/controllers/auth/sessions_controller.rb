@@ -172,7 +172,8 @@ class Auth::SessionsController < Devise::SessionsController
       return
     end
 
-    user = User.with_discarded.find_by(email: user_info["email"])
+    google_email = user_info["email"].to_s.strip.downcase
+    user = User.with_discarded.find_by(email: google_email)
 
     if user
       return if reject_discarded_account!(user)
@@ -201,8 +202,8 @@ class Auth::SessionsController < Devise::SessionsController
     challenge_token = SecureRandom.urlsafe_base64(32)
 
     challenge_payload = {
-      email: user_info["email"],
-      name: user_info["name"] || user&.name,
+      email: google_email,
+      name: sanitize_google_name(user_info["name"] || user&.name, google_email),
       picture: user_info["picture"]
     }
 
@@ -242,16 +243,18 @@ class Auth::SessionsController < Devise::SessionsController
       return
     end
 
-    user = User.with_discarded.find_or_initialize_by(email: challenge_data["email"])
+    challenge_email = challenge_data["email"].to_s.strip.downcase
+    challenge_name = sanitize_google_name(challenge_data["name"], challenge_email)
+    user = User.with_discarded.find_or_initialize_by(email: challenge_email)
     return if reject_discarded_account!(user)
 
-    sanitized_username = sanitize_email(challenge_data["email"])
+    sanitized_username = sanitize_email(challenge_email)
 
     if user.persisted?
       # User exists but was unconfirmed - update credentials, provider, and confirm
       user.assign_attributes(
         username: user.username.presence || sanitized_username,
-        name: challenge_data["name"].presence || user.name,
+        name: challenge_name.presence || user.name,
         password: password,
         password_confirmation: password,
         provider: AuthConstants::Provider::GOOGLE,
@@ -289,7 +292,7 @@ class Auth::SessionsController < Devise::SessionsController
     # New user - create them
     user.assign_attributes(
       username: sanitized_username,
-      name: challenge_data["name"],
+      name: challenge_name,
       password: password,
       password_confirmation: password,
       provider: AuthConstants::Provider::GOOGLE,
@@ -303,7 +306,7 @@ class Auth::SessionsController < Devise::SessionsController
       user_saved = user.save
     rescue ActiveRecord::RecordNotUnique
       created_user = false
-      user = User.with_discarded.find_by(email: challenge_data["email"])
+      user = User.with_discarded.find_by(email: challenge_email)
 
       unless user
         render_json_response(
@@ -318,7 +321,7 @@ class Auth::SessionsController < Devise::SessionsController
 
       user.assign_attributes(
         username: user.username.presence || sanitized_username,
-        name: challenge_data["name"].presence || user.name,
+        name: challenge_name.presence || user.name,
         password: password,
         password_confirmation: password,
         provider: AuthConstants::Provider::GOOGLE,
@@ -424,15 +427,30 @@ class Auth::SessionsController < Devise::SessionsController
     true
   end
 
+  def sanitize_google_name(raw_name, email)
+    cleaned = raw_name.to_s.gsub(/[<>:;?]/, "").squish.first(50)
+    return cleaned if cleaned.present?
+
+    fallback = email.to_s.split("@").first.to_s.gsub(/[^a-zA-Z0-9]+/, " ").squish.titleize.first(50)
+    fallback.presence || "User"
+  end
+
   # Helper method to sanitize email addresses from Google sign-in
   def sanitize_email(email)
-    local_part = email.split("@").first.downcase
-    sanitized_username = local_part.gsub(/[^a-z0-9_]/, "_")
-    if User.exists?(username: sanitized_username)
-      "#{sanitized_username}_#{format('%06d', SecureRandom.random_number(10**6))}"
-    else
-      sanitized_username
+    local_part = email.to_s.split("@").first.to_s.downcase
+    sanitized_username = local_part.gsub(/[^a-z0-9_]/, "_").squeeze("_").gsub(/\A_+|_+\z/, "").first(30)
+    sanitized_username = "user_#{sanitized_username}" if sanitized_username.length < 3
+    sanitized_username = sanitized_username.first(30)
+
+    return sanitized_username unless User.with_discarded.where("LOWER(username) = ?", sanitized_username).exists?
+
+    base = sanitized_username.first(23)
+    base = "user" if base.blank?
+    5.times do
+      candidate = "#{base}_#{format('%06d', SecureRandom.random_number(10**6))}"
+      return candidate unless User.with_discarded.where("LOWER(username) = ?", candidate).exists?
     end
+    "#{base}_#{SecureRandom.hex(3)}"
   end
 
   def save_google_profile_picture_if_missing(user, picture_url)
