@@ -1,0 +1,34 @@
+<%#
+# Navigation override
+#
+# Based on administrate/application/_navigation.html.erb with:
+# - a dynamic brand mark derived from AppConfig::APP_NAME at the top
+# - "Back to app" kept for quick access to the user-facing app
+%>
+
+<% brand_primary, brand_accent = AppConfig.brand_wordmark_parts %>
+<nav class="navigation">
+  <div class="navigation__brand"><%= brand_primary %><% if brand_accent.present? %><%= " " if AppConfig::APP_NAME.to_s.strip.include?(" ") %><span><%= brand_accent %></span><% end %></div>
+
+  <%= link_to(t("administrate.navigation.back_to_app"), root_url, class: "button button--alt button--nav") if defined?(root_url) %>
+
+  <% Administrate::Namespace.new(namespace).resources_with_index_route.each do |resource| %>
+    <%= link_to(
+      display_resource_name(resource),
+      resource_index_route(resource),
+      class: "navigation__link navigation__link--#{nav_link_state(resource)}"
+    ) if accessible_action?(model_from_resource(resource), :index) %>
+  <% end %>
+</nav>
+
+<style>
+  .navigation__brand {
+    display: block;
+    padding: 2px 4px 12px;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    color: var(--color-primary-light);
+  }
+  .navigation__brand span { color: var(--color-text); }
+</style>

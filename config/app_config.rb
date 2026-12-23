@@ -25,12 +25,25 @@ module AppConfig
   }
 
   # ----------------------------------------------------------------------------
+  # 🏷️ Canonical Brand Identity (2-Constant Single Source of Truth)
+  # ----------------------------------------------------------------------------
+  # Update ONLY these two defaults (or override APP_NAME / APP_SLUG via env) to
+  # rebrand all runtime copy, locales, emails, admin UI, user agents,
+  # deep-link schemes, and storage/database fallbacks across Core.
+  #
+  # - APP_NAME: Human-facing display brand name (e.g. "RexOne").
+  # - APP_SLUG: Technical lowercase slug (e.g. "rexone"). Keep unchanged on
+  #   display-only rebrands so live sessions, S3 buckets, deep links, and DBs stay intact.
+  APP_NAME                    = env_or.call("APP_NAME", "RexOne").freeze
+  APP_SLUG                    = env_or.call("APP_SLUG", "rexone").freeze
+
+  # ----------------------------------------------------------------------------
   # 🔐 Security, Identity & Cryptography
   # ----------------------------------------------------------------------------
   SECRET_KEY_BASE              = env_or.call("RAILS_SECRET_KEY_BASE") || env_or.call("SECRET_KEY_BASE") || "secret-key-base"
   SECRET_KEY_BASE_DUMMY       = !env_or.call("SECRET_KEY_BASE_DUMMY").nil?
   MASTER_KEY                  = env_or.call("RAILS_MASTER_KEY") || env_or.call("MASTER_KEY") || "master-key"
-  JWT_SECRET_KEY              = env_or.call("RAILS_JWT_SECRET_KEY", "rexone")
+  JWT_SECRET_KEY              = env_or.call("RAILS_JWT_SECRET_KEY", APP_SLUG)
   JWT_TOKEN                   = ->(user) { Warden::JWTAuth::UserEncoder.new.call(user, :user, nil).first }
 
   # ----------------------------------------------------------------------------
@@ -43,8 +56,9 @@ module AppConfig
   SERVER_BASE_URL             = env_or.call("RAILS_SERVER_BASE_URL", "http://localhost:3000")
   CLIENT_BASE_URL             = env_or.call("RAILS_CLIENT_BASE_URL", "http://localhost:4000")
   PRODUCT_DOMAIN              = env_or.call("PRODUCT_DOMAIN", nil)
-  APP_NAME                    = env_or.call("APP_NAME", "RexOne")
-  APP_DEEP_LINK_SCHEME        = env_or.call("APP_DEEP_LINK_SCHEME", "rexone").to_s.downcase
+  APP_DEEP_LINK_SCHEME        = env_or.call("APP_DEEP_LINK_SCHEME", APP_SLUG).to_s.downcase.freeze
+  CLIENT_URL_SCHEMES          = [ "http://", "https://", "mailto:", "tel:", "#{APP_DEEP_LINK_SCHEME}://" ].freeze
+  SERVER_URL_SCHEMES          = [ "http://", "https://", "mailto:", "tel:" ].freeze
   SERVER_TIMEZONE             = env_or.call("RAILS_TIMEZONE", "UTC").freeze
   CORS_ORIGINS                = env_or.call("CORS_ORIGINS", "").split(",").map(&:strip).reject(&:empty?).freeze
   CORS_ALLOW_LOCALHOST        = env_or.call("CORS_ALLOW_LOCALHOST") == "true"
@@ -56,7 +70,7 @@ module AppConfig
   RAILS_MAX_THREADS           = env_or.call("RAILS_MAX_THREADS", "7").to_i
   DB_POOL                     = env_or.call("DB_POOL", RAILS_MAX_THREADS.to_s).to_i
   DATABASE_URL                = env_or.call("RAILS_DATABASE_URL") || env_or.call("DATABASE_URL")
-  TEST_DATABASE_URL           = env_or.call("RAILS_TEST_DATABASE_URL") || DATABASE_URL&.sub(%r{/[^/]+\z}, "/rexone_core_test")
+  TEST_DATABASE_URL           = env_or.call("RAILS_TEST_DATABASE_URL") || DATABASE_URL&.sub(%r{/[^/]+\z}, "/#{APP_SLUG.tr('-', '_')}_core_test")
 
   # ----------------------------------------------------------------------------
   # ⚡ Solid Queue, Concurrency & Workers
@@ -84,7 +98,7 @@ module AppConfig
   STORAGE_PROVIDER            = env_or.call("STORAGE_PROVIDER", "garage")
 
   # Garage S3 Self-Hosted Storage
-  S3_BUCKET                   = env_or.call("S3_BUCKET", "rexone")
+  S3_BUCKET                   = env_or.call("S3_BUCKET", APP_SLUG)
   S3_ENDPOINT                 = env_or.call("S3_ENDPOINT", "http://garage:3100")
   S3_PUBLIC_ENDPOINT          = env_or.call("S3_PUBLIC_ENDPOINT", "http://localhost:3100")
   S3_REGION                   = env_or.call("S3_REGION", "garage")
@@ -114,11 +128,24 @@ module AppConfig
   GARAGE_CONTAINER_ENABLED    = env_or.call("GARAGE_CONTAINER_ENABLED", "true") == "true"
 
   # ----------------------------------------------------------------------------
-  # 💳 Payments & Stripe (Secrets only; checkout URLs & limits in settings)
+  # 💳 Payments, Stripe & In-App Purchases (Secrets & store identities; flags in settings)
   # ----------------------------------------------------------------------------
-  STRIPE_SECRET_KEY           = env_or.call("STRIPE_SECRET_KEY", "")
-  STRIPE_PUBLISHABLE_KEY      = env_or.call("STRIPE_PUBLISHABLE_KEY", "")
-  STRIPE_WEBHOOK_SECRET       = env_or.call("STRIPE_WEBHOOK_SECRET", "")
+  STRIPE_SECRET_KEY                        = env_or.call("STRIPE_SECRET_KEY", "")
+  STRIPE_PUBLISHABLE_KEY                   = env_or.call("STRIPE_PUBLISHABLE_KEY", "")
+  STRIPE_WEBHOOK_SECRET                    = env_or.call("STRIPE_WEBHOOK_SECRET", "")
+
+  # Apple App Store (StoreKit 2 JWS & App Store Server API)
+  APPLE_APP_STORE_ISSUER_ID                = env_or.call("APPLE_APP_STORE_ISSUER_ID", "")
+  APPLE_APP_STORE_KEY_ID                   = env_or.call("APPLE_APP_STORE_KEY_ID", "")
+  APPLE_APP_STORE_PRIVATE_KEY              = env_or.call("APPLE_APP_STORE_PRIVATE_KEY", "")
+  APPLE_APP_STORE_BUNDLE_ID                = env_or.call("APPLE_APP_STORE_BUNDLE_ID", "com.#{APP_SLUG}.app")
+  APPLE_APP_STORE_ENVIRONMENT              = env_or.call("APPLE_APP_STORE_ENVIRONMENT", RAILS_ENV == "production" ? "Production" : "Sandbox")
+
+  # Google Play (Play Developer API v3 & RTDN Pub/Sub Webhooks)
+  GOOGLE_PLAY_SERVICE_ACCOUNT_JSON         = env_or.call("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON", "")
+  GOOGLE_PLAY_PACKAGE_NAME                 = env_or.call("GOOGLE_PLAY_PACKAGE_NAME", "com.#{APP_SLUG}.app")
+  GOOGLE_PLAY_PUBSUB_AUDIENCE              = env_or.call("GOOGLE_PLAY_PUBSUB_AUDIENCE", "")
+  GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL = env_or.call("GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL", "")
 
   # ----------------------------------------------------------------------------
   # 📧 Email Delivery (Secrets & SMTP credentials; provider & sender in settings)
@@ -126,7 +153,7 @@ module AppConfig
   BREVO_API_KEY               = env_or.call("BREVO_API_KEY", "")
   SMTP_ADDRESS                = env_or.call("SMTP_ADDRESS", "smtp.gmail.com")
   SMTP_PORT                   = env_or.call("SMTP_PORT", "587").to_i
-  SMTP_DOMAIN                 = env_or.call("SMTP_DOMAIN", "rexone.com")
+  SMTP_DOMAIN                 = env_or.call("SMTP_DOMAIN", "#{APP_SLUG}.com")
   SMTP_USERNAME               = env_or.call("SMTP_USERNAME", "")
   SMTP_PASSWORD               = env_or.call("SMTP_PASSWORD", "")
 
@@ -171,15 +198,30 @@ module AppConfig
   QUIET_BOOT                  = env_or.call("QUIET_BOOT") == "true"
 
   # ----------------------------------------------------------------------------
-  # 🔗 URL Construction Helpers
+  # 🔗 Brand & URL Construction Helpers
   # ----------------------------------------------------------------------------
   class << self
+    # Splits a display brand name into a two-tone [primary, accent] pair for
+    # HTML and email wordmarks (e.g. "RexOne" -> ["Rex", "One"], "Atomic Note" -> ["Atomic", "Note"], "Nova" -> ["Nova", ""]).
+    def brand_wordmark_parts(name = APP_NAME)
+      clean = name.to_s.strip
+      return [ "", "" ] if clean.empty?
+
+      words = clean.split(/\s+/)
+      return [ words.first, words[1..].join(" ") ] if words.length >= 2
+
+      camel_parts = clean.scan(/[A-Z]+(?=[A-Z][a-z]|\b)|[A-Z]?[a-z0-9]+/)
+      return [ camel_parts.first, camel_parts[1..].join ] if camel_parts.length >= 2
+
+      [ clean, "" ]
+    end
+
     def client_url(path = nil)
       base = CLIENT_BASE_URL.to_s.chomp("/")
       return base if path.blank?
 
       p = path.to_s.strip
-      return p if p.start_with?("http://", "https://", "mailto:", "tel:", "#{APP_DEEP_LINK_SCHEME}://")
+      return p if p.start_with?(*CLIENT_URL_SCHEMES)
 
       p = "/#{p}" unless p.start_with?("/")
       "#{base}#{p}"
@@ -190,7 +232,7 @@ module AppConfig
       return base if path.blank?
 
       p = path.to_s.strip
-      return p if p.start_with?("http://", "https://", "mailto:", "tel:")
+      return p if p.start_with?(*SERVER_URL_SCHEMES)
 
       p = "/#{p}" unless p.start_with?("/")
       "#{base}#{p}"

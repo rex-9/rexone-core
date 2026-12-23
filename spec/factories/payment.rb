@@ -30,10 +30,10 @@ FactoryBot.define do
     end
 
     trait :omnichannel do
-      sequence(:stripe_product_id) { |n| "prod_#{n}" }
-      sequence(:stripe_price_id) { |n| "price_#{n}" }
-      sequence(:google_play_product_id) { |n| "com.rexone.play_#{n}" }
-      sequence(:app_store_product_id) { |n| "com.rexone.store_#{n}" }
+      sequence(:stripe_product_id) { |n| "prod_omni_#{n}" }
+      sequence(:stripe_price_id) { |n| "price_omni_#{n}" }
+      sequence(:google_play_product_id) { |n| "com.rexone.omni.play_#{n}" }
+      sequence(:app_store_product_id) { |n| "com.rexone.omni.store_#{n}" }
     end
   end
 

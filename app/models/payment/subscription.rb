@@ -29,6 +29,9 @@ class Payment::Subscription < ApplicationRecord
     paused: PaymentConstants::SubscriptionStatus::PAUSED
   }
 
+  # ===== NORMALIZATIONS =====
+  normalizes :currency, with: ->(value) { MoneyService.normalize_currency(value) }
+
   # ===== VALIDATIONS =====
   validates :provider, presence: true, inclusion: { in: PaymentConstants::Provider::ALL }
   validates :provider_subscription_id, presence: true, uniqueness: true
@@ -40,11 +43,15 @@ class Payment::Subscription < ApplicationRecord
   validates :quantity, :interval_count, numericality: { greater_than: 0, only_integer: true }
   validates :currency, format: { with: /\A[a-z]{3}\z/ }
   validates :interval, inclusion: { in: PaymentConstants::BillingInterval::ALL }
+  validate :current_period_end_not_before_start
 
   after_destroy :cleanup_provider_subscription, if: -> { stripe? && provider_subscription_id.present? }
 
   # ===== SCOPES =====
   scope :active, -> { where(status: PaymentConstants::SubscriptionStatus::ACTIVE) }
+  scope :active_or_trialing, -> {
+    where(status: [ PaymentConstants::SubscriptionStatus::ACTIVE, PaymentConstants::SubscriptionStatus::TRIALING ])
+  }
   scope :canceled, -> { where(status: PaymentConstants::SubscriptionStatus::CANCELED) }
   scope :past_due, -> { where(status: PaymentConstants::SubscriptionStatus::PAST_DUE) }
   scope :trialing, -> { where(status: PaymentConstants::SubscriptionStatus::TRIALING) }
@@ -114,9 +121,14 @@ class Payment::Subscription < ApplicationRecord
   end
 
   def cancelable?
-    [ PaymentConstants::SubscriptionStatus::ACTIVE, PaymentConstants::SubscriptionStatus::TRIALING ].include?(status) &&
+    stripe? &&
+      [ PaymentConstants::SubscriptionStatus::ACTIVE, PaymentConstants::SubscriptionStatus::TRIALING ].include?(status) &&
       !scheduled_for_cancellation? &&
       !ended?
+  end
+
+  def display_price
+    MoneyService.format(unit_amount, currency)
   end
 
   # Billing helpers
@@ -151,7 +163,12 @@ class Payment::Subscription < ApplicationRecord
   end
 
   def payment_method_display
-    return "Unknown" if payment_method_id.blank?
+    if payment_method_id.blank?
+      return PaymentConstants::Provider.label(provider) || "Unknown" unless stripe?
+
+      return "Unknown"
+    end
+
     brand = card_brand&.capitalize || payment_method_type&.capitalize || "Other"
     card_last4.present? ? "#{brand} ending in #{card_last4}" : brand
   end
@@ -166,6 +183,16 @@ class Payment::Subscription < ApplicationRecord
       Rails.logger.info("[Subscription] Stripe subscription #{provider_subscription_id} not found or already canceled: #{e.message}")
     rescue => e
       Rails.logger.warn("[Subscription] Could not cancel Stripe subscription #{provider_subscription_id}: #{e.message}")
+    end
+  end
+
+  private
+
+  def current_period_end_not_before_start
+    return if current_period_start.blank? || current_period_end.blank?
+
+    if current_period_end < current_period_start
+      errors.add(:current_period_end, "must be on or after current_period_start")
     end
   end
 end

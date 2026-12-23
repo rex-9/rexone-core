@@ -95,17 +95,17 @@ module NotificationConstants
     ALL = [
       {
         event: NotificationType::WELCOME,
-        name: "Welcome to RexOne",
+        name: "Welcome to #{AppConfig::APP_NAME}",
         description: "Sent when a new user joins the platform",
         category: Category::SYSTEM,
         link: Link::HOME,
         admin: true,
         in_app_title: "Welcome aboard!",
-        in_app_body: "Hey {{user_name}}, thanks for joining RexOne! We're excited to have you.",
+        in_app_body: "Hey {{user_name}}, thanks for joining #{AppConfig::APP_NAME}! We're excited to have you.",
         push_title: "Welcome aboard!",
-        push_body: "Hey {{user_name}}, thanks for joining RexOne!",
-        email_subject: "Welcome to RexOne!",
-        email_body: "Welcome to RexOne, {{user_name}}!",
+        push_body: "Hey {{user_name}}, thanks for joining #{AppConfig::APP_NAME}!",
+        email_subject: "Welcome to #{AppConfig::APP_NAME}!",
+        email_body: "Welcome to #{AppConfig::APP_NAME}, {{user_name}}!",
         email_template_id: "welcome"
       }.freeze,
       {

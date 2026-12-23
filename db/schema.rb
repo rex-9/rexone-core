@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "uuid-ossp"
@@ -351,6 +351,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.index ["target_user_ids"], name: "index_coupons_on_target_user_ids", using: :gin
     t.index ["undiscarded_by_id"], name: "index_coupons_on_undiscarded_by_id"
     t.index ["updated_by_id"], name: "index_coupons_on_updated_by_id"
+    t.check_constraint "amount > 0 AND used_count >= 0 AND COALESCE(max_usage, 0) >= 0 AND COALESCE(max_usage_per_user, 0) >= 0", name: "chk_coupons_valid_amounts_and_limits"
   end
 
   create_table "feedbacks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -531,6 +532,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.datetime "undiscarded_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "consumable", default: false, null: false
     t.index ["app_store_product_id"], name: "index_payment_products_on_app_store_product_id", unique: true
     t.index ["code"], name: "index_payment_products_on_code", unique: true
     t.index ["created_by_id"], name: "index_payment_products_on_created_by_id"
@@ -541,6 +543,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.index ["stripe_product_id"], name: "index_payment_products_on_stripe_product_id", unique: true
     t.index ["undiscarded_by_id"], name: "index_payment_products_on_undiscarded_by_id"
     t.index ["updated_by_id"], name: "index_payment_products_on_updated_by_id"
+    t.check_constraint "unit_amount >= 0", name: "chk_payment_products_non_negative_unit_amount"
   end
 
   create_table "payment_purchases", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -586,6 +589,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.index ["updated_by_id"], name: "index_payment_purchases_on_updated_by_id"
     t.index ["user_id", "created_at"], name: "index_payment_purchases_on_user_id_and_created_at"
     t.index ["user_id"], name: "index_payment_purchases_on_user_id"
+    t.check_constraint "unit_amount >= 0 AND COALESCE(amount_received, 0) >= 0 AND COALESCE(amount_capturable, 0) >= 0", name: "chk_payment_purchases_non_negative_amounts"
   end
 
   create_table "payment_subscriptions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -635,6 +639,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.index ["updated_by_id"], name: "index_payment_subscriptions_on_updated_by_id"
     t.index ["user_id", "status"], name: "index_payment_subscriptions_on_user_id_and_status"
     t.index ["user_id"], name: "index_payment_subscriptions_on_user_id"
+    t.check_constraint "unit_amount >= 0 AND quantity > 0 AND interval_count > 0", name: "chk_payment_subscriptions_positive_billing_fields"
   end
 
   create_table "payment_webhook_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1305,6 +1310,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.datetime "undiscarded_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.index ["coupon_id", "payment_id", "payment_type"], name: "index_user_coupons_on_coupon_and_payment", unique: true
     t.index ["coupon_id", "user_id"], name: "index_user_coupons_on_coupon_id_and_user_id"
     t.index ["coupon_id"], name: "index_user_coupons_on_coupon_id"
     t.index ["created_by_id"], name: "index_user_coupons_on_created_by_id"
@@ -1315,6 +1321,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_120000) do
     t.index ["undiscarded_by_id"], name: "index_user_coupons_on_undiscarded_by_id"
     t.index ["updated_by_id"], name: "index_user_coupons_on_updated_by_id"
     t.index ["user_id"], name: "index_user_coupons_on_user_id"
+    t.check_constraint "discount_amount >= 0 AND original_amount >= 0 AND final_amount >= 0 AND discount_amount <= original_amount AND final_amount = (original_amount - discount_amount)", name: "chk_user_coupons_valid_discount_arithmetic"
   end
 
   create_table "user_notifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

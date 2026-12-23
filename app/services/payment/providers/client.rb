@@ -7,7 +7,6 @@ module Payment
       class << self
         delegate :create_customer,
                  :create_checkout_session,
-                 :get_session,
                  :cancel_subscription,
                  :resume_subscription,
                  :create_coupon,
@@ -18,27 +17,54 @@ module Payment
                  to: :stripe_provider
 
         def create_product(attributes)
-          if attributes[:unit_amount].to_i.zero?
-            create_local_product(attributes.merge(unit_amount: 0, interval: nil))
-          elsif in_app_only_product?(attributes)
-            create_local_product(attributes)
+          attrs = attributes.symbolize_keys
+
+          if attrs[:unit_amount].to_i.zero?
+            return create_local_product(attrs.except(:enable_stripe).merge(unit_amount: 0, interval: nil, stripe_product_id: nil, stripe_price_id: nil))
+          end
+
+          if stripe_enabled_for_create?(attrs)
+            stripe_provider.create_product(attrs.except(:enable_stripe))
           else
-            stripe_provider.create_product(attributes)
+            create_local_product(
+              attrs.except(:enable_stripe).merge(
+                stripe_product_id: nil,
+                stripe_price_id: nil
+              )
+            )
           end
         end
 
         def update_product(product_id, attributes)
+          attrs = attributes.symbolize_keys
           product = Payment::Product.with_discarded.find(product_id)
-          if product.available_on_stripe?
-            stripe_provider.update_product(product_id, attributes)
+
+          if product.free?
+            if product.available_on_stripe? && product.stripe_product_id.present?
+              return stripe_provider.update_product(product_id, attrs.except(:enable_stripe))
+            end
+
+            return update_local_product(product, attrs.except(:enable_stripe))
+          end
+
+          target_stripe = stripe_enabled_for_update?(product, attrs)
+
+          if target_stripe
+            if product.stripe_product_id.present? && product.stripe_price_id.present?
+              stripe_provider.update_product(product_id, attrs.except(:enable_stripe))
+            else
+              stripe_provider.attach_product(product, attrs.except(:enable_stripe))
+            end
+          elsif product.available_on_stripe?
+            disable_stripe_and_update_local(product, attrs.except(:enable_stripe))
           else
-            update_local_product(product, attributes)
+            update_local_product(product, attrs.except(:enable_stripe))
           end
         end
 
         def discard_product(product_id)
           product = Payment::Product.with_discarded.find(product_id)
-          if product.available_on_stripe?
+          if product.available_on_stripe? && product.stripe_product_id.present?
             stripe_provider.discard_product(product_id)
           else
             product.update!(active: false)
@@ -49,13 +75,17 @@ module Payment
 
         def undiscard_product(product_id)
           product = Payment::Product.with_discarded.find(product_id)
-          if product.available_on_stripe?
+          if product.available_on_stripe? && product.stripe_product_id.present?
             stripe_provider.undiscard_product(product_id)
           else
             product.undiscard
             product.update!(active: true)
             { data: product }
           end
+        end
+
+        def get_session(session_id, provider: nil, user_id: nil)
+          provider(provider).get_session(session_id, user_id: user_id)
         end
 
         def verify_purchase(provider: nil, **kwargs)
@@ -86,10 +116,20 @@ module Payment
 
         private
 
-        def in_app_only_product?(attributes)
-          attributes[:stripe_product_id].blank? &&
-            attributes[:stripe_price_id].blank? &&
-            (attributes[:google_play_product_id].present? || attributes[:app_store_product_id].present?)
+        def stripe_enabled_for_create?(attributes)
+          return true unless attributes.key?(:enable_stripe)
+
+          cast_boolean(attributes[:enable_stripe])
+        end
+
+        def stripe_enabled_for_update?(product, attributes)
+          return product.available_on_stripe? unless attributes.key?(:enable_stripe)
+
+          cast_boolean(attributes[:enable_stripe])
+        end
+
+        def cast_boolean(value)
+          ActiveModel::Type::Boolean.new.cast(value) == true
         end
 
         def create_local_product(attributes)
@@ -101,11 +141,33 @@ module Payment
             interval: attributes[:interval],
             active: attributes.fetch(:active, true),
             code: attributes[:code],
+            consumable: cast_boolean(attributes.fetch(:consumable, false)),
             stripe_product_id: attributes[:stripe_product_id],
             stripe_price_id: attributes[:stripe_price_id],
             google_play_product_id: attributes[:google_play_product_id],
             app_store_product_id: attributes[:app_store_product_id]
           )
+          if product.save
+            { data: product }
+          else
+            { error: product.errors.full_messages.to_sentence }
+          end
+        end
+
+        def disable_stripe_and_update_local(product, attributes)
+          allowed_attrs = local_update_attributes(attributes).merge(stripe_product_id: nil, stripe_price_id: nil)
+          candidate = Payment::Product.with_discarded.find(product.id)
+          candidate.assign_attributes(allowed_attrs)
+          unless candidate.valid?
+            return { error: candidate.errors.full_messages.to_sentence }
+          end
+
+          if product.stripe_product_id.present? || product.stripe_price_id.present?
+            deactivation = stripe_provider.deactivate_product_records(product)
+            return deactivation if deactivation[:error]
+          end
+
+          product.assign_attributes(allowed_attrs)
           if product.save
             { data: product }
           else
@@ -122,16 +184,21 @@ module Payment
             return { error: "Premium products cannot be converted to free products" }
           end
 
-          allowed_attrs = attributes.slice(
-            :name, :description, :unit_amount, :currency, :interval, :active,
-            :google_play_product_id, :app_store_product_id
-          )
-          product.assign_attributes(allowed_attrs)
+          product.assign_attributes(local_update_attributes(attributes))
           if product.save
             { data: product }
           else
             { error: product.errors.full_messages.to_sentence }
           end
+        end
+
+        def local_update_attributes(attributes)
+          attrs = attributes.slice(
+            :name, :description, :unit_amount, :currency, :interval, :active,
+            :consumable, :google_play_product_id, :app_store_product_id
+          )
+          attrs[:consumable] = cast_boolean(attrs[:consumable]) if attrs.key?(:consumable)
+          attrs
         end
 
         def stripe_provider

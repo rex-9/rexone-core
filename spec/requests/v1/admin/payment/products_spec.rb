@@ -24,9 +24,22 @@ RSpec.describe "V1 Admin Payment Products API", type: :request do
       expect(response_meta["config"]).to include(
         "currencies" => PaymentConstants::Currency::ALL,
         "intervals" => PaymentConstants::BillingInterval::ALL,
-        "stripe_minimum_amounts" => PaymentConstants::StripeMinimumAmount::LIMITS,
-        "stripe_default_minimum_amount" => PaymentConstants::StripeMinimumAmount::DEFAULT
+        "providers" => PaymentConstants::Provider::ALL,
+        "stripe_minimum_amounts" => MoneyService.stripe_minimum_limits,
+        "stripe_default_minimum_amount" => MoneyService.stripe_default_minimum
       )
+    end
+
+    it "filters admin products by provider" do
+      stripe_product = create(:payment_product)
+      play_product = create(:payment_product, :google_play)
+      apple_product = create(:payment_product, :app_store)
+
+      get "/v1/admin/payment/products", params: { provider: "google_play,app_store" }, headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response_data.map { |item| item["id"] }).to contain_exactly(play_product.id, apple_product.id)
+      expect(response_data.map { |item| item["id"] }).not_to include(stripe_product.id)
     end
 
     it "lists discarded products when discarded=true" do
@@ -51,8 +64,8 @@ RSpec.describe "V1 Admin Payment Products API", type: :request do
       expect(response_data["id"]).to eq(product.id)
       expect(response_data["attributes"]["discarded_at"]).to be_nil
       expect(response_meta["config"]).to include(
-        "stripe_minimum_amounts" => PaymentConstants::StripeMinimumAmount::LIMITS,
-        "stripe_default_minimum_amount" => PaymentConstants::StripeMinimumAmount::DEFAULT
+        "stripe_minimum_amounts" => MoneyService.stripe_minimum_limits,
+        "stripe_default_minimum_amount" => MoneyService.stripe_default_minimum
       )
     end
 
@@ -110,6 +123,7 @@ RSpec.describe "V1 Admin Payment Products API", type: :request do
                description: "Android exclusive in-app item",
                unit_amount: 1999,
                currency: "usd",
+               enable_stripe: false,
                google_play_product_id: "com.rexone.sub.monthly",
                interval: "month",
                active: true
@@ -120,21 +134,27 @@ RSpec.describe "V1 Admin Payment Products API", type: :request do
       expect(response).to have_http_status(:created)
       expect(response_data["attributes"]).to include(
         "name" => "Play Premium Tier",
-        "google_play_product_id" => "com.rexone.sub.monthly"
+        "stripe_price_id" => nil,
+        "consumable" => false,
+        "google_play_product_id" => "com.rexone.sub.monthly",
+        "supported_providers" => [ "google_play" ]
       )
       product = Payment::Product.find(response_data["id"])
+      expect(product.available_on_stripe?).to be(false)
       expect(product.available_on_google_play?).to be(true)
       expect(product.in_app?).to be(true)
     end
 
-    it "creates an App Store in-app purchase product" do
+    it "creates an App Store in-app purchase product with consumable flag and skips Stripe minimum" do
       post "/v1/admin/payment/products",
            params: {
              product: {
                name: "iOS VIP Pass",
                description: "Apple exclusive in-app consumable",
-               unit_amount: 999,
+               unit_amount: 25,
                currency: "usd",
+               enable_stripe: false,
+               consumable: true,
                app_store_product_id: "com.rexone.vip.onetime",
                active: true
              }
@@ -144,22 +164,27 @@ RSpec.describe "V1 Admin Payment Products API", type: :request do
       expect(response).to have_http_status(:created)
       expect(response_data["attributes"]).to include(
         "name" => "iOS VIP Pass",
-        "app_store_product_id" => "com.rexone.vip.onetime"
+        "stripe_price_id" => nil,
+        "consumable" => true,
+        "app_store_product_id" => "com.rexone.vip.onetime",
+        "supported_providers" => [ "app_store" ]
       )
       product = Payment::Product.find(response_data["id"])
       expect(product.available_on_app_store?).to be(true)
+      expect(product.consumable?).to be(true)
       expect(product.in_app?).to be(true)
     end
 
-    it "creates an omnichannel product with both Google Play and App Store SKUs" do
+    it "creates an IAP-only product with both Google Play and App Store SKUs" do
       post "/v1/admin/payment/products",
            params: {
              product: {
-               name: "Omnichannel Pro",
-               description: "Cross-platform subscription",
+               name: "Mobile Dual Store Pro",
+               description: "Cross-platform mobile subscription",
                unit_amount: 999,
                currency: "usd",
                interval: "month",
+               enable_stripe: false,
                google_play_product_id: "com.rexone.pro.play",
                app_store_product_id: "com.rexone.pro.store",
                active: true
@@ -169,14 +194,97 @@ RSpec.describe "V1 Admin Payment Products API", type: :request do
 
       expect(response).to have_http_status(:created)
       expect(response_data["attributes"]).to include(
-        "name" => "Omnichannel Pro",
+        "name" => "Mobile Dual Store Pro",
+        "stripe_price_id" => nil,
         "google_play_product_id" => "com.rexone.pro.play",
         "app_store_product_id" => "com.rexone.pro.store"
       )
       product = Payment::Product.find(response_data["id"])
       expect(product.available_on_google_play?).to be(true)
       expect(product.available_on_app_store?).to be(true)
-      expect(product.supported_providers).to include("google_play", "app_store")
+      expect(product.supported_providers).to contain_exactly("google_play", "app_store")
+    end
+
+    it "creates a Hybrid product on Stripe AND both mobile stores when enable_stripe is true" do
+      stripe_product = instance_double("Stripe::Product", id: "prod_hybrid")
+      stripe_price = instance_double("Stripe::Price", id: "price_hybrid")
+      allow(Stripe::Product).to receive(:create).and_return(stripe_product)
+      allow(Stripe::Product).to receive(:update)
+      allow(Stripe::Price).to receive(:create).and_return(stripe_price)
+
+      post "/v1/admin/payment/products",
+           params: {
+             product: {
+               name: "Omnichannel Hybrid Pro",
+               description: "Available everywhere",
+               unit_amount: 1299,
+               currency: "usd",
+               interval: "month",
+               enable_stripe: true,
+               google_play_product_id: "com.rexone.hybrid.play",
+               app_store_product_id: "com.rexone.hybrid.store",
+               active: true
+             }
+           },
+           headers: headers
+
+      expect(response).to have_http_status(:created)
+      expect(response_data["attributes"]).to include(
+        "name" => "Omnichannel Hybrid Pro",
+        "stripe_product_id" => "prod_hybrid",
+        "stripe_price_id" => "price_hybrid",
+        "google_play_product_id" => "com.rexone.hybrid.play",
+        "app_store_product_id" => "com.rexone.hybrid.store"
+      )
+      expect(response_data["attributes"]["supported_providers"]).to contain_exactly("stripe", "google_play", "app_store")
+    end
+
+    it "normalizes blank SKU strings to nil across multiple Stripe-only products" do
+      allow(Stripe::Product).to receive(:create).and_return(
+        instance_double("Stripe::Product", id: "prod_blank_1"),
+        instance_double("Stripe::Product", id: "prod_blank_2")
+      )
+      allow(Stripe::Product).to receive(:update)
+      allow(Stripe::Price).to receive(:create).and_return(
+        instance_double("Stripe::Price", id: "price_blank_1"),
+        instance_double("Stripe::Price", id: "price_blank_2")
+      )
+
+      2.times do |idx|
+        post "/v1/admin/payment/products",
+             params: {
+               product: {
+                 name: "Stripe Only #{idx}",
+                 unit_amount: 999,
+                 currency: "usd",
+                 enable_stripe: true,
+                 google_play_product_id: "",
+                 app_store_product_id: "   "
+               }
+             },
+             headers: headers
+        expect(response).to have_http_status(:created)
+        expect(response_data["attributes"]["google_play_product_id"]).to be_nil
+        expect(response_data["attributes"]["app_store_product_id"]).to be_nil
+      end
+    end
+
+    it "rejects creating a paid product with zero channels enabled" do
+      post "/v1/admin/payment/products",
+           params: {
+             product: {
+               name: "Orphan Paid Plan",
+               unit_amount: 999,
+               currency: "usd",
+               enable_stripe: false,
+               google_play_product_id: "",
+               app_store_product_id: ""
+             }
+           },
+           headers: headers
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response_status["error"]).to include("at least one payment channel")
     end
   end
 
@@ -215,6 +323,7 @@ RSpec.describe "V1 Admin Payment Products API", type: :request do
           params: {
             product: {
               name: "Updated Play SKU",
+              consumable: true,
               google_play_product_id: "com.rexone.play.v2"
             }
           },
@@ -222,6 +331,53 @@ RSpec.describe "V1 Admin Payment Products API", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(response_data["attributes"]["google_play_product_id"]).to eq("com.rexone.play.v2")
+      expect(response_data["attributes"]["consumable"]).to be(true)
+    end
+
+    it "attaches Stripe when enabling enable_stripe on an existing Play-only product" do
+      stripe_product = instance_double("Stripe::Product", id: "prod_attached")
+      stripe_price = instance_double("Stripe::Price", id: "price_attached")
+      allow(Stripe::Product).to receive(:create).and_return(stripe_product)
+      allow(Stripe::Product).to receive(:update)
+      allow(Stripe::Price).to receive(:create).and_return(stripe_price)
+
+      put "/v1/admin/payment/products/#{play_product.id}",
+          params: {
+            product: {
+              enable_stripe: true
+            }
+          },
+          headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response_data["attributes"]).to include(
+        "stripe_product_id" => "prod_attached",
+        "stripe_price_id" => "price_attached"
+      )
+    end
+
+    it "deactivates Stripe records and clears Stripe IDs when disabling enable_stripe on a Hybrid product" do
+      hybrid = create(:payment_product, :omnichannel)
+      old_stripe_product_id = hybrid.stripe_product_id
+      old_stripe_price_id = hybrid.stripe_price_id
+      allow(Stripe::Product).to receive(:update)
+      allow(Stripe::Price).to receive(:update)
+
+      put "/v1/admin/payment/products/#{hybrid.id}",
+          params: {
+            product: {
+              enable_stripe: false
+            }
+          },
+          headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response_data["attributes"]).not_to have_key("available_on_stripe")
+      expect(response_data["attributes"]["stripe_product_id"]).to be_nil
+      expect(response_data["attributes"]["stripe_price_id"]).to be_nil
+      expect(response_data["attributes"]["supported_providers"]).to contain_exactly("google_play", "app_store")
+      expect(Stripe::Product).to have_received(:update).with(old_stripe_product_id, active: false)
+      expect(Stripe::Price).to have_received(:update).with(old_stripe_price_id, active: false)
     end
   end
 

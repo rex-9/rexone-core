@@ -37,7 +37,12 @@ class Payment::Product < ApplicationRecord
     usd: PaymentConstants::Currency::USD,
     mmk: PaymentConstants::Currency::MMK,
     sgd: PaymentConstants::Currency::SGD
-  }, prefix: true
+  }, prefix: true, validate: true
+
+  # ===== NORMALIZATIONS =====
+  normalizes :currency, with: ->(value) { MoneyService.normalize_currency(value) }
+  normalizes :stripe_product_id, :stripe_price_id, :google_play_product_id, :app_store_product_id,
+             with: ->(value) { value.to_s.strip.presence }
 
   # ===== READONLY & IMMUTABLE ATTRIBUTES =====
   attr_readonly :code
@@ -45,7 +50,7 @@ class Payment::Product < ApplicationRecord
   # ===== VALIDATIONS =====
   validates :code, presence: true, uniqueness: { case_sensitive: true }, format: { with: /\A[A-Za-z0-9]{10}\z/, message: "must be 10 alphanumeric characters" }
   validates :name, presence: true
-  validates :unit_amount, numericality: { greater_than_or_equal_to: 0 }
+  validates :unit_amount, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validates :currency, presence: true
   validates :stripe_product_id, uniqueness: true, allow_nil: true
   validates :stripe_price_id, uniqueness: true, allow_nil: true
@@ -55,19 +60,45 @@ class Payment::Product < ApplicationRecord
   validate :prevent_price_mode_transition, on: :update
   validate :free_product_must_be_one_time
   validate :validate_store_identifiers
-  validate :validate_stripe_minimum_amount, if: -> { premium? && stripe_price_id.present? }
+  validate :validate_stripe_minimum_amount, if: -> { premium? && available_on_stripe? }
 
   before_validation :generate_unique_code, on: :create
   before_validation :normalize_free_product
 
   # ===== SCOPES =====
   scope :active, -> { where(active: true) }
+  scope :free, -> { where(unit_amount: 0) }
   scope :one_time, -> { where(interval: nil) }
   scope :recurring, -> { where.not(interval: nil) }
   scope :for_stripe, -> { where.not(stripe_price_id: nil) }
   scope :for_google_play, -> { where.not(google_play_product_id: nil) }
   scope :for_app_store, -> { where.not(app_store_product_id: nil) }
-  scope :for_in_app, -> { where.not(google_play_product_id: nil).or(where.not(app_store_product_id: nil)) }
+  scope :for_in_app, -> { for_google_play.or(for_app_store) }
+  scope :for_provider, ->(provider_param) {
+    tokens = Array(provider_param)
+      .flat_map { |value| value.to_s.split(",") }
+      .map { |value| value.strip.downcase }
+      .reject(&:blank?)
+      .uniq
+    return all if tokens.empty?
+
+    scopes = tokens.filter_map do |token|
+      case token
+      when PaymentConstants::Provider::STRIPE
+        for_stripe
+      when PaymentConstants::Provider::GOOGLE_PLAY
+        for_google_play
+      when PaymentConstants::Provider::APP_STORE
+        for_app_store
+      when PaymentConstants::Provider::IN_APP_FILTER
+        for_in_app
+      end
+    end
+
+    return none if scopes.empty?
+
+    scopes.reduce { |combined, scope| combined.or(scope) }
+  }
 
   before_discard :deactivate
 
@@ -123,7 +154,7 @@ class Payment::Product < ApplicationRecord
   def display_price
     return "Free" if free?
 
-    format("%s %.2f", currency.upcase, unit_amount / 100.0)
+    MoneyService.format(unit_amount, currency)
   end
 
   def interval_in_duration
@@ -192,8 +223,8 @@ class Payment::Product < ApplicationRecord
   def validate_store_identifiers
     return if free?
 
-    if stripe_price_id.blank? && google_play_product_id.blank? && app_store_product_id.blank?
-      errors.add(:base, "Premium products must define at least one store identifier (Stripe, Google Play, or App Store)")
+    if !available_on_stripe? && google_play_product_id.blank? && app_store_product_id.blank?
+      errors.add(:base, "Premium products must enable at least one payment channel (Stripe, Google Play, or App Store)")
     end
   end
 
@@ -210,8 +241,8 @@ class Payment::Product < ApplicationRecord
   def validate_stripe_minimum_amount
     return if free? || currency.blank? || unit_amount.blank?
 
-    min_limit = PaymentConstants::StripeMinimumAmount.for(currency)
-    if unit_amount < min_limit
+    if MoneyService.below_stripe_minimum?(unit_amount, currency)
+      min_limit = MoneyService.stripe_minimum_minor(currency)
       errors.add(:unit_amount, "must be at least #{min_limit} for #{currency.to_s.upcase} to satisfy Stripe minimum charge limits")
     end
   end

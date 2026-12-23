@@ -3,11 +3,10 @@
 # app/services/payment/providers/error.rb
 module Payment
   module Providers
-    class Error < StandardError; end
-    class ProviderError < Error; end
-    class VerificationError < Error; end
-    class SignatureVerificationError < Error; end
+    class Error < StandardError
+      class Signature < self; end
+      class Transient < self; end
+      class Verification < self; end
+    end
   end
-
-  Error = Providers::Error unless defined?(Payment::Error)
 end

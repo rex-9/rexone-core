@@ -7,6 +7,7 @@ class V1::Admin::Payment::ProductsController < V1::ApplicationController
     filters = filter_params
     discarded = filters[:discarded].to_s == "true"
     products = discarded ? ::Payment::Product.with_discarded.discarded : ::Payment::Product.all
+    products = products.for_provider(filters[:provider]) if filters[:provider].present?
     products = search_products(products, search_term: filters[:search])
     products = if discarded
       sort(products, columns: SortConstants::Columns::PRODUCT, default_column: :discarded_at)
@@ -110,7 +111,7 @@ class V1::Admin::Payment::ProductsController < V1::ApplicationController
   end
 
   def filter_params
-    params.permit(:discarded, :search, :limit, :page)
+    params.permit(:discarded, :search, :provider, :limit, :page)
   end
 
   def search_products(scope, search_term: nil)
@@ -131,6 +132,7 @@ class V1::Admin::Payment::ProductsController < V1::ApplicationController
     params.require(:product)
           .permit(
             :code, :name, :description, :unit_amount, :currency, :interval, :active,
+            :enable_stripe, :consumable,
             :thumbnail_asset_id, :stripe_product_id, :stripe_price_id,
             :google_play_product_id, :app_store_product_id
           )
@@ -167,8 +169,9 @@ class V1::Admin::Payment::ProductsController < V1::ApplicationController
     {
       currencies: PaymentConstants::Currency::ALL,
       intervals: PaymentConstants::BillingInterval::ALL,
-      stripe_minimum_amounts: PaymentConstants::StripeMinimumAmount::LIMITS,
-      stripe_default_minimum_amount: PaymentConstants::StripeMinimumAmount::DEFAULT
+      providers: PaymentConstants::Provider::ALL,
+      stripe_minimum_amounts: MoneyService.stripe_minimum_limits,
+      stripe_default_minimum_amount: MoneyService.stripe_default_minimum
     }
   end
 

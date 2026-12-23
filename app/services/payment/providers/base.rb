@@ -12,7 +12,7 @@ module Payment
         raise NotImplementedError, "#{self.class} must implement #create_checkout_session"
       end
 
-      def get_session(session_id)
+      def get_session(session_id, user_id: nil)
         raise NotImplementedError, "#{self.class} must implement #get_session"
       end
 
@@ -60,7 +60,7 @@ module Payment
         raise NotImplementedError, "#{self.class} must implement #destroy_coupon"
       end
 
-      def verify_purchase(user:, product:, receipt_data:, transaction_id: nil, purchase_token: nil, package_name: nil, raw_payload: {})
+      def verify_purchase(user:, product:, receipt_data:, transaction_id: nil, purchase_token: nil, package_name: nil)
         raise NotImplementedError, "#{self.class} must implement #verify_purchase"
       end
 
@@ -74,6 +74,20 @@ module Payment
 
       def process_webhook(event)
         raise NotImplementedError, "#{self.class} must implement #process_webhook"
+      end
+
+      private
+
+      def with_record_not_unique_retry
+        retried = false
+        begin
+          yield
+        rescue ActiveRecord::RecordNotUnique
+          raise if retried
+
+          retried = true
+          retry
+        end
       end
     end
   end

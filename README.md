@@ -343,7 +343,7 @@ Just deliberate engineering, tested boundaries, and a foundation built to remain
 | **💳 Commerce & Billing** | Stripe Checkout Session Creation & Handoff | ✅ | ✅ (Redirect) | ✅ (System Browser + Web `/payment/mobile-return` Bounce / WebView Fallback) | [Universal Payments](docs/PAYMENT.md) |
 | | Recurring Subscriptions (Tiers, Resumption, Cancellation) | ✅ | ✅ | ✅ | [Universal Payments](docs/PAYMENT.md) |
 | | One-Time Purchases & Lifetime Products | ✅ | ✅ | ✅ | [Universal Payments](docs/PAYMENT.md) |
-| | Multi-Provider In-App Purchases (Google Play & Apple App Store) | ✅ | N/A | ✅ | [Universal Payments](docs/PAYMENT.md) |
+| | Multi-Provider In-App Purchases (Google Play API v3 & Apple StoreKit 2 JWS + Webhooks) | ✅ | ✅ (Admin SKU & Channel Config) | ✅ | [Universal Payments](docs/PAYMENT.md) |
 | | Percentage & Fixed Discount Coupons | ✅ | ✅ | ✅ | [Universal Payments](docs/PAYMENT.md) |
 | | Automated User Referral Coupon Generation | ✅ | ✅ | ✅ | [Universal Payments](docs/PAYMENT.md) |
 | | Durable Entitlement Ledger (`Access` Model) | ✅ | ✅ | ✅ | [Payments & Entitlements](docs/FOUNDATION.md#payments-and-entitlements) |
@@ -391,7 +391,7 @@ Just deliberate engineering, tested boundaries, and a foundation built to remain
 | | Rails Error Dashboard (RED) In-App Exception Tracking | ✅ | N/A | N/A | [Observability](docs/FOUNDATION.md#observability-and-administration) |
 | | Administrate Server-Rendered Portal (`/admin`) | ✅ | N/A | N/A | [Observability](docs/FOUNDATION.md#observability-and-administration) |
 | | Client Admin Management Portal | ✅ | ✅ | N/A | [Observability](docs/FOUNDATION.md#observability-and-administration) |
-| | Runtime Settings Engine (`/v1/admin/settings`, `/v1/settings/public`) | ✅ | ✅ | N/A | [Ecosystem](ECOSYSTEM.md) |
+| | Runtime Settings Engine (`/v1/admin/settings`, `/v1/settings/public`, incl. IAP flags) | ✅ | ✅ | ✅ | [Ecosystem](ECOSYSTEM.md) |
 | | Docker 5-Container Topology with `/up` Healthchecks | ✅ | N/A | N/A | [Deployment](docs/DEPLOYMENT.md) |
 | | Automated Log Rotation & VPS Cleanup Scripts | ✅ | N/A | N/A | [Maintenance](docs/MAINTENANCE.md) |
 | **🛡️ Quality, Security & Law** | Strict Constitutional Law (`LAW.md` Zero-Shim Discipline) | ✅ | ✅ | ✅ | [Constitutional Law](LAW.md) |
@@ -518,7 +518,8 @@ cd ../rexone-web && ./scripts/dev.sh
 Built-in operational consoles are mounted directly into the engine, secured by administrative authorization and centralized through `AdminAuthService` (with automated attempt cooldowns, IP failure lockouts, and `Rack::Attack` rate limiting):
 
 - **Resource Administration**: `/admin` (Administrate engine for core models, users, and credentials)
-- **Runtime Settings**: `/admin/settings` & `/v1/admin/settings` (53 typed runtime configuration keys across 8 categories persisted in PostgreSQL, hot-reloaded without redeploying while keeping `.env` strictly for secrets, boot & storage infrastructure)
+- **Runtime Settings**: `/admin/settings` & `/v1/admin/settings` (59 typed runtime configuration keys across 8 categories persisted in PostgreSQL, hot-reloaded without redeploying while keeping `.env` strictly for secrets, boot & storage infrastructure; includes strict OS IAP toggles `payment.iap_ios_enabled` and `payment.iap_android_enabled`)
+- **Canonical Currency Engine**: `MoneyService` (`app/services/money_service.rb`) centralizes zero-, two-, and three-decimal currency math (`BigDecimal`), subunit names, Stripe minimum charge limits and checks, percentage discounts, store micro/milliunit parsing, and minor/major formatted prices across models, providers, and analytics
 - **AI Profiles, Runs & Pricing**: `/admin/ai/profiles` & `/v1/admin/ai/profiles` (prompt models, auto-recovered via `Ai::ModelDeprecationService` + `ai.deprecated_models` with `ai_model_deprecated` Super Admin alerts), `/admin/ai/prices` & `/v1/admin/ai/prices` (token rate cards CRUD + upstream sync), & `/admin/ai/runs` & `/v1/admin/ai/runs` (telemetry, `http_status`/`provider_error` diagnostics & cost audit)
 - **Application Performance Monitoring (APM)**: `/admin/pulse` (request, SQL query, and job latency metrics)
 - **Error Tracking**: `/admin/red` (Rails Error Dashboard with stack traces, request parameters, and optional Discord alerts via `DISCORD_WEBHOOK_URL`)
@@ -580,6 +581,8 @@ All logs and database monitoring tables are governed by automated retention poli
 | **Docker Images & Build Cache**      | **7 days** (168 hours)                         | Weekly host cron     | [`./scripts/vps_cleanup.sh`](scripts/vps_cleanup.sh) |
 
 ## 🎨 Rebranding
+
+Runtime brand identity in Core derives from two canonical constants at the top of `config/app_config.rb` (overrideable via environment variables `APP_NAME` and `APP_SLUG`, with `APP_DEEP_LINK_SCHEME`, `SMTP_DOMAIN`, `S3_BUCKET`, `TEST_DATABASE_URL`, `JWT_SECRET_KEY`, email templates, locales, admin UI, and speech user agents derived automatically).
 
 RexOne Core serves as the master rebranding engine for the entire ecosystem. Product creators can rebrand Core, Web, and Mobile simultaneously in a single command:
 

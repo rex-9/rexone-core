@@ -1,5 +1,6 @@
 class Payment::ProductSerializer < ApplicationSerializer
   attributes :id, :code, :name, :description, :unit_amount, :currency, :interval,
+             :consumable,
              :stripe_product_id, :stripe_price_id, :google_play_product_id, :app_store_product_id,
              :active, :created_at, :updated_at, :discarded_at, :undiscarded_at
 

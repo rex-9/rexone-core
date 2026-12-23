@@ -27,6 +27,92 @@ RSpec.describe "V1 Payment Subscriptions API", type: :request do
       expect(response_meta.dig("pagination", "limit")).to eq(2)
       expect(response_meta.dig("pagination", "total_count")).to eq(3)
     end
+
+    it "returns active subscriptions across all providers including Stripe-only plans when requested from mobile" do
+      stripe_only_product = create(
+        :payment_product,
+        name: "Web Pro Annual",
+        google_play_product_id: nil,
+        app_store_product_id: nil,
+        unit_amount: 9_900,
+        currency: "usd",
+        interval: "year"
+      )
+      mmk_apple_product = create(
+        :payment_product,
+        :app_store,
+        name: "iOS Monthly MMK",
+        unit_amount: 10_000,
+        currency: "mmk",
+        interval: "month"
+      )
+      play_product = create(:payment_product, :google_play, name: "Play Monthly", unit_amount: 1_299, currency: "usd", interval: "month")
+
+      stripe_sub = create(
+        :payment_subscription,
+        user: user,
+        product: stripe_only_product,
+        provider: PaymentConstants::Provider::STRIPE,
+        unit_amount: 9_900,
+        currency: "usd",
+        status: "active"
+      )
+      apple_sub = create(
+        :payment_subscription,
+        user: user,
+        product: mmk_apple_product,
+        provider: PaymentConstants::Provider::APP_STORE,
+        provider_subscription_item_id: nil,
+        provider_price_id: nil,
+        unit_amount: 10_000,
+        currency: "mmk",
+        status: "active"
+      )
+      play_sub = create(
+        :payment_subscription,
+        user: user,
+        product: play_product,
+        provider: PaymentConstants::Provider::GOOGLE_PLAY,
+        provider_subscription_item_id: nil,
+        provider_price_id: nil,
+        unit_amount: 1_299,
+        currency: "usd",
+        status: "active"
+      )
+
+      get "/v1/payment/subscriptions",
+          headers: headers.merge(AuthConstants::Headers::PLATFORM => AuthConstants::Platform::IOS)
+
+      expect(response).to have_http_status(:ok)
+      by_id = response_data.index_by { |item| item["id"] }
+      expect(by_id.keys).to contain_exactly(stripe_sub.id, apple_sub.id, play_sub.id)
+
+      expect(by_id[stripe_sub.id]["attributes"]).to include(
+        "provider" => PaymentConstants::Provider::STRIPE,
+        "provider_label" => "Stripe",
+        "cancelable" => true,
+        "price" => "USD 99.00",
+        "product_id" => stripe_only_product.id,
+        "product_name" => "Web Pro Annual",
+        "product_code" => stripe_only_product.code,
+        "period_label" => "yearly"
+      )
+      expect(by_id[stripe_sub.id]["attributes"]["current_period_end"]).to be_present
+
+      expect(by_id[apple_sub.id]["attributes"]).to include(
+        "provider" => PaymentConstants::Provider::APP_STORE,
+        "cancelable" => false,
+        "price" => "MMK 10,000",
+        "product_name" => "iOS Monthly MMK"
+      )
+
+      expect(by_id[play_sub.id]["attributes"]).to include(
+        "provider" => PaymentConstants::Provider::GOOGLE_PLAY,
+        "cancelable" => false,
+        "price" => "USD 12.99",
+        "product_name" => "Play Monthly"
+      )
+    end
   end
 
   describe "GET /v1/payment/subscriptions/:id" do
@@ -77,6 +163,32 @@ RSpec.describe "V1 Payment Subscriptions API", type: :request do
 
       expect(response).to have_http_status(:unprocessable_content)
     end
+
+    it "rejects canceling store-managed App Store and Google Play subscriptions" do
+      expect(Payment::Providers::Client).not_to receive(:cancel_subscription)
+
+      [ PaymentConstants::Provider::APP_STORE, PaymentConstants::Provider::GOOGLE_PLAY ].each do |provider|
+        iap_sub = create(
+          :payment_subscription,
+          user: user,
+          product: product,
+          provider: provider,
+          provider_subscription_item_id: nil,
+          provider_price_id: nil,
+          status: "active"
+        )
+
+        post "/v1/payment/subscriptions/#{iap_sub.id}/cancel", headers: headers
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(response_status["error"]).to eq(
+          MessageService::Payment.t(
+            MessageService::Payment::STORE_MANAGED_SUBSCRIPTION,
+            provider: PaymentConstants::Provider.label(provider)
+          )
+        )
+      end
+    end
   end
 
   describe "POST /v1/payment/subscriptions/:id/resume" do
@@ -115,6 +227,30 @@ RSpec.describe "V1 Payment Subscriptions API", type: :request do
       post "/v1/payment/subscriptions/#{subscription.id}/resume", headers: headers
 
       expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "rejects resuming store-managed IAP subscriptions" do
+      expect(Payment::Providers::Client).not_to receive(:resume_subscription)
+      iap_sub = create(
+        :payment_subscription,
+        user: user,
+        product: product,
+        provider: PaymentConstants::Provider::APP_STORE,
+        provider_subscription_item_id: nil,
+        provider_price_id: nil,
+        status: "active",
+        cancel_at_period_end: true
+      )
+
+      post "/v1/payment/subscriptions/#{iap_sub.id}/resume", headers: headers
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response_status["error"]).to eq(
+        MessageService::Payment.t(
+          MessageService::Payment::STORE_MANAGED_SUBSCRIPTION,
+          provider: PaymentConstants::Provider.label(PaymentConstants::Provider::APP_STORE)
+        )
+      )
     end
   end
 

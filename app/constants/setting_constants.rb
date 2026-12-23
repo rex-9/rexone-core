@@ -58,6 +58,8 @@ module SettingConstants
     PAYMENT_STRIPE_SUCCESS_PATH = "payment.stripe_success_path".freeze
     PAYMENT_STRIPE_CANCEL_PATH  = "payment.stripe_cancel_path".freeze
     PAYMENT_BATCH_COUPON_LIMIT  = "payment.batch_coupon_limit".freeze
+    PAYMENT_IAP_IOS_ENABLED     = "payment.iap_ios_enabled".freeze
+    PAYMENT_IAP_ANDROID_ENABLED = "payment.iap_android_enabled".freeze
 
     # AI
     AI_DEFAULT_PROVIDER    = "ai.default_provider".freeze
@@ -170,7 +172,7 @@ module SettingConstants
       label: "Sender Email Address",
       description: "Default From address displayed on outgoing transactional emails.",
       value_type: ValueType::STRING,
-      default_value: "support@rexone.com",
+      default_value: "support@#{AppConfig::SMTP_DOMAIN}",
       required: true
     },
     {
@@ -224,7 +226,7 @@ module SettingConstants
       min: 1
     },
 
-    # Payment (3)
+    # Payment (5)
     {
       key: Keys::PAYMENT_STRIPE_SUCCESS_PATH,
       category: Category::PAYMENT,
@@ -253,6 +255,24 @@ module SettingConstants
       required: true,
       min: 1,
       max: 1000
+    },
+    {
+      key: Keys::PAYMENT_IAP_IOS_ENABLED,
+      category: Category::PAYMENT,
+      label: "Enable Apple App Store IAP",
+      description: "Enable Apple App Store in-app purchases on iOS clients. When enabled, iOS paid checkout is restricted strictly to Apple App Store IAP.",
+      value_type: ValueType::BOOLEAN,
+      default_value: "false",
+      is_public: true
+    },
+    {
+      key: Keys::PAYMENT_IAP_ANDROID_ENABLED,
+      category: Category::PAYMENT,
+      label: "Enable Google Play IAP",
+      description: "Enable Google Play in-app purchases on Android clients. When enabled, Android paid checkout is restricted strictly to Google Play IAP.",
+      value_type: ValueType::BOOLEAN,
+      default_value: "false",
+      is_public: true
     },
 
     # AI (10)
@@ -739,6 +759,22 @@ module SettingConstants
       label: "Stripe",
       env_keys: %w[STRIPE_SECRET_KEY STRIPE_PUBLISHABLE_KEY STRIPE_WEBHOOK_SECRET],
       setting_keys: [ Keys::PAYMENT_STRIPE_SUCCESS_PATH, Keys::PAYMENT_STRIPE_CANCEL_PATH ]
+    },
+    {
+      key: "payment.app_store",
+      category: Category::PAYMENT,
+      label: "Apple App Store IAP",
+      env_keys: %w[APPLE_APP_STORE_BUNDLE_ID APPLE_APP_STORE_ISSUER_ID APPLE_APP_STORE_KEY_ID APPLE_APP_STORE_PRIVATE_KEY],
+      setting_keys: [ Keys::PAYMENT_IAP_IOS_ENABLED ],
+      active_when: { key: Keys::PAYMENT_IAP_IOS_ENABLED, value: "true" }
+    },
+    {
+      key: "payment.google_play",
+      category: Category::PAYMENT,
+      label: "Google Play IAP",
+      env_keys: %w[GOOGLE_PLAY_PACKAGE_NAME GOOGLE_PLAY_SERVICE_ACCOUNT_JSON],
+      setting_keys: [ Keys::PAYMENT_IAP_ANDROID_ENABLED ],
+      active_when: { key: Keys::PAYMENT_IAP_ANDROID_ENABLED, value: "true" }
     },
     {
       key: "speech.azure",

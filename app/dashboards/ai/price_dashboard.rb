@@ -4,7 +4,9 @@ require "administrate/base_dashboard"
 
 class Ai::PriceDashboard < Administrate::BaseDashboard
   def display_resource(price)
-    "#{price.provider.upcase}: #{price.model} ($#{price.input_cost_per_million}/$#{price.output_cost_per_million} per 1M)"
+    input_cost = MoneyService.format_major(price.input_cost_per_million, price.currency, style: :symbol)
+    output_cost = MoneyService.format_major(price.output_cost_per_million, price.currency, style: :symbol)
+    "#{price.provider.upcase}: #{price.model} (#{input_cost}/#{output_cost} per 1M)"
   end
 
   ATTRIBUTE_TYPES = {
@@ -12,9 +14,9 @@ class Ai::PriceDashboard < Administrate::BaseDashboard
     provider: Field::String,
     model: Field::String,
     currency: Field::String,
-    input_cost_per_million: Field::Number.with_options(decimals: 6, prefix: "$"),
-    cached_cost_per_million: Field::Number.with_options(decimals: 6, prefix: "$"),
-    output_cost_per_million: Field::Number.with_options(decimals: 6, prefix: "$"),
+    input_cost_per_million: Field::Number.with_options(decimals: 6, prefix: MoneyService.symbol_for(MoneyService::DEFAULT_CURRENCY)),
+    cached_cost_per_million: Field::Number.with_options(decimals: 6, prefix: MoneyService.symbol_for(MoneyService::DEFAULT_CURRENCY)),
+    output_cost_per_million: Field::Number.with_options(decimals: 6, prefix: MoneyService.symbol_for(MoneyService::DEFAULT_CURRENCY)),
     created_at: Field::DateTime,
     updated_at: Field::DateTime,
     discarded_at: Field::DateTime

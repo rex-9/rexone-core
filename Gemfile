@@ -4,7 +4,7 @@ source "https://rubygems.org"
 # Rails
 # ============================================================
 
-gem "psych", "~> 5.5.0"
+gem "psych", "~> 5.5.5"
 # json 3.0 made JSON.parse keyword-only; Rails 8.1.3 still passes a positional options hash.
 gem "json", "< 3.0" # Don't update this one here, it's for JSON.parse compat with Rails 8.1.3.1
 # Bundle edge Rails instead: gem "rails", github: "rails/rails", branch: "main"
@@ -93,9 +93,9 @@ gem "rack-attack", "~> 6.8"
 # ============================================================
 
 gem "cloudinary", "~> 2.4"
-gem "stripe", "~> 21.0"
+gem "stripe", "~> 22.0"
 gem "websocket-client-simple", "~> 0.9"
-gem "aws-sdk-s3", "~> 1.247.0" # need only when STORAGE_PROVIDER=garage
+gem "aws-sdk-s3", "~> 1.249.0" # need only when STORAGE_PROVIDER=garage
 
 # ============================================================
 # Utilities
@@ -133,7 +133,7 @@ group :development, :test do
 end
 
 group :development do
-  gem "solargraph", "~> 0.62.1"
+  gem "solargraph", "~> 0.63.0"
 end
 
 gem "discard", "~> 2.0"

@@ -292,6 +292,8 @@ module Openapi
             enum: Payment::Product.intervals.values + [ nil ],
             description: "Use null for one-time products."
           },
+          enable_stripe: { type: :boolean, default: true, description: "Enable Stripe checkout and catalog sync for this product." },
+          consumable: { type: :boolean, default: false, description: "True for repeatable consumable in-app purchases." },
           google_play_product_id: { type: :string, nullable: true, example: "monthly_tier1" },
           app_store_product_id: { type: :string, nullable: true, example: "monthly_tier1" },
           active: { type: :boolean, default: true }
@@ -665,18 +667,18 @@ module Openapi
         product_id: UUID.merge(description: "Target product UUID.")
       ),
       payment_verify_request: object(
-        required: %i[product_id provider],
-        product_id: UUID.merge(description: "Target product UUID."),
+        required: %i[provider],
+        product_id: UUID.merge(nullable: true, description: "Target product UUID (required if store_product_id is omitted)."),
+        store_product_id: { type: :string, nullable: true, description: "Store product SKU (used for Restore Purchases when product_id is omitted)." },
         provider: {
           type: :string,
-          enum: [ PaymentConstants::Provider::GOOGLE_PLAY, PaymentConstants::Provider::APP_STORE ],
-          description: "In-app purchase provider."
+          enum: PaymentConstants::Provider::IN_APP,
+          description: "In-app purchase provider (google_play or app_store)."
         },
-        transaction_id: { type: :string, nullable: true, description: "Transaction ID (required for App Store)." },
-        purchase_token: { type: :string, nullable: true, description: "Purchase token (required for Google Play)." },
-        receipt_data: { type: :string, nullable: true, description: "Receipt payload or signed data." },
-        package_name: { type: :string, nullable: true, description: "App package identifier." },
-        coupon_code: { type: :string, nullable: true, description: "Optional coupon or promo code applied." },
+        transaction_id: { type: :string, nullable: true, description: "Optional store transaction or order ID." },
+        purchase_token: { type: :string, nullable: true, description: "Google Play purchase token." },
+        receipt_data: { type: :string, nullable: true, description: "Signed StoreKit 2 JWS transaction receipt." },
+        package_name: { type: :string, nullable: true, description: "Android package name or iOS bundle identifier." },
         metadata: ref(:purchase_metadata)
       ),
       ai_chat_request: object(
@@ -1106,14 +1108,11 @@ module Openapi
         required: %i[verified product_id provider],
         verified: { type: :boolean, example: true },
         product_id: UUID,
-        provider: { type: :string, enum: [ PaymentConstants::Provider::GOOGLE_PLAY, PaymentConstants::Provider::APP_STORE ] },
+        provider: { type: :string, enum: PaymentConstants::Provider::IN_APP },
         purchase_id: UUID.merge(nullable: true),
         subscription_id: UUID.merge(nullable: true),
         access_id: UUID.merge(nullable: true),
-        expires_at: DATE_TIME,
-        coupon_code: { type: :string, nullable: true },
-        discount_amount: { type: :integer, nullable: true },
-        final_amount: { type: :integer, nullable: true }
+        expires_at: DATE_TIME
       ),
       payment_verify_response: object(
         required: %i[status data],
@@ -1224,6 +1223,7 @@ module Openapi
         recurring: { type: :boolean },
         free: { type: :boolean },
         active: { type: :boolean },
+        consumable: { type: :boolean },
         stripe_product_id: { type: :string, nullable: true },
         stripe_price_id: { type: :string, nullable: true },
         google_play_product_id: { type: :string, nullable: true },
@@ -1249,6 +1249,7 @@ module Openapi
         user_id: UUID,
         product_id: UUID,
         provider: { type: :string },
+        provider_label: { type: :string, nullable: true },
         provider_subscription_id: { type: :string },
         provider_customer_id: { type: :string, nullable: true },
         provider_subscription_item_id: { type: :string, nullable: true },
@@ -1284,6 +1285,7 @@ module Openapi
         card_funding: { type: :string, nullable: true },
         masked_card_number: { type: :string, nullable: true },
         product_name: { type: :string, nullable: true },
+        product_code: { type: :string, nullable: true },
         price: { type: :string, nullable: true },
         period_label: { type: :string, nullable: true },
         created_at: DATE_TIME,
@@ -1299,6 +1301,7 @@ module Openapi
         user_id: UUID,
         product_id: UUID.merge(nullable: true),
         provider: { type: :string },
+        provider_label: { type: :string, nullable: true },
         provider_payment_id: { type: :string },
         provider_charge_id: { type: :string, nullable: true },
         provider_customer_id: { type: :string, nullable: true },
@@ -1325,6 +1328,7 @@ module Openapi
         card_funding: { type: :string, nullable: true },
         masked_card_number: { type: :string, nullable: true },
         product_name: { type: :string, nullable: true },
+        product_code: { type: :string, nullable: true },
         created_at: DATE_TIME,
         updated_at: DATE_TIME
       ),
@@ -1544,6 +1548,21 @@ module Openapi
             tags: "Webhooks", summary: "Receive, persist, and queue a Stripe webhook", security: nil,
             body: { type: :object, additionalProperties: true },
             parameters: [ { name: "Stripe-Signature", in: :header, required: true, schema: { type: :string } } ],
+            errors: [ 400, 500, 503 ]
+          )
+        },
+        "/webhooks/app_store" => {
+          post: operation(
+            tags: "Webhooks", summary: "Receive, verify JWS, persist, and queue an Apple App Store Server Notification V2 webhook", security: nil,
+            body: { type: :object, additionalProperties: true },
+            errors: [ 400, 500, 503 ]
+          )
+        },
+        "/webhooks/google_play" => {
+          post: operation(
+            tags: "Webhooks", summary: "Receive, verify OIDC JWT, persist, and queue a Google Play RTDN Pub/Sub webhook", security: nil,
+            body: { type: :object, additionalProperties: true },
+            parameters: [ { name: "Authorization", in: :header, required: true, schema: { type: :string } } ],
             errors: [ 400, 500, 503 ]
           )
         },
@@ -1806,16 +1825,17 @@ module Openapi
         end
       end
       paths["/v1/admin/payment/products"] = {
-        get: operation(tags: "Admin / Payment Products", summary: "List Stripe-backed products for the admin client",
+        get: operation(tags: "Admin / Payment Products", summary: "List products for the admin client",
                        parameters: [
                          query_parameter(:page, type: :integer),
                          query_parameter(:limit, type: :integer, minimum: 1),
                          query_parameter(:search, type: :string),
+                         query_parameter(:provider, type: :string, description: "Filter by provider or comma-separated list (stripe, google_play, app_store, in_app)"),
                          query_parameter(:discarded, type: :boolean),
                          query_parameter(:sort_by, type: :string),
                          query_parameter(:sort_order, enum: SortConstants::Order::ALL)
                        ], errors: [ 401, 403 ]),
-        post: operation(tags: "Admin / Payment Products", summary: "Create a Stripe-backed product", success: 201,
+        post: operation(tags: "Admin / Payment Products", summary: "Create a product across Stripe and/or in-app stores", success: 201,
                         body: ref(:admin_product_request), errors: [ 401, 403, 422 ])
       }
       paths["/v1/admin/payment/products/{id}"] = {
@@ -2081,7 +2101,8 @@ module Openapi
             query_parameter(:page, type: :integer),
             query_parameter(:limit, type: :integer, minimum: 1),
             query_parameter(:search, type: :string, description: "Filter by product name or description"),
-            query_parameter(:recurring, type: :boolean, description: "Filter by recurring or one-time products")
+            query_parameter(:recurring, type: :boolean, description: "Filter by recurring or one-time products"),
+            query_parameter(:provider, type: :string, description: "Filter by provider or comma-separated list (stripe, google_play, app_store, in_app)")
           ],
           errors: [ 401 ]
         )
@@ -2091,7 +2112,7 @@ module Openapi
                        parameters: [ path_parameter(:id) ], errors: [ 401, 404 ])
       }
       paths["/v1/payment/subscriptions"] = {
-        get: operation(tags: "Payments", summary: "List the current user's subscriptions", errors: [ 401 ])
+        get: operation(tags: "Payments", summary: "List the current user's subscriptions across all providers", errors: [ 401 ])
       }
       paths["/v1/payment/subscriptions/{id}"] = {
         get: operation(tags: "Payments", summary: "Get a subscription",
@@ -2154,7 +2175,9 @@ module Openapi
       }
       paths["/v1/payment/session"] = {
         post: operation(
-          tags: "Payments", summary: "Create a Stripe Checkout session",
+          tags: "Payments",
+          summary: "Create a Stripe Checkout session",
+          description: "Creates a Stripe Checkout session (or grants instant access for free or 100%-discounted one-time products). Returns 422 if the user already holds an active or trialing recurring subscription on any provider, if iOS/Android platform IAP enforcement is enabled for paid products, or if the product is not enabled on Stripe.",
           body: ref(:checkout_session_request),
           errors: [ 401, 404, 422 ]
         )

@@ -48,7 +48,9 @@ RSpec.describe "OpenAPI V1 document" do
       "/v1/client/versions/user-version",
       "/v1/feedbacks",
       "/v1/assets",
-      "/webhooks/stripe"
+      "/webhooks/stripe",
+      "/webhooks/app_store",
+      "/webhooks/google_play"
     )
   end
 
@@ -95,7 +97,7 @@ RSpec.describe "OpenAPI V1 document" do
     document[:paths].each do |path, methods|
       methods.each do |method, operation|
         operation.fetch(:requestBody, {}).fetch(:content, {}).each do |content_type, media_type|
-          next if path == "/webhooks/stripe"
+          next if [ "/webhooks/stripe", "/webhooks/app_store", "/webhooks/google_play" ].include?(path)
 
           expect(media_type.fetch(:schema)).to include(:"$ref"),
             "#{method.to_s.upcase} #{path} (#{content_type}) must reference a named request schema"

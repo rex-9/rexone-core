@@ -3,7 +3,7 @@
 | Parameter           | Configuration                                                                                                   |
 | :------------------ | :-------------------------------------------------------------------------------------------------------------- |
 | **Database Engine** | PostgreSQL 18                                                                                                   |
-| **Schema Version**  | `2026_09_16_173001`                                                                                             |
+| **Schema Version**  | `2026_12_23_130000`                                                                                             |
 | **Key Conventions** | UUID v4 Primary Keys (`gen_random_uuid()`), Soft Deletion (`discard` gem), Audit Tracking (`Auditable` concern) |
 
 ### 🏛️ Mandatory Synchronization Law (LAW.md #12)
@@ -330,10 +330,11 @@ erDiagram
 | `currency`               | `string`   |    ❌    | -                   | Currency code (e.g. `usd`)                                                                                  |
 | `interval`               | `string`   |    ✔️    | `NULL`              | Billing interval: `day`, `week`, `month`, `year`, or `NULL` (one-time / free)                               |
 | `active`                 | `boolean`  |    ❌    | `true`              | Availability status                                                                                         |
-| `stripe_product_id`      | `string`   |    ✔️    | `NULL`              | Stripe product identifier (`prod_...`). NULL if unavailable on Stripe / free                                |
-| `stripe_price_id`        | `string`   |    ✔️    | `NULL`              | Stripe price/plan identifier (`price_...`). NULL if unavailable on Stripe / free                            |
-| `google_play_product_id` | `string`   |    ✔️    | `NULL`              | Google Play product/SKU identifier (e.g. `com.rexone.pro.monthly`). NULL if unavailable on Play Store       |
-| `app_store_product_id`   | `string`   |    ✔️    | `NULL`              | Apple App Store product/in-app identifier (e.g. `com.rexone.pro.monthly`). NULL if unavailable on App Store |
+| `consumable`             | `boolean`  |    ❌    | `false`             | Indicates repeatable consumable in-app purchases (e.g. one-time top-ups vs non-consumable unlocks)          |
+| `stripe_product_id`      | `string`   |    ✔️    | `NULL`              | Stripe product identifier (`prod_...`). NULL if unavailable on Stripe / free (blank normalized to NULL)     |
+| `stripe_price_id`        | `string`   |    ✔️    | `NULL`              | Stripe price/plan identifier (`price_...`). NULL if unavailable on Stripe / free (blank normalized to NULL) |
+| `google_play_product_id` | `string`   |    ✔️    | `NULL`              | Google Play product/SKU identifier (e.g. `com.rexone.pro.monthly`). NULL if unavailable on Play Store (blank normalized to NULL) |
+| `app_store_product_id`   | `string`   |    ✔️    | `NULL`              | Apple App Store product/in-app identifier (e.g. `com.rexone.pro.monthly`). NULL if unavailable on App Store (blank normalized to NULL) |
 | `created_by_id`          | `uuid`     |    ✔️    | `NULL`              | Auditing: Creator                                                                                           |
 | `updated_by_id`          | `uuid`     |    ✔️    | `NULL`              | Auditing: Modifier                                                                                          |
 | `discarded_by_id`        | `uuid`     |    ✔️    | `NULL`              | Auditing: Discarder                                                                                         |
@@ -351,6 +352,10 @@ erDiagram
 - `index_payment_products_on_google_play_product_id` (`google_play_product_id`, unique)
 - `index_payment_products_on_app_store_product_id` (`app_store_product_id`, unique)
 - `index_payment_products_on_discarded_at` (`discarded_at`)
+
+**Check Constraints**:
+
+- `chk_payment_products_non_negative_unit_amount`: `unit_amount >= 0`
 
 ---
 
@@ -408,7 +413,11 @@ erDiagram
 - `index_payment_subscriptions_on_current_period_end` (`current_period_end`)
 - FKs to `users(id)` and `payment_products(id)`.
 
-Subscription synchronization supports Stripe, Google Play, and Apple App Store. Integer price fields are stored as a subscription snapshot rather than read later from the mutable product row. Decimal prices are intentionally unsupported.
+**Check Constraints**:
+
+- `chk_payment_subscriptions_positive_billing_fields`: `unit_amount >= 0 AND quantity > 0 AND interval_count > 0`
+
+Subscription synchronization supports Stripe, Google Play, and Apple App Store. Integer price fields are stored as a subscription snapshot rather than read later from the mutable product row. Decimal prices are intentionally unsupported. Model validations normalize `currency` via `MoneyService.normalize_currency` and enforce `current_period_end >= current_period_start`.
 
 ---
 
@@ -460,6 +469,10 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 - `index_payment_purchases_on_status` (`status`)
 - `index_payment_purchases_on_payment_method_type` (`payment_method_type`)
 - FKs to `users(id)` and `payment_products(id)`.
+
+**Check Constraints**:
+
+- `chk_payment_purchases_non_negative_amounts`: `unit_amount >= 0 AND COALESCE(amount_received, 0) >= 0 AND COALESCE(amount_capturable, 0) >= 0`
 
 ---
 
@@ -550,6 +563,10 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 - `index_coupons_on_target_product_ids` (`target_product_ids`, GIN)
 - FK to `users(id)` via `referrer_id`.
 
+**Check Constraints**:
+
+- `chk_coupons_valid_amounts_and_limits`: `amount > 0 AND used_count >= 0 AND COALESCE(max_usage, 0) >= 0 AND COALESCE(max_usage_per_user, 0) >= 0`
+
 **Stripe Synchronization & Immutability Invariants**:
 
 - **Immutability of Financial Terms**: Financial parameters (`code`, `coupon_type`, `amount`, `currency`, `max_usage`, `expires_at`) are strictly immutable once created, ensuring deterministic parity with Stripe coupons. To alter terms, coupons must be destroyed and recreated.
@@ -603,10 +620,15 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 
 **Indexes & Foreign Keys**:
 
+- `index_user_coupons_on_coupon_and_payment` (UNIQUE: `coupon_id`, `payment_id`, `payment_type`)
 - `index_user_coupons_on_payment_id_and_payment_type` (`payment_id`, `payment_type`)
 - `index_user_coupons_on_coupon_id_and_user_id` (`coupon_id`, `user_id`)
 - `index_user_coupons_on_discarded_at` (`discarded_at`)
 - FKs to `coupons(id)`, `users(id)`, and `payment_products(id)`.
+
+**Check Constraints**:
+
+- `chk_user_coupons_valid_discount_arithmetic`: `discount_amount >= 0 AND original_amount >= 0 AND final_amount >= 0 AND discount_amount <= original_amount AND final_amount = original_amount - discount_amount`
 
 ---
 
@@ -1159,7 +1181,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 ### 11.3. `settings`
 
 - **Model**: [`Setting`](app/models/setting.rb)
-- **Description**: Typed key-value runtime configuration registry persisted in PostgreSQL (`53` seeded keys across `8` categories) so operators can update operational parameters without redeploying the server or inflating `.env`. Reads are cached via `SettingService` (60s TTL, automatic cache invalidation on write) with registry fallback before seeding; environment-locked storage topology (`S3_*`, `STORAGE_PROVIDER`) remains in `.env`.
+- **Description**: Typed key-value runtime configuration registry persisted in PostgreSQL (`59` seeded keys across `8` categories, including public mobile IAP flags `payment.iap_ios_enabled` and `payment.iap_android_enabled`) so operators can update operational parameters without redeploying the server or inflating `.env`. Reads are cached via `SettingService` (60s TTL, automatic cache invalidation on write) with registry fallback before seeding; environment-locked storage topology (`S3_*`, `STORAGE_PROVIDER`) remains in `.env`.
 
 | Column              | Type       | Nullable | Default             | Description / Notes                                                                                                    |
 | :------------------ | :--------- | :------: | :------------------ | :--------------------------------------------------------------------------------------------------------------------- |

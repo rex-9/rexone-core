@@ -49,6 +49,7 @@ module MessageService
     COUPON_NOT_APPLICABLE_ROLE = "payment.coupons.not_applicable_role"
     COUPON_NOT_APPLICABLE_USER = "payment.coupons.not_applicable_user"
     COUPON_CURRENCY_MISMATCH = "payment.coupons.currency_mismatch"
+    COUPON_SYNC_FAILED = "payment.coupons.sync_failed"
     TOO_MANY_COUPON_ATTEMPTS = "payment.coupons.too_many_attempts"
     TOO_MANY_COUPON_ATTEMPTS_WITH_WAIT = "payment.coupons.too_many_attempts_with_wait"
     USER_COUPONS_FETCHED = "payment.user_coupons.fetched"
@@ -58,6 +59,8 @@ module MessageService
     ACTIVE_SUBSCRIPTION_EXISTS = "payment.checkout.active_subscription_exists"
     ACTIVE_ACCESS_EXISTS = "payment.checkout.active_access_exists"
     FREE_ACCESS_GRANTED = "payment.checkout.free_access_granted"
+    STRIPE_NOT_SUPPORTED = "payment.checkout.stripe_not_supported"
+    IAP_REQUIRED_ON_PLATFORM = "payment.checkout.iap_required_on_platform"
     CHECKOUT_CREATE_FAILED = "payment.checkout.create_failed"
     CHECKOUT_CREATED = "payment.checkout.created"
     SESSION_NOT_FOUND = "payment.checkout.session_not_found"
@@ -66,6 +69,7 @@ module MessageService
     ALREADY_SCHEDULED_FOR_CANCELLATION =
       "payment.subscriptions.already_scheduled_for_cancellation"
     NOT_CANCELABLE = "payment.subscriptions.not_cancelable"
+    STORE_MANAGED_SUBSCRIPTION = "payment.subscriptions.store_managed"
     CANCEL_FAILED = "payment.subscriptions.cancel_failed"
     CANNOT_RESUME = "payment.subscriptions.cannot_resume"
     NOT_SCHEDULED_FOR_CANCELLATION =
@@ -77,6 +81,8 @@ module MessageService
 
     # Webhook responses
     INVALID_STRIPE_SIGNATURE = "payment.webhooks.invalid_stripe_signature"
+    INVALID_APP_STORE_SIGNATURE = "payment.webhooks.invalid_app_store_signature"
+    INVALID_GOOGLE_PLAY_SIGNATURE = "payment.webhooks.invalid_google_play_signature"
     INVALID_JSON_PAYLOAD = "payment.webhooks.invalid_json_payload"
     WEBHOOK_QUEUE_FAILED = "payment.webhooks.queue_failed"
     WEBHOOK_PERSIST_FAILED = "payment.webhooks.persist_failed"
@@ -90,6 +96,9 @@ module MessageService
     IN_APP_NOT_SUPPORTED = "payment.verification.in_app_not_supported"
     GOOGLE_PLAY_NOT_SUPPORTED = "payment.verification.google_play_not_supported"
     APP_STORE_NOT_SUPPORTED = "payment.verification.app_store_not_supported"
+    PRODUCT_IDENTIFIER_REQUIRED = "payment.verification.product_identifier_required"
+    PRODUCT_STORE_MISMATCH = "payment.verification.product_store_mismatch"
+    IAP_COUPONS_NOT_SUPPORTED = "payment.verification.iap_coupons_not_supported"
 
     # Notifications
     PAYMENT_SUCCESS_TITLE = "payment.notifications.payment_success.title"

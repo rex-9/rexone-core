@@ -126,7 +126,7 @@ RSpec.describe EmailService::TemplateRenderer do
       expect(html).to include("50% OFF")
       expect(html).to include("Oct 1, 2026")
       expect(html).to include("Offer limited to the first 500 redemptions.")
-      expect(html).to include("&copy; 2026 RexOne Ecosystem")
+      expect(html).to include("&copy; #{Time.current.year} RexOne Ecosystem")
     end
 
     it "escapes untrusted user input to prevent HTML injection" do
@@ -179,6 +179,28 @@ RSpec.describe EmailService::TemplateRenderer do
       expect(described_class.subject("email_confirmation")).to eq("Confirm your RexOne email")
       expect(described_class.subject("email_confirmation", subject: "Custom Subject: {{code}}", code: "123")).to eq("Custom Subject: 123")
       expect(described_class.subject("custom_campaign_notice")).to eq("Custom Campaign Notice")
+    end
+  end
+
+  describe "dynamic APP_NAME rendering" do
+    it "derives subjects, copy, default CTA, footer, and split wordmark from AppConfig::APP_NAME" do
+      stub_const("AppConfig::APP_NAME", "Atomic Note")
+
+      expect(described_class.subject("email_confirmation")).to eq("Confirm your Atomic Note email")
+      html = described_class.render("welcome", user_name: "Rex")
+      expect(html).to include("ATOMIC<span style=\"color:#{DesignConstants::Colors::TEXT_PRIMARY};\">NOTE</span>")
+      expect(html).to include("Welcome to Atomic Note")
+      expect(html).to include("thanks for joining Atomic Note")
+      expect(html).to include("registered user of Atomic Note.")
+      expect(html).to include("&copy; #{Time.current.year} Atomic Note Ecosystem")
+
+      cta_html = described_class.render_content(title: "Update", body: "Check this", cta_url: "/home")
+      expect(cta_html).to include("Open Atomic Note")
+
+      stub_const("AppConfig::APP_NAME", "Nova")
+      single_word_html = described_class.render("welcome", user_name: "Rex")
+      expect(single_word_html).to include("NOVA")
+      expect(single_word_html).not_to include("NOVA<span style=\"color:#{DesignConstants::Colors::TEXT_PRIMARY};\">")
     end
   end
 end

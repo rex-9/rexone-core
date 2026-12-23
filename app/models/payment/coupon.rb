@@ -17,7 +17,10 @@ class Payment::Coupon < ApplicationRecord
     usd: PaymentConstants::Currency::USD,
     mmk: PaymentConstants::Currency::MMK,
     sgd: PaymentConstants::Currency::SGD
-  }, prefix: true
+  }, prefix: true, validate: { allow_nil: true }
+
+  # ===== NORMALIZATIONS =====
+  normalizes :currency, with: ->(value) { value.present? ? MoneyService.normalize_currency(value) : nil }
 
   # ===== VALIDATIONS =====
   validates :title, presence: true
@@ -30,11 +33,11 @@ class Payment::Coupon < ApplicationRecord
               message: "must contain only uppercase letters and numbers (no hyphens or special characters)"
             }
   validates :provider, presence: true, inclusion: { in: PaymentConstants::Provider::ALL }
-  validates :amount, numericality: { greater_than: 0 }
+  validates :amount, numericality: { only_integer: true, greater_than: 0 }
   validates :coupon_type, presence: true
-  validates :max_usage, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
-  validates :max_usage_per_user, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
-  validates :used_count, numericality: { greater_than_or_equal_to: 0 }
+  validates :max_usage, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :max_usage_per_user, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :used_count, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
   validate :validate_percentage_amount
   validate :validate_fixed_currency_presence
   validate :validate_user_usage_within_max_usage
@@ -83,16 +86,22 @@ class Payment::Coupon < ApplicationRecord
     metadata.failed?
   end
 
-  def calculate_discount(product)
-    product_amount = product.unit_amount.to_i
+  def calculate_discount_for(amount_minor:, currency:)
+    base_amount = [ amount_minor.to_i, 0 ].max
     discount = if percentage?
-      (product_amount * (amount / 100.0)).round
+      MoneyService.calculate_percentage_discount(base_amount, amount)
+    elsif self.currency.blank? || MoneyService.normalize_currency(self.currency) == MoneyService.normalize_currency(currency)
+      amount.to_i.clamp(0, base_amount)
     else
-      [ amount, product_amount ].min
+      0
     end
 
-    final = [ product_amount - discount, 0 ].max
+    final = [ base_amount - discount, 0 ].max
     { discount_amount: discount, final_amount: final }
+  end
+
+  def calculate_discount(product)
+    calculate_discount_for(amount_minor: product.unit_amount.to_i, currency: product.currency)
   end
 
   def applicable_to?(user:, product:)
@@ -105,7 +114,7 @@ class Payment::Coupon < ApplicationRecord
     return { valid: false, error: MessageService::Payment::COUPON_INVALID } if expired?
     return { valid: false, error: MessageService::Payment::COUPON_INVALID } if exhausted?
 
-    if currency.present? && currency.downcase != product.currency.downcase
+    if currency.present? && MoneyService.normalize_currency(currency) != MoneyService.normalize_currency(product.currency)
       return { valid: false, error: MessageService::Payment::COUPON_CURRENCY_MISMATCH }
     end
 

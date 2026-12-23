@@ -37,6 +37,74 @@ RSpec.describe AnalyticsService::Overview, type: :service do
       expect(result[:breakdowns][:subscriptions_by_interval]).to eq({ "month" => 1 })
       expect(result[:breakdowns][:feedback_ratings]).to eq({ 5 => 1 })
       expect(result[:breakdowns][:errors_by_platform]).to eq({ "web" => 1 })
+      expect(result[:breakdowns][:revenue_by_currency]).to eq({ "usd" => 100.0 })
+    end
+
+    it "keeps non-USD revenue and discounts out of USD KPIs and reports each currency accurately in revenue_by_currency" do
+      user = create(:user)
+      usd_product = create(:payment_product, unit_amount: 5_000, currency: PaymentConstants::Currency::USD)
+      mmk_product = create(:payment_product, unit_amount: 35_000, currency: PaymentConstants::Currency::MMK)
+
+      usd_purchase = create(
+        :payment_purchase,
+        user: user,
+        product: usd_product,
+        unit_amount: 5_000,
+        currency: PaymentConstants::Currency::USD,
+        status: PaymentConstants::PurchaseStatus::SUCCEEDED
+      )
+      mmk_purchase = create(
+        :payment_purchase,
+        user: user,
+        product: mmk_product,
+        unit_amount: 35_000,
+        currency: PaymentConstants::Currency::MMK,
+        status: PaymentConstants::PurchaseStatus::SUCCEEDED
+      )
+
+      coupon = create(:payment_coupon, coupon_type: :percentage, amount: 20, currency: nil)
+      create(
+        :payment_user_coupon,
+        coupon: coupon,
+        user: user,
+        product: usd_product,
+        payment_id: usd_purchase.id,
+        payment_type: :purchase,
+        original_amount: 5_000,
+        discount_amount: 1_000,
+        final_amount: 4_000,
+        currency: PaymentConstants::Currency::USD
+      )
+      create(
+        :payment_user_coupon,
+        coupon: coupon,
+        user: user,
+        product: mmk_product,
+        payment_id: mmk_purchase.id,
+        payment_type: :purchase,
+        original_amount: 35_000,
+        discount_amount: 7_000,
+        final_amount: 28_000,
+        currency: PaymentConstants::Currency::MMK
+      )
+
+      result = described_class.call(period: AnalyticsConstants::Period::THIRTY_DAYS)
+
+      expect(result[:kpis][:total_revenue]).to eq(50.0)
+      expect(result[:kpis][:period_revenue]).to eq(50.0)
+      expect(result[:kpis][:period_discounts]).to eq(10.0)
+      expect(result[:kpis][:period_purchases]).to eq(2)
+      expect(result[:kpis][:coupons_used]).to eq(2)
+
+      time_series_revenue = result[:time_series].sum { |point| point[:revenue] }
+      time_series_discounts = result[:time_series].sum { |point| point[:discounts] }
+      expect(time_series_revenue).to eq(50.0)
+      expect(time_series_discounts).to eq(10.0)
+
+      expect(result[:breakdowns][:revenue_by_currency]).to eq({
+        "usd" => 50.0,
+        "mmk" => 35_000.0
+      })
     end
 
     it "supports hourly grain for today and yesterday" do

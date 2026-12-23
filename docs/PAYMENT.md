@@ -1,195 +1,157 @@
 # Universal Payment & In-App Purchase Architecture (`rexone-core`)
 
-## 1. Executive Summary & Philosophy
+## 1. Summary
 
-RexOne implements a **Universal Payment System** supporting multiple payment gateways and app store in-app purchase ecosystems under a unified, provider-agnostic domain model:
+RexOne implements a unified payment system across three providers plus free local products, backed by a single catalog and transactional domain model:
 
-1. **Stripe**: Web checkout sessions, recurring customer subscriptions, card payments, promo coupons, and bidirectional webhooks.
-2. **Google Play Store**: Android in-app purchases and subscriptions verified against Google Play Developer APIs.
-3. **Apple App Store**: iOS in-app purchases and auto-renewable subscriptions verified against StoreKit 2 JWS / App Store Server API.
-4. **Free Products**: Zero-cost tiers (`unit_amount: 0`) that operate natively with `provider: nil`, requiring no external third-party calls while granting immediate entitlements via `AccessService.grant`.
+1. **Stripe**: Web checkout sessions, recurring customer subscriptions, card payments, promo coupons, and bidirectional webhooks (`POST /webhooks/stripe`).
+2. **Google Play Store**: Android one-time and recurring in-app purchases verified server-side against Google Play Developer API v3 (`purchases.products.get` and `purchases.subscriptionsv2.get`), plus Real-Time Developer Notifications via Pub/Sub OIDC webhooks (`POST /webhooks/google_play`).
+3. **Apple App Store**: iOS one-time and auto-renewable subscriptions verified server-side via Apple `x5c` certificate chain + ES256 JWS signature validation (with optional App Store Server API cross-verification), plus App Store Server Notifications V2 webhooks (`POST /webhooks/app_store`).
+4. **Free Products**: Zero-cost tiers (`unit_amount: 0`, `stripe_price_id: nil`) that grant immediate lifetime entitlements via `AccessService.grant` without external checkout calls.
 
-All transactions, regardless of origin, resolve deterministically to cohesive domain entities:
-- Purchases: [`Payment::Purchase`](file:///Users/rex/Desktop/Dev/rexone/rexone-core/app/models/payment/purchase.rb)
-- Subscriptions: [`Payment::Subscription`](file:///Users/rex/Desktop/Dev/rexone/rexone-core/app/models/payment/subscription.rb)
-- Entitlements: [`Access`](file:///Users/rex/Desktop/Dev/rexone/rexone-core/app/models/access.rb) via [`AccessService.grant`](file:///Users/rex/Desktop/Dev/rexone/rexone-core/app/services/access_service.rb)
+All transactions resolve to the same domain entities:
+- Purchases: [`Payment::Purchase`](app/models/payment/purchase.rb)
+- Subscriptions: [`Payment::Subscription`](app/models/payment/subscription.rb)
+- Entitlements: [`Access`](app/models/access.rb) via [`AccessService.grant`](app/services/access_service.rb) and [`AccessService.revoke`](app/services/access_service.rb)
 
 ---
 
-## 2. Architecture & Provider Pattern
+## 2. Architecture & Provider Boundary
 
-Modeled after the modular `Payment` domain models and controllers, the payment subsystem isolates swappable providers directly under `app/services/payment/`:
+Payment integrations live under `app/services/payment/` behind `Payment::Providers::Client` (Law C5):
 
-```
+```text
 app/services/payment/
-├── iap_service.rb               # High-level In-App Purchase verifier (with coupon attribution)
+├── iap_service.rb               # Unified IAP verification, SKU resolution, and guardrails
 └── providers/
     ├── base.rb                  # Abstract provider interface (Payment::Providers::Base)
-    ├── client.rb                # Provider multiplexer & lifecycle coordinator (Payment::Providers::Client)
-    ├── error.rb                 # Provider error hierarchy (Payment::Providers::Error)
-    ├── stripe.rb                # Stripe checkout, subscription & webhook implementation
-    ├── google_play.rb           # Google Play verification & webhook handling
-    └── app_store.rb             # Apple App Store verification & webhook handling
+    ├── client.rb                # Provider multiplexer & product catalog router
+    ├── error.rb                 # Provider error hierarchy (Error, Error::Signature, Error::Transient, Error::Verification)
+    ├── stripe.rb                # Stripe checkout, catalog sync, subscriptions & webhooks
+    ├── google_play.rb           # Google Play Developer API v3 verification & RTDN webhooks
+    └── app_store.rb             # Apple StoreKit 2 JWS / Server API verification & V2 webhooks
 ```
 
-### 2.1. Provider Contract (`Payment::Providers::Base`)
+### 2.1. Channel Routing (`Payment::Providers::Client`)
 
-Every payment provider inherits from `Payment::Providers::Base` and implements:
-- `create_product(product)`: Registers product / price in external provider (or no-op for internal/free).
-- `update_product(product, params)`: Synchronizes title, description, or price alterations.
-- `discard_product(product)`: Archives/deactivates the item in the provider.
-- `undiscard_product(product)`: Restores the item in the provider.
-- `verify_purchase(payload)`: Validates receipt/token and grants access.
-- `verify_subscription(payload)`: Validates subscription token/JWS and manages subscription state.
+Product creation and updates route on the request parameter `enable_stripe` (there is no `available_on_stripe` DB column or serialized JSON field; clients inspect `stripe_price_id` and `supported_providers`, symmetrical with `google_play_product_id` and `app_store_product_id`):
+- **Free Products (`unit_amount == 0`)**: Persisted locally with `stripe_product_id: nil`, `stripe_price_id: nil`, and `interval: nil`.
+- **Stripe-Only Products (`enable_stripe: true`, no store SKUs)**: Created and synced with Stripe Product/Price APIs. Stripe minimum charge limits apply.
+- **Google-Play-Only / App-Store-Only Products (`enable_stripe: false` + store SKU)**: Persisted locally without Stripe API calls or Stripe minimum charge limits, enabling per-store pricing.
+- **Hybrid / Omnichannel Products (`enable_stripe: true` + one or both store SKUs)**: Synced with Stripe Product/Price APIs while storing `google_play_product_id` and/or `app_store_product_id` (and mirroring SKUs into Stripe product metadata).
+- **Dynamic Channel Toggling**: Passing `enable_stripe: true` on a non-Stripe product attaches a Stripe product/price; passing `enable_stripe: false` (when at least one other channel remains configured) deactivates the Stripe product/price and clears `stripe_product_id` and `stripe_price_id`.
 
-### 2.2. Provider Multiplexing (`Payment::Providers::Client`)
-
-The client multiplexer determines the target provider dynamically:
-- Free Products (`unit_amount == 0`): Stored locally with `provider: nil`; bypasses external provider calls.
-- In-App Products (`google_play` or `app_store`): Catalog items created directly in RexOne database with their respective store product identifiers.
-- Stripe Products: Synchronized bi-directionally with Stripe's Product and Price APIs.
+All blank string values for `stripe_product_id`, `stripe_price_id`, `google_play_product_id`, and `app_store_product_id` are normalized to `nil` in `Payment::Product` so empty inputs never collide on PostgreSQL unique indexes.
 
 ---
 
-## 3. Database Schema: Unified Omnichannel Catalog & Universal Transactions
-
-RexOne uses a **Unified Product Tier Model** for catalog offerings and universal provider tracking for transactions:
-
-1. **`Payment::Product` (Catalog Tier / Entitlement)**:
-   A single tier (e.g., "Pro Monthly", $9/month) maps to multiple external storefronts simultaneously:
-   - `stripe_product_id` & `stripe_price_id`: Stripe Product and Price objects for Web and direct card checkout.
-   - `google_play_product_id`: Google Play Console in-app / subscription product ID (e.g. `com.rexone.pro.monthly`).
-   - `app_store_product_id`: Apple App Store / StoreKit in-app / subscription product ID (e.g. `com.rexone.pro.monthly`).
-   - Free products (`unit_amount: 0`) have all store IDs as `nil` and grant immediate access.
-
-2. **Transactional Models (`Payment::Purchase`, `Payment::Subscription`, `Payment::WebhookEvent`)**:
-   Transactions occur on a specific payment channel, so they retain a clean, universal `provider` column (`stripe`, `google_play`, `app_store`):
+## 3. Database Schema & Store Catalog
 
 | Table | Column | Type | Nullable | Description |
 | :--- | :--- | :--- | :---: | :--- |
-| `payment_products` | `stripe_product_id` | `string` | ✔️ | Stripe product identifier (`prod_...`) |
-| `payment_products` | `stripe_price_id` | `string` | ✔️ | Stripe price/plan identifier (`price_...`) |
-| `payment_products` | `google_play_product_id` | `string` | ✔️ | Google Play SKU (unique index) |
-| `payment_products` | `app_store_product_id` | `string` | ✔️ | Apple App Store SKU (unique index) |
-| `payment_purchases` | `provider` | `string` | ❌ | Provider name (`stripe`, `google_play`, `app_store`) |
-| `payment_purchases` | `provider_payment_id` | `string` | ❌ | External transaction / PaymentIntent ID (unique index) |
-| `payment_purchases` | `provider_charge_id` | `string` | ✔️ | External charge ID |
-| `payment_purchases` | `provider_customer_id` | `string` | ✔️ | External customer ID |
-| `payment_subscriptions` | `provider` | `string` | ❌ | Provider name (`stripe`, `google_play`, `app_store`) |
-| `payment_subscriptions` | `provider_subscription_id` | `string` | ❌ | External subscription ID (unique index) |
-| `payment_subscriptions` | `provider_price_id` | `string` | ✔️ | External price / plan snapshot ID |
-| `payment_subscriptions` | `provider_customer_id` | `string` | ✔️ | External customer ID |
-| `payment_subscriptions` | `provider_subscription_item_id` | `string` | ✔️ | External subscription item ID |
-| `payment_webhook_events` | `provider` | `string` | ❌ | Provider name (`stripe`, `google_play`, `app_store`) |
-| `payment_webhook_events` | `provider_event_id` | `string` | ❌ | External event ID (unique index) |
-| `coupons` | `provider` | `string` | ❌ | Provider name (default: `stripe`) |
-| `coupons` | `provider_coupon_id` | `string` | ✔️ | External coupon identifier |
+| `payment_products` | `consumable` | `boolean` | No | Repeatable consumable flag for mobile IAP clients (default `false`) |
+| `payment_products` | `stripe_product_id` | `string` | Yes | Stripe product identifier (`prod_...`, unique) |
+| `payment_products` | `stripe_price_id` | `string` | Yes | Stripe price identifier (`price_...`, unique) |
+| `payment_products` | `google_play_product_id` | `string` | Yes | Google Play SKU (unique) |
+| `payment_products` | `app_store_product_id` | `string` | Yes | Apple App Store SKU (unique) |
+| `payment_purchases` | `provider` | `string` | No | Provider name (`stripe`, `google_play`, `app_store`) |
+| `payment_purchases` | `provider_payment_id` | `string` | No | External transaction / order / PaymentIntent ID (unique) |
+| `payment_subscriptions` | `provider` | `string` | No | Provider name (`stripe`, `google_play`, `app_store`) |
+| `payment_subscriptions` | `provider_subscription_id` | `string` | No | External subscription ID (`sub_...`, Apple `originalTransactionId`, or Google base order ID, unique) |
+| `payment_webhook_events` | `provider` | `string` | No | Provider name (`stripe`, `google_play`, `app_store`) |
+| `payment_webhook_events` | `provider_event_id` | `string` | No | External event ID (`evt_...`, Apple `notificationUUID`, or Pub/Sub `messageId`, unique) |
 
-### 3.1. Free Product Invariants
+### 3.1. Database Financial Constraints & Model Invariants
 
-1. **Zero Amount (`unit_amount: 0`)**:
-   - `interval` is normalized to `nil` (always lifetime access).
-   - Can exist natively in local database or be synced from Stripe zero-dollar tiers.
-2. **Immediate Access**:
-   - Calling `POST /v1/payment/session` for a free product skips Stripe checkout entirely.
-   - It grants lifetime access directly via `AccessService.grant` and returns `{ free_access_granted: true, access_id: ... }`.
+PostgreSQL check constraints and unique indexes back model validations across all payment tables:
+- `payment_products`: `unit_amount >= 0` (`chk_payment_products_non_negative_unit_amount`).
+- `payment_purchases`: `unit_amount >= 0 AND COALESCE(amount_received, 0) >= 0 AND COALESCE(amount_capturable, 0) >= 0` (`chk_payment_purchases_non_negative_amounts`).
+- `payment_subscriptions`: `unit_amount >= 0 AND quantity > 0 AND interval_count > 0` (`chk_payment_subscriptions_positive_billing_fields`), plus model validation requiring `current_period_end >= current_period_start`.
+- `coupons`: `amount > 0 AND used_count >= 0 AND COALESCE(max_usage, 0) >= 0 AND COALESCE(max_usage_per_user, 0) >= 0` (`chk_coupons_valid_amounts_and_limits`).
+- `user_coupons`: unique redemption key on `(coupon_id, payment_id, payment_type)` (`index_user_coupons_on_coupon_and_payment`) and check constraint `discount_amount >= 0 AND original_amount >= 0 AND final_amount >= 0 AND discount_amount <= original_amount AND final_amount = original_amount - discount_amount` (`chk_user_coupons_valid_discount_arithmetic`).
 
-### 3.2. Bi-Directional Catalog & In-App Store SKU Synchronization
-
-RexOne supports 100% bi-directional synchronization between the Stripe catalog and RexOne database, including mobile in-app store IDs:
-
-1. **Approach A (Stripe Dashboard $\rightarrow$ RexOne DB via Webhooks)**:
-   - When creating or modifying a product in the Stripe Dashboard, specify `google_play_product_id` and `app_store_product_id` in Stripe's product metadata.
-   - Stripe emits `product.created`, `product.updated`, or `price.created` webhooks.
-   - `Payment::Providers::Stripe` automatically extracts `google_play_product_id` and `app_store_product_id` from `stripe_product.metadata` and populates the database `Payment::Product` row.
-
-2. **Approach B (RexOne Admin Portal $\rightarrow$ Stripe API & Local DB)**:
-   - When creating or updating a product via RexOne Admin API or Web Portal, provide `name`, `unit_amount`, `interval`, `google_play_product_id`, and `app_store_product_id`.
-   - RexOne persists the record locally and automatically transmits `google_play_product_id` and `app_store_product_id` into `Stripe::Product` metadata via the Stripe API.
-   - Any subsequent updates from either side remain in continuous, bidirectional parity.
+All five payment models normalize `currency` via `MoneyService.normalize_currency` and validate integer minor units.
 
 ---
 
-## 4. API Endpoints
+## 4. Configuration & Runtime Public Flags
 
-### 4.1. Client Endpoints (`/v1/payment`)
+### 4.1. Server Environment Credentials (`.env`)
+
+Configured via `AppConfig` (`config/app_config.rb`):
+- **Apple App Store**: `APPLE_APP_STORE_BUNDLE_ID`, `APPLE_APP_STORE_ISSUER_ID`, `APPLE_APP_STORE_KEY_ID`, `APPLE_APP_STORE_PRIVATE_KEY`, `APPLE_APP_STORE_ENVIRONMENT` (`Production` or `Sandbox`).
+- **Google Play**: `GOOGLE_PLAY_PACKAGE_NAME`, `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (JSON string or path to key file), `GOOGLE_PLAY_PUBSUB_AUDIENCE`, `GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT_EMAIL`.
+
+### 4.2. Runtime Public Settings (`GET /v1/settings/public`)
+
+Mobile clients enable or disable native store checkout at runtime without app rebuilds via `SettingConstants::Keys`:
+- `payment.iap_ios_enabled` (boolean, default `false`, `is_public: true`): When `true`, iOS clients are strictly Apple App Store IAP only, and `POST /v1/payment/session` rejects paid iOS checkout requests with HTTP 422 (`payment.checkout.iap_required_on_platform`).
+- `payment.iap_android_enabled` (boolean, default `false`, `is_public: true`): When `true`, Android clients are strictly Google Play IAP only, and `POST /v1/payment/session` rejects paid Android checkout requests with HTTP 422 (`payment.checkout.iap_required_on_platform`).
+
+Web clients always use Stripe and are unaffected by mobile IAP flags. Free products and 100%-discounted free one-time grants remain allowed on all platforms.
+
+### 4.3. Canonical Money & Currency Math (`MoneyService`)
+
+All currency decimals, subunit names (`subunit_name_for`), safe decimal parsing (`to_decimal`), strict whole-number minor-unit parsing (`parse_strict_minor`), exact decimal conversion (`minor_to_decimal`), minor/major conversions, Google Play micros (`from_micros`), Google Play units/nanos (`from_units_and_nanos`), Apple App Store milliunits (`from_milliunits`), Stripe minimum charge limits (`STRIPE_MINIMUM_LIMITS`, `STRIPE_DEFAULT_MINIMUM`, `stripe_minimum_limits`, `stripe_default_minimum`, `stripe_minimum_minor`, `below_stripe_minimum?`), percentage discounts, and minor/major formatted price strings (`format`, `format_major`) route exclusively through `MoneyService` (`app/services/money_service.rb`). Zero-decimal currencies (including `mmk` and `jpy`), 2-decimal currencies (`usd`, `sgd`, `eur`, `gbp`), and 3-decimal currencies (`kwd`, `bhd`, `jod`, `omr`, `tnd`) are computed with `BigDecimal` using explicit `BigDecimal::ROUND_HALF_UP` rounding and reject `NaN`/`Infinity` safely.
+
+---
+
+## 5. API Endpoints
+
+### 5.1. Client Endpoints (`/v1/payment`)
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/v1/payment/products` | Lists active products (supports `?recurring=true\|false` filter and search). |
-| `POST` | `/v1/payment/session` | Initiates checkout (or grants instant access for free products). |
-| `GET` | `/v1/payment/session/:id` | Polls checkout session status. |
-| `GET` | `/v1/payment/subscriptions` | Lists current user's subscriptions. |
-| `POST` | `/v1/payment/subscriptions/:id/cancel` | Requests cancellation at period end. |
-| `POST` | `/v1/payment/subscriptions/:id/resume` | Resumes a subscription scheduled for cancellation. |
-| `GET` | `/v1/payment/purchases` | Lists current user's one-time purchase receipts. |
-| `POST` | `/v1/payment/coupons/validate` | Validates promo/referral coupon code. |
-| `POST` | `/v1/payment/verify` | **In-App Purchase verification endpoint** (Google Play & App Store). |
+| `GET` | `/v1/payment/products` | Lists active products. Supports `?search=`, `?recurring=true\|false`, and `?provider=stripe\|google_play\|app_store\|in_app` (single or comma-separated list). |
+| `GET` | `/v1/payment/products/:id` | Returns a single product including `stripe_price_id`, `consumable`, store SKUs, and `supported_providers`. |
+| `POST` | `/v1/payment/session` | Creates a Stripe Checkout session (or grants instant access for free / 100%-discounted one-time products inside a single user-locked transaction with `unit_amount: 0` / `amount_received: 0`, rolling back completely if coupon limits are exhausted). Fails closed with `422` (`payment.coupons.sync_failed`) if a requested Stripe coupon cannot be synced. Returns `422` if the user already has an active or trialing recurring subscription across any provider, if OS IAP enforcement is active on `ios`/`android` for paid products, or if a paid product has no `stripe_price_id` (`available_on_stripe? == false`). |
+| `GET` | `/v1/payment/session/:session_id` | Inspects and reconciles a Stripe Checkout session owned by the authenticated user. Returns `404` without triggering fulfillment when the session belongs to another user (`metadata.user_id` and `stripe_customer_id` ownership check). |
+| `POST` | `/v1/payment/verify` | Verifies an Apple App Store or Google Play purchase/subscription server-side and grants access without overwriting or shortening active cross-provider Web Stripe entitlements. |
+| `GET` | `/v1/payment/subscriptions` | Lists current user subscriptions across all providers (`stripe`, `app_store`, `google_play`) with `provider`, `provider_label`, `cancelable`, formatted `price`, `current_period_end`, and product metadata so mobile apps display active Web Stripe plans accurately. |
+| `POST` | `/v1/payment/subscriptions/:id/cancel` | Schedules end-of-period cancellation for Stripe subscriptions. Rejects store-managed IAP subscriptions with `422`. |
+| `POST` | `/v1/payment/subscriptions/:id/resume` | Resumes a scheduled Stripe cancellation. Rejects store-managed IAP subscriptions with `422`. |
+| `GET` | `/v1/payment/purchases` | Lists current user one-time purchases. |
+| `POST` | `/v1/payment/coupons/validate` | Validates promo/referral coupon codes for Stripe checkout. |
 
 #### Payload: `POST /v1/payment/verify`
+
 ```json
 {
-  "provider": "google_play", // or "app_store"
+  "provider": "app_store",
   "product_id": "81ab5c7b-2677-451a-adb5-763985260086",
-  "purchase_token": "inapp:...", // for Google Play
-  "package_name": "com.company.app", // for Google Play
-  "receipt_data": "MIIT...", // for Apple App Store
-  "transaction_id": "GPA.1234-5678-9012",
-  "coupon_code": "SUMMER50" // optional: server-side promo coupon
+  "store_product_id": "com.example.app.pro.monthly",
+  "receipt_data": "eyJhbGciOiJFUzI1NiIsIng1YyI6WyIuLi4iXX0...",
+  "purchase_token": "opaque_google_play_token",
+  "transaction_id": "2000000123456789",
+  "package_name": "com.example.app"
 }
 ```
 
-#### Coupon Handling with In-App Purchases:
-1. **Without Coupon (`coupon_code: nil`)**:
-   - The token/receipt is verified directly with Google Play or Apple App Store.
-   - Domain purchase/subscription records and entitlements are provisioned immediately.
-   - Zero coupon redemptions recorded (`used_count` untouched).
-2. **With Valid Coupon**:
-   - Upfront validation ensures the coupon exists, is active, within date range, within redemption limits, and matches product restrictions.
-   - Following successful store verification, `CouponService.apply_to_checkout!` records redemption under `user.lock!`, creating `Payment::UserCoupon`, incrementing `used_count`, and attaching discount metadata to the response.
-3. **With Invalid/Expired Coupon**:
-   - Verification fails fast with `422 Unprocessable Entity` before contacting external app stores, preventing invalid redemptions.
-4. **100% Free Coupon**:
-   - If a coupon discounts 100% of the price, clients route directly to server entitlement grant without invoking native app store sheets.
+- `provider` must be `google_play` or `app_store` (`PaymentConstants::Provider::IN_APP`).
+- Either `product_id` (UUID) or `store_product_id` (store SKU) must be provided. Restore Purchases flows pass `store_product_id` when no local checkout UUID is active.
+- Custom Stripe coupons (`coupon_code`) are rejected with `422` on IAP verification; use native App Store / Play Store promotional offers instead.
+- Verified store price and currency returned by Apple/Google APIs are persisted on `Payment::Purchase` and `Payment::Subscription` (falling back to product price only when omitted by the store).
 
-### 4.2. Admin Endpoints (`/v1/admin/payment`)
+### 5.2. Admin Endpoints (`/v1/admin/payment`)
 
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/v1/admin/payment/products` | Admin list with soft-deleted items. |
-| `POST` | `/v1/admin/payment/products` | Create product (supports `provider`, `provider_product_id`, `provider_price_id`, or free). |
-| `PUT` | `/v1/admin/payment/products/:id` | Update product details. |
-| `DELETE` | `/v1/admin/payment/products/:id` | Soft-deletes product and deactivates provider entry. |
-| `POST` | `/v1/admin/payment/products/:id/undiscard` | Restores soft-deleted product and reactivates provider entry. |
+| `GET` | `/v1/admin/payment/products` | Lists products (supports `?provider=`, `?search=`, `?discarded=true`, sorting, pagination, and `meta.config.providers`). |
+| `POST` | `/v1/admin/payment/products` | Creates a Stripe-only, Play-only, App-Store-only, Hybrid, or Free product (`enable_stripe`, `consumable`, `google_play_product_id`, `app_store_product_id`). |
+| `PUT` | `/v1/admin/payment/products/:id` | Updates product details, store SKUs, `consumable`, or toggles Stripe via `enable_stripe`. |
+| `POST` | `/v1/admin/payment/products/:id/discard` | Soft-deletes product and deactivates Stripe entries when enabled on Stripe. |
+| `POST` | `/v1/admin/payment/products/:id/undiscard` | Restores soft-deleted product and reactivates Stripe entries when enabled on Stripe. |
 
 ---
 
-## 5. Mobile Integration (`rexone_mobile`)
+## 6. Inbound Webhooks & Unified Lifecycle
 
-### 5.1. Silent Feature Decoupling
-To ensure zero friction for developers working without mobile store developer accounts:
-```dart
-// lib/constants/payment.constants.dart
-class PaymentConfig {
-  const PaymentConfig._();
+All three providers persist verified events to `payment_webhook_events` and process them asynchronously via `Payment::ProcessWebhookJob` on the `:payments` queue (`Payment::Providers::Client.process_webhook(webhook_event.payload, provider: webhook_event.provider)`):
 
-  /// Set to true to enable In-App Purchases (Google Play & Apple App Store).
-  /// Defaults to false so developers can proceed without native store setups.
-  static bool enableInAppPurchases = false;
+| Endpoint | Authentication / Verification | Lifecycle Handling |
+| :--- | :--- | :--- |
+| `POST /webhooks/stripe` | `Stripe-Signature` HMAC header | Checkout completion (`checkout.session.completed`, `checkout.session.async_payment_succeeded`), full & partial refunds (`charge.refunded`), disputes (`charge.dispute.created`), subscription create/update/delete, invoice/payment failures (with out-of-order guard protecting succeeded purchases), product/price/coupon sync. |
+| `POST /webhooks/app_store` | Apple Server Notifications V2 JWS (`x5c` certificate chain anchored to Apple Root CA + ES256 signature + `bundleId` check) | `SUBSCRIBED`, `DID_RENEW`, `OFFER_REDEEMED`, `RENEWAL_EXTENDED`, `DID_CHANGE_RENEWAL_STATUS` (auto-renew off/on), `EXPIRED`, `DID_FAIL_TO_RENEW` (grace period & past due), `GRACE_PERIOD_EXPIRED`, `REFUND`, `REVOKE`, `TEST`. |
+| `POST /webhooks/google_play` | Google Cloud Pub/Sub OIDC Bearer JWT verified against Google JWKS (`iss`, `aud`, `email_verified`, optional service account email) + `packageName` check + Google Play Developer API v3 state lookup | `SUBSCRIPTION_PURCHASED`, `SUBSCRIPTION_RENEWED`, `SUBSCRIPTION_RECOVERED`, `SUBSCRIPTION_RESTARTED`, `SUBSCRIPTION_DEFERRED`, `SUBSCRIPTION_CANCELED`, `SUBSCRIPTION_EXPIRED`, `SUBSCRIPTION_REVOKED`, `SUBSCRIPTION_ON_HOLD`, `SUBSCRIPTION_IN_GRACE_PERIOD`, `SUBSCRIPTION_PAUSED`, `ONE_TIME_PRODUCT_PURCHASED`, `ONE_TIME_PRODUCT_CANCELED`, `TEST`. |
 
-  /// Prefer IAP over web checkout when both options are available.
-  static bool preferInAppPurchases = false;
-}
-```
-
-When `enableInAppPurchases` is `false`:
-- `InAppPurchaseService` remains completely inert: zero native Pigeon channel calls, zero store connection attempts.
-- UI renders standard, clean Stripe web checkout flows.
-
-### 5.2. Native Store Flow When Enabled
-When `PaymentConfig.enableInAppPurchases = true`:
-1. `InAppPurchaseService` connects to native store streams.
-2. If `product.isInApp`, `CheckoutBottomSheet` renders native "Pay with Google Play" or "Pay with App Store" button, alongside optional web checkout fallback.
-3. Upon store confirmation, the receipt/token is submitted to `POST /v1/payment/verify`.
-4. Backend verifies credentials and invokes `AccessService.grant`.
-5. Mobile completes native transaction via `InAppPurchase.instance.completePurchase(purchase)`.
+All subscription and purchase state transitions acquire `user.lock!` before locking payment rows inside a single database transaction (with single `ActiveRecord::RecordNotUnique` retry), verify account ownership, prevent re-promotion of refunded purchases, revoke entitlements through `AccessService.revoke_if_unentitled` so concurrent active subscriptions or unrefunded purchases remain protected, and dispatch unified `NotificationService::Center` alerts (`payment_success`, `subscription_created`, `subscription_canceled`, `subscription_resumed`, `payment_failed`) after commit. Analytics revenue aggregation (`AnalyticsService::Overview`) sums net collected purchase amounts (`COALESCE(amount_received, 0)` for partially refunded purchases, `unit_amount` for unrefunded succeeded purchases) so 100%-off coupons, full refunds, and partial refunds reconcile accurately.

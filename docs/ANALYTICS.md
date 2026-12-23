@@ -50,7 +50,7 @@ Every analytics query flows through [`AnalyticsService::Overview`](file:///Users
 | --------------- | ------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | **KPIs**        | `build_kpis`        | `Hash<Symbol, Numeric>` | `User.kept`, `Payment::Purchase.kept`, `Payment::Subscription.kept`, `Chat::Message.kept`, `Feedback.kept`, `Client::Log.kept`, `Asset.all`. |
 | **Time Series** | `build_time_series` | `Array<Hash>`           | Chronological data points grouped by UTC buckets (`hourly`, `daily`, `monthly`) based on date range duration.                                   |
-| **Breakdowns**  | `build_breakdowns`  | `Hash<Symbol, Hash>`    | Categorical distributions (e.g. feedback ratings 1..10, subscriptions by interval, client errors by platform).                                  |
+| **Breakdowns**  | `build_breakdowns`  | `Hash<Symbol, Hash>`    | Categorical distributions (e.g. feedback ratings 1..10, subscriptions by interval, client errors by platform, revenue by currency).             |
 
 ---
 
@@ -317,7 +317,7 @@ The analytics engine automatically maps presets defined in `AnalyticsConstants::
 3. **Keep Currency Amounts & Revenue Models Consistent**:
    - `Payment::Purchase#unit_amount` and `Payment::Product#unit_amount` are stored in integer minor currency units.
    - Always combine both one-time purchases (`PaymentConstants::PurchaseStatus::SUCCEEDED`) and active subscriptions (`PaymentConstants::SubscriptionStatus::ACTIVE`, `TRIALING`) when computing gross revenue.
-   - Always divide cents by `100.0` when formatting revenue output.
+   - Scope USD KPI and time-series revenue/discount sums strictly to `PaymentConstants::Currency::USD` and report multi-currency period totals in `breakdowns[:revenue_by_currency]` using `MoneyService.minor_to_major` per normalized currency instead of inline float division.
 4. **Always Use Domain Constants for Statuses, Roles, and Periods**:
    - Periods & Grains: `AnalyticsConstants::Period::*`, `AnalyticsConstants::Grain::*`.
    - Payments: `PaymentConstants::PurchaseStatus::SUCCEEDED`, `PaymentConstants::SubscriptionStatus::ACTIVE`, `PaymentConstants::SubscriptionStatus::TRIALING`.

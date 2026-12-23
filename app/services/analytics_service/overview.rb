@@ -95,6 +95,12 @@ module AnalyticsService
     ].freeze
 
     SUCCEEDED_PURCHASE_STATUS = PaymentConstants::PurchaseStatus::SUCCEEDED
+    USD_CURRENCY = PaymentConstants::Currency::USD
+    NET_PURCHASE_REVENUE_SQL = Arel.sql(
+      "CASE WHEN payment_purchases.refunded_at IS NOT NULL " \
+      "THEN COALESCE(payment_purchases.amount_received, 0) " \
+      "ELSE payment_purchases.unit_amount END"
+    )
 
     def build_kpis
       # Users
@@ -102,18 +108,18 @@ module AnalyticsService
       new_users_current = User.kept.where(created_at: time_range).count
       new_users_prev = User.kept.where(created_at: prev_time_range).count
 
-      # Revenue (in major currency units, dividing cents by 100)
-      # Combined: One-time succeeded purchases + Active/Trialing subscriptions
-      purchase_total_cents  = Payment::Purchase.kept.where(status: SUCCEEDED_PURCHASE_STATUS).sum(:unit_amount)
-      sub_total_cents       = subscription_revenue(Payment::Subscription.kept.where(status: ACTIVE_SUB_STATUSES))
+      # Revenue (USD major currency units via MoneyService; all currencies are broken down in revenue_by_currency)
+      # Combined: One-time succeeded purchases (net of partial refunds) + Active/Trialing subscriptions
+      purchase_total_cents  = purchase_revenue(Payment::Purchase.kept.where(status: SUCCEEDED_PURCHASE_STATUS, currency: USD_CURRENCY))
+      sub_total_cents       = subscription_revenue(Payment::Subscription.kept.where(status: ACTIVE_SUB_STATUSES, currency: USD_CURRENCY))
       total_revenue_cents   = purchase_total_cents + sub_total_cents
 
-      purchase_period_cents = Payment::Purchase.kept.where(status: SUCCEEDED_PURCHASE_STATUS, created_at: time_range).sum(:unit_amount)
-      sub_period_cents      = subscription_revenue(Payment::Subscription.kept.where(status: ACTIVE_SUB_STATUSES, created_at: time_range))
+      purchase_period_cents = purchase_revenue(Payment::Purchase.kept.where(status: SUCCEEDED_PURCHASE_STATUS, currency: USD_CURRENCY, created_at: time_range))
+      sub_period_cents      = subscription_revenue(Payment::Subscription.kept.where(status: ACTIVE_SUB_STATUSES, currency: USD_CURRENCY, created_at: time_range))
       period_revenue_cents  = purchase_period_cents + sub_period_cents
 
-      purchase_prev_cents   = Payment::Purchase.kept.where(status: SUCCEEDED_PURCHASE_STATUS, created_at: prev_time_range).sum(:unit_amount)
-      sub_prev_cents        = subscription_revenue(Payment::Subscription.kept.where(status: ACTIVE_SUB_STATUSES, created_at: prev_time_range))
+      purchase_prev_cents   = purchase_revenue(Payment::Purchase.kept.where(status: SUCCEEDED_PURCHASE_STATUS, currency: USD_CURRENCY, created_at: prev_time_range))
+      sub_prev_cents        = subscription_revenue(Payment::Subscription.kept.where(status: ACTIVE_SUB_STATUSES, currency: USD_CURRENCY, created_at: prev_time_range))
       prev_revenue_cents    = purchase_prev_cents + sub_prev_cents
 
       # Purchases
@@ -140,16 +146,16 @@ module AnalyticsService
       # Coupons & Discounts
       period_coupons_count = Payment::UserCoupon.where(created_at: time_range).count
       prev_coupons_count   = Payment::UserCoupon.where(created_at: prev_time_range).count
-      discounts_cents      = Payment::UserCoupon.where(created_at: time_range).sum(:discount_amount)
-      prev_discounts_cents = Payment::UserCoupon.where(created_at: prev_time_range).sum(:discount_amount)
+      discounts_cents      = Payment::UserCoupon.where(currency: USD_CURRENCY, created_at: time_range).sum(:discount_amount)
+      prev_discounts_cents = Payment::UserCoupon.where(currency: USD_CURRENCY, created_at: prev_time_range).sum(:discount_amount)
 
       {
         total_users: total_users,
         new_users: new_users_current,
         users_delta_pct: calculate_delta_pct(new_users_current, new_users_prev),
 
-        total_revenue: (total_revenue_cents / 100.0).round(2),
-        period_revenue: (period_revenue_cents / 100.0).round(2),
+        total_revenue: MoneyService.minor_to_major(total_revenue_cents, PaymentConstants::Currency::USD),
+        period_revenue: MoneyService.minor_to_major(period_revenue_cents, PaymentConstants::Currency::USD),
         revenue_delta_pct: calculate_delta_pct(period_revenue_cents, prev_revenue_cents),
 
         period_purchases: period_purchases,
@@ -168,7 +174,7 @@ module AnalyticsService
 
         coupons_used: period_coupons_count,
         coupons_delta_pct: calculate_delta_pct(period_coupons_count, prev_coupons_count),
-        period_discounts: (discounts_cents / 100.0).round(2),
+        period_discounts: MoneyService.minor_to_major(discounts_cents, PaymentConstants::Currency::USD),
         discounts_delta_pct: calculate_delta_pct(discounts_cents, prev_discounts_cents)
       }
     end
@@ -179,13 +185,15 @@ module AnalyticsService
       # Group queries in pure UTC
       users_by_bucket            = group_count(User.kept.where(created_at: time_range))
       purchases_by_bucket        = group_count(Payment::Purchase.kept.where(status: SUCCEEDED_PURCHASE_STATUS, created_at: time_range))
-      purchase_revenue_by_bucket = group_sum(Payment::Purchase.kept.where(status: SUCCEEDED_PURCHASE_STATUS, created_at: time_range), :unit_amount)
-      sub_revenue_by_bucket      = group_sum(
-        Payment::Subscription.kept.where(status: ACTIVE_SUB_STATUSES, created_at: time_range),
-        "unit_amount * quantity",
-        "payment_subscriptions.created_at"
+      purchase_revenue_by_bucket = group_sum(
+        Payment::Purchase.kept.where(status: SUCCEEDED_PURCHASE_STATUS, currency: USD_CURRENCY, created_at: time_range),
+        NET_PURCHASE_REVENUE_SQL
       )
-      discounts_by_bucket     = group_sum(Payment::UserCoupon.where(created_at: time_range), :discount_amount)
+      sub_revenue_by_bucket      = group_sum(
+        Payment::Subscription.kept.where(status: ACTIVE_SUB_STATUSES, currency: USD_CURRENCY, created_at: time_range),
+        Payment::Subscription.arel_table[:unit_amount] * Payment::Subscription.arel_table[:quantity]
+      )
+      discounts_by_bucket     = group_sum(Payment::UserCoupon.where(currency: USD_CURRENCY, created_at: time_range), :discount_amount)
       user_messages_by_bucket = group_count(Chat::Message.kept.where(role: AiConstants::ChatRole::USER, created_at: time_range))
       ai_messages_by_bucket   = group_count(Chat::Message.kept.where(role: AiConstants::ChatRole::ASSISTANT, created_at: time_range))
 
@@ -194,8 +202,8 @@ module AnalyticsService
         {
           date: label,
           key: key,
-          revenue: (rev_cents / 100.0).round(2),
-          discounts: ((discounts_by_bucket[key] || 0) / 100.0).round(2),
+          revenue: MoneyService.minor_to_major(rev_cents, PaymentConstants::Currency::USD),
+          discounts: MoneyService.minor_to_major(discounts_by_bucket[key] || 0, PaymentConstants::Currency::USD),
           purchases: purchases_by_bucket[key] || 0,
           new_users: users_by_bucket[key] || 0,
           user_messages: user_messages_by_bucket[key] || 0,
@@ -235,32 +243,37 @@ module AnalyticsService
       buckets
     end
 
-    def group_count(scope, time_col = nil)
-      col = time_col || "#{scope.table_name}.created_at"
-      case grain.to_s
-      when AnalyticsConstants::Grain::HOURLY
-        scope.group("TO_CHAR(#{col}, 'YYYY-MM-DD HH24:00')").count
-      when AnalyticsConstants::Grain::MONTHLY
-        scope.group("TO_CHAR(#{col}, 'YYYY-MM')").count
-      else
-        scope.group("TO_CHAR(#{col}, 'YYYY-MM-DD')").count
-      end
+    def group_count(scope)
+      scope.group(time_bucket_expression(scope)).count
     end
 
-    def group_sum(scope, column, time_col = nil)
-      col = time_col || "#{scope.table_name}.created_at"
-      case grain.to_s
+    def group_sum(scope, column)
+      scope.group(time_bucket_expression(scope)).sum(column)
+    end
+
+    def time_bucket_expression(scope)
+      date_format = case grain.to_s
       when AnalyticsConstants::Grain::HOURLY
-        scope.group("TO_CHAR(#{col}, 'YYYY-MM-DD HH24:00')").sum(column)
+        "YYYY-MM-DD HH24:00"
       when AnalyticsConstants::Grain::MONTHLY
-        scope.group("TO_CHAR(#{col}, 'YYYY-MM')").sum(column)
+        "YYYY-MM"
       else
-        scope.group("TO_CHAR(#{col}, 'YYYY-MM-DD')").sum(column)
+        "YYYY-MM-DD"
       end
+
+      Arel::Nodes::NamedFunction.new(
+        "TO_CHAR",
+        [ scope.arel_table[:created_at], Arel::Nodes.build_quoted(date_format) ]
+      )
+    end
+
+    def purchase_revenue(scope)
+      scope.sum(NET_PURCHASE_REVENUE_SQL).to_i
     end
 
     def subscription_revenue(scope)
-      scope.sum("unit_amount * quantity")
+      table = Payment::Subscription.arel_table
+      scope.sum(table[:unit_amount] * table[:quantity])
     end
 
     def build_breakdowns
@@ -290,8 +303,37 @@ module AnalyticsService
         subscriptions_by_interval: subscription_intervals,
         feedback_ratings: feedback_ratings,
         errors_by_platform: errors_by_platform,
-        coupons_by_type: coupons_by_type
+        coupons_by_type: coupons_by_type,
+        revenue_by_currency: build_revenue_by_currency
       }
+    end
+
+    def build_revenue_by_currency
+      minor_totals = Hash.new(0)
+
+      purchase_totals = Payment::Purchase.kept
+        .where(status: SUCCEEDED_PURCHASE_STATUS, created_at: time_range)
+        .group(:currency)
+        .sum(NET_PURCHASE_REVENUE_SQL)
+
+      subscription_totals = Payment::Subscription.kept
+        .where(status: ACTIVE_SUB_STATUSES, created_at: time_range)
+        .group(:currency)
+        .sum("unit_amount * quantity")
+
+      purchase_totals.each do |currency, amount_minor|
+        code = MoneyService.normalize_currency(currency)
+        minor_totals[code] += amount_minor.to_i
+      end
+
+      subscription_totals.each do |currency, amount_minor|
+        code = MoneyService.normalize_currency(currency)
+        minor_totals[code] += amount_minor.to_i
+      end
+
+      minor_totals.each_with_object({}) do |(currency, minor_sum), result|
+        result[currency] = MoneyService.minor_to_major(minor_sum, currency)
+      end
     end
 
     def calculate_delta_pct(current, previous)

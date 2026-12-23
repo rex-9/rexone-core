@@ -16,6 +16,7 @@ class Payment::ProcessWebhookJob < ApplicationJob
     Stripe::APIConnectionError,
     Stripe::RateLimitError,
     Stripe::APIError,
+    Payment::Providers::Error::Transient,
     Net::OpenTimeout,
     Net::ReadTimeout,
     Timeout::Error
@@ -49,7 +50,10 @@ class Payment::ProcessWebhookJob < ApplicationJob
       webhook_event.start_processing!
     end
 
-    Payment::Providers::Client.process_webhook(webhook_event.payload)
+    Payment::Providers::Client.process_webhook(
+      webhook_event.payload,
+      provider: webhook_event.provider
+    )
 
     webhook_event.mark_as_processed!
   rescue *TRANSIENT_PROVIDER_ERRORS, *TRANSIENT_DB_ERRORS

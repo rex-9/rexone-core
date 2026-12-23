@@ -16,7 +16,7 @@ class Ai::RunDashboard < Administrate::BaseDashboard
     provider: Field::String,
     model: Field::String,
     status: Field::String,
-    cost: Field::Number.with_options(decimals: 6, prefix: "$"),
+    cost: Field::Number.with_options(decimals: 6, prefix: MoneyService.symbol_for(MoneyService::DEFAULT_CURRENCY)),
     latency_ms: Field::Number,
     total_tokens: Field::Number,
     prompt_tokens: Field::Number,

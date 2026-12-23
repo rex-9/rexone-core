@@ -32,13 +32,20 @@ class Payment::Purchase < ApplicationRecord
     succeeded: PaymentConstants::PurchaseStatus::SUCCEEDED
   }
 
+  # ===== NORMALIZATIONS =====
+  normalizes :currency, with: ->(value) { MoneyService.normalize_currency(value) }
+
   # ===== VALIDATIONS =====
   validates :provider, presence: true, inclusion: { in: PaymentConstants::Provider::ALL }
   validates :provider_payment_id, presence: true, uniqueness: true
-  validates :unit_amount, numericality: { greater_than_or_equal_to: 0 }
+  validates :currency, presence: true, format: { with: /\A[a-z]{3}\z/ }
+  validates :unit_amount, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+  validates :amount_received, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :amount_capturable, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
 
   # ===== SCOPES =====
   scope :successful, -> { where(status: PaymentConstants::PurchaseStatus::SUCCEEDED) }
+  scope :unrefunded, -> { where(refunded_at: nil) }
   scope :pending, -> { where(status: [ PaymentConstants::PurchaseStatus::PROCESSING, PaymentConstants::PurchaseStatus::REQUIRES_ACTION, PaymentConstants::PurchaseStatus::REQUIRES_CONFIRMATION, PaymentConstants::PurchaseStatus::REQUIRES_PAYMENT_METHOD ]) }
   scope :failed, -> { where(status: [ PaymentConstants::PurchaseStatus::CANCELED ]) }
   scope :recent, -> { order(created_at: :desc).limit(10) }
@@ -52,6 +59,10 @@ class Payment::Purchase < ApplicationRecord
 
   def paid?
     succeeded?
+  end
+
+  def refunded?
+    refunded_at.present?
   end
 
   def pending?
@@ -129,7 +140,7 @@ class Payment::Purchase < ApplicationRecord
 
   # Display price with currency
   def display_price
-    format("%s %.2f", currency.upcase, unit_amount / 100.0)
+    MoneyService.format(unit_amount, currency)
   end
 
   # Payment method display
@@ -150,7 +161,11 @@ class Payment::Purchase < ApplicationRecord
   end
 
   def payment_method_display
-    return "Unknown" if payment_method_id.blank?
+    if payment_method_id.blank?
+      return PaymentConstants::Provider.label(provider) || "Unknown" unless stripe?
+
+      return "Unknown"
+    end
 
     brand = card_brand&.capitalize || payment_method_type&.capitalize || "Other"
     card_last4.present? ? "#{brand} ending in #{card_last4}" : brand

@@ -10,6 +10,12 @@ module Admin
 
     attr_reader :current_user
 
+    # Required by the Administrate gem's layout helper hook; delegates to AppConfig::APP_NAME.
+    def application_title
+      AppConfig::APP_NAME
+    end
+    helper_method :application_title
+
     private
 
     def authenticate_admin

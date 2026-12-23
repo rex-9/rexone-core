@@ -15,6 +15,40 @@ RSpec.describe Payment::Product, type: :model do
     expect(build(:payment_product, name: nil)).not_to be_valid
     expect(build(:payment_product, unit_amount: -1)).not_to be_valid
     expect(build(:payment_product, stripe_price_id: nil, google_play_product_id: nil, app_store_product_id: nil)).not_to be_valid
+    expect(build(:payment_product, stripe_price_id: nil, google_play_product_id: "com.rexone.only.play").available_on_stripe?).to be(false)
+    expect(build(:payment_product).available_on_stripe?).to be(true)
+  end
+
+  it "normalizes blank store identifiers to nil so multiple products never collide on unique indexes" do
+    first = create(
+      :payment_product,
+      google_play_product_id: "",
+      app_store_product_id: "   "
+    )
+    second = create(
+      :payment_product,
+      google_play_product_id: "  ",
+      app_store_product_id: ""
+    )
+
+    expect(first.google_play_product_id).to be_nil
+    expect(first.app_store_product_id).to be_nil
+    expect(second.google_play_product_id).to be_nil
+    expect(second.app_store_product_id).to be_nil
+  end
+
+  it "filters products by single or comma-separated providers" do
+    stripe_only = create(:payment_product)
+    play_only = create(:payment_product, :google_play)
+    apple_only = create(:payment_product, :app_store)
+    hybrid = create(:payment_product, :omnichannel)
+
+    expect(described_class.for_provider("stripe")).to contain_exactly(stripe_only, hybrid)
+    expect(described_class.for_provider("google_play")).to contain_exactly(play_only, hybrid)
+    expect(described_class.for_provider("app_store")).to contain_exactly(apple_only, hybrid)
+    expect(described_class.for_provider("in_app")).to contain_exactly(play_only, apple_only, hybrid)
+    expect(described_class.for_provider("stripe,app_store")).to contain_exactly(stripe_only, apple_only, hybrid)
+    expect(described_class.for_provider("unknown_provider")).to be_empty
   end
 
   it "treats zero-priced products as free" do
@@ -56,16 +90,23 @@ RSpec.describe Payment::Product, type: :model do
 
   it "describes recurring and one-time pricing" do
     monthly = build(:payment_product, interval: "month", unit_amount: 1_250)
+    annual = build(:payment_product, interval: "year", unit_amount: 129_900, currency: "usd")
+    mmk_plan = build(:payment_product, interval: "month", unit_amount: 10_000, currency: "mmk")
+    sgd_plan = build(:payment_product, interval: "month", unit_amount: 999, currency: "sgd")
     one_time = build(:payment_product, interval: nil)
     free = build(:payment_product, interval: nil, unit_amount: 0)
 
     expect(monthly).to be_recurring
     expect(monthly.display_price).to eq("USD 12.50")
+    expect(annual.display_price).to eq("USD 1,299.00")
+    expect(mmk_plan.display_price).to eq("MMK 10,000")
+    expect(sgd_plan.display_price).to eq("SGD 9.99")
     expect(monthly.period_label).to eq("monthly")
     expect(monthly.interval_in_duration).to eq(30.days)
     expect(one_time).not_to be_recurring
     expect(one_time.period_label).to eq("One-time purchase")
     expect(one_time.interval_in_duration).to eq(0.days)
+    expect(free.display_price).to eq("Free")
     expect(free.period_label).to eq("One-time purchase")
   end
 
@@ -154,6 +195,14 @@ RSpec.describe Payment::Product, type: :model do
       product.unit_amount = 25
       expect(product).not_to be_valid
       expect(product.errors[:unit_amount]).to include("must be at least 50 for USD to satisfy Stripe minimum charge limits")
+    end
+
+    it "skips Stripe minimum amount validation when available_on_stripe is false" do
+      play_product = build(:payment_product, :google_play, unit_amount: 10, currency: "usd")
+      apple_product = build(:payment_product, :app_store, unit_amount: 10, currency: "usd")
+
+      expect(play_product).to be_valid
+      expect(apple_product).to be_valid
     end
   end
 end

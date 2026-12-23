@@ -8,16 +8,7 @@ class V1::Payment::ProductsController < V1::ApplicationController
       products = index_params[:recurring].to_s == "true" ? products.recurring : products.one_time
     end
     if index_params[:provider].present?
-      case index_params[:provider].to_s.downcase
-      when PaymentConstants::Provider::STRIPE
-        products = products.for_stripe
-      when PaymentConstants::Provider::GOOGLE_PLAY
-        products = products.for_google_play
-      when PaymentConstants::Provider::APP_STORE
-        products = products.for_app_store
-      when "in_app"
-        products = products.for_in_app
-      end
+      products = products.for_provider(index_params[:provider])
     end
     products = products.order(SortConstants::Columns::PRODUCT.first => SortConstants::Order::DESC)
     pagy, records = pagy(:offset, products, limit: index_params[:limit])

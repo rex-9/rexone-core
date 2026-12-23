@@ -91,6 +91,12 @@ RSpec.describe SettingService do
       expect(anthropic[:configured]).to be(false)
       expect(anthropic[:missing_env_keys]).to eq([ "ANTHROPIC_API_KEY" ])
       expect(anthropic[:setting_keys]).to include(SettingConstants::Keys::AI_ANTHROPIC_BASE_URL, SettingConstants::Keys::AI_ANTHROPIC_MODEL)
+
+      app_store = statuses.find { |item| item[:key] == "payment.app_store" }
+      google_play = statuses.find { |item| item[:key] == "payment.google_play" }
+      expect(app_store[:setting_keys]).to contain_exactly(SettingConstants::Keys::PAYMENT_IAP_IOS_ENABLED)
+      expect(google_play[:setting_keys]).to contain_exactly(SettingConstants::Keys::PAYMENT_IAP_ANDROID_ENABLED)
+      expect(SettingConstants::REGISTRY_BY_KEY).not_to have_key("payment.iap_enforce_on_ios")
     end
   end
 end

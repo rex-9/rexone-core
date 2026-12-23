@@ -27,6 +27,18 @@ class V1::Payment::SubscriptionsController < V1::ApplicationController
   def create_cancel
     subscription = current_user.subscriptions.find(subscription_params[:id])
 
+    unless subscription.stripe?
+      render_json_response(
+        status_code: 422,
+        message: payment_message(MessageService::Payment::CANNOT_CANCEL),
+        error: payment_message(
+          MessageService::Payment::STORE_MANAGED_SUBSCRIPTION,
+          provider: PaymentConstants::Provider.label(subscription.provider)
+        )
+      )
+      return
+    end
+
     if subscription.scheduled_for_cancellation?
       render_json_response(
         status_code: 422,
@@ -58,13 +70,15 @@ class V1::Payment::SubscriptionsController < V1::ApplicationController
       return
     end
 
-    sync_cancellation_state!(subscription, result)
+    newly_scheduled = sync_cancellation_state!(subscription, result, expect_scheduled: true)
 
-    NotificationService::Center.subscription_canceled(
-      subscription.user,
-      subscription.product,
-      subscription
-    )
+    if newly_scheduled
+      NotificationService::Center.subscription_canceled(
+        subscription.user,
+        subscription.product,
+        subscription
+      )
+    end
 
     active_until = subscription.current_period_end
     msg_key = active_until.present? ?
@@ -86,6 +100,18 @@ class V1::Payment::SubscriptionsController < V1::ApplicationController
   # Stop a pending end-of-period cancellation.
   def create_resume
     subscription = current_user.subscriptions.find(subscription_params[:id])
+
+    unless subscription.stripe?
+      render_json_response(
+        status_code: 422,
+        message: payment_message(MessageService::Payment::CANNOT_RESUME),
+        error: payment_message(
+          MessageService::Payment::STORE_MANAGED_SUBSCRIPTION,
+          provider: PaymentConstants::Provider.label(subscription.provider)
+        )
+      )
+      return
+    end
 
     unless subscription.scheduled_for_cancellation?
       render_json_response(
@@ -109,13 +135,15 @@ class V1::Payment::SubscriptionsController < V1::ApplicationController
       return
     end
 
-    sync_cancellation_state!(subscription, result)
+    newly_resumed = sync_cancellation_state!(subscription, result, expect_scheduled: false)
 
-    NotificationService::Center.subscription_resumed(
-      subscription.user,
-      subscription.product,
-      subscription
-    )
+    if newly_resumed
+      NotificationService::Center.subscription_resumed(
+        subscription.user,
+        subscription.product,
+        subscription
+      )
+    end
 
     render_json_response(
       status_code: 200,
@@ -164,14 +192,25 @@ class V1::Payment::SubscriptionsController < V1::ApplicationController
     params.permit(:id)
   end
 
-  def sync_cancellation_state!(subscription, result)
-    subscription.update!(
-      status: result[:status],
-      cancel_at_period_end: result[:cancel_at_period_end],
-      cancel_at: result[:cancel_at],
-      canceled_at: result[:canceled_at],
-      ended_at: result[:ended_at]
-    )
+  def sync_cancellation_state!(subscription, result, expect_scheduled:)
+    transitioned = false
+
+    subscription.with_lock do
+      return false if subscription.ended? && result[:ended_at].blank?
+
+      was_scheduled = subscription.scheduled_for_cancellation?
+      transitioned = expect_scheduled ? !was_scheduled : was_scheduled
+
+      subscription.update!(
+        status: result[:status],
+        cancel_at_period_end: result[:cancel_at_period_end],
+        cancel_at: result[:cancel_at],
+        canceled_at: result[:canceled_at],
+        ended_at: result[:ended_at]
+      )
+    end
+
+    transitioned
   end
 
   def serialized_subscription(subscription)

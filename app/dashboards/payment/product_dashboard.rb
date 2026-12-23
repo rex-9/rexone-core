@@ -16,6 +16,7 @@ class Payment::ProductDashboard < Administrate::BaseDashboard
     id: Field::String,
     accesses: Field::HasMany,
     active: Field::Boolean,
+    consumable: Field::Boolean,
     created_by_id: Field::String,
     creator: Field::BelongsTo,
     currency: Field::Select.with_options(searchable: false, collection: ->(field) { field.resource.class.send(field.attribute.to_s.pluralize).keys }),
@@ -70,6 +71,7 @@ class Payment::ProductDashboard < Administrate::BaseDashboard
     discarder
     name
     unit_amount
+    consumable
     stripe_product_id
     stripe_price_id
     google_play_product_id
@@ -101,6 +103,7 @@ class Payment::ProductDashboard < Administrate::BaseDashboard
     discarder
     name
     unit_amount
+    consumable
     stripe_product_id
     stripe_price_id
     google_play_product_id

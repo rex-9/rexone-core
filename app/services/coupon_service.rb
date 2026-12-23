@@ -82,7 +82,7 @@ class CouponService
       "coupon:cooldown:#{user_id}"
     end
 
-    def apply_to_checkout!(user:, product:, coupon:, payment_id:, payment_type:)
+    def apply_to_checkout!(user:, product:, coupon:, payment_id:, payment_type:, original_amount: product.unit_amount.to_i, currency: product.currency)
       ActiveRecord::Base.transaction do
         # Acquire lock on user to serialize concurrent checkout requests for the same user
         user.lock!
@@ -111,7 +111,9 @@ class CouponService
           raise Payment::Providers::Error, MessageService::Payment.t(MessageService::Payment::COUPON_USAGE_LIMIT_REACHED)
         end
 
-        discount_info = coupon.calculate_discount(product)
+        resolved_amount = original_amount.to_i
+        resolved_currency = MoneyService.normalize_currency(currency)
+        discount_info = coupon.calculate_discount_for(amount_minor: resolved_amount, currency: resolved_currency)
 
         Payment::UserCoupon.create!(
           coupon: coupon,
@@ -120,9 +122,9 @@ class CouponService
           payment_id: payment_id,
           payment_type: payment_type,
           discount_amount: discount_info[:discount_amount],
-          original_amount: product.unit_amount.to_i,
+          original_amount: resolved_amount,
           final_amount: discount_info[:final_amount],
-          currency: product.currency
+          currency: resolved_currency
         )
       end
     end

@@ -43,6 +43,7 @@ en:
       not_applicable_role: "Your user role is not eligible for this coupon."
       not_applicable_user: "This coupon is reserved for specific accounts."
       currency_mismatch: "Coupon currency does not match the product currency."
+      sync_failed: "Coupon could not be applied at checkout. Please try again later."
       too_many_attempts: "Too many invalid coupon attempts. Please try again later."
       too_many_attempts_with_wait: "Too many invalid coupon attempts. Please wait %{seconds} seconds before trying again."
     user_coupons:
@@ -54,9 +55,11 @@ en:
       recent_fetched: "Recent purchases fetched successfully."
     checkout:
       already_subscribed: "Already subscribed"
-      active_subscription_exists: "You already have an active subscription to this product. You can cancel it first."
+      active_subscription_exists: "You already have an active subscription on your account. Please cancel it first before starting a new plan."
       active_access_exists: "You already have active access to this product."
       free_access_granted: "Free access granted successfully."
+      stripe_not_supported: "This product is not available for Stripe checkout."
+      iap_required_on_platform: "Purchases on this platform must be completed using in-app purchase."
       create_failed: "Failed to create checkout session"
       created: "Checkout Session created"
       session_not_found: "Session not found"
@@ -67,6 +70,7 @@ en:
       cannot_cancel: "Cannot cancel subscription"
       already_scheduled_for_cancellation: "Subscription is already scheduled for cancellation"
       not_cancelable: "Subscription cannot be canceled in its current state"
+      store_managed: "This subscription is managed by %{provider}. Please manage or cancel it directly in your %{provider} account settings."
       cancel_failed: "Failed to cancel subscription"
       cannot_resume: "Cannot resume subscription"
       not_scheduled_for_cancellation: "Subscription is not scheduled for cancellation"
@@ -76,6 +80,8 @@ en:
       removed: "Subscription removed successfully"
     webhooks:
       invalid_stripe_signature: "Invalid Stripe signature"
+      invalid_app_store_signature: "Invalid App Store webhook signature"
+      invalid_google_play_signature: "Invalid Google Play webhook signature"
       invalid_json_payload: "Invalid JSON payload"
       queue_failed: "Webhook could not be queued"
       persist_failed: "Webhook could not be persisted"
@@ -88,6 +94,9 @@ en:
       in_app_not_supported: "Product does not support in-app purchases"
       google_play_not_supported: "Product does not support Google Play purchases"
       app_store_not_supported: "Product does not support Apple App Store purchases"
+      product_identifier_required: "Either product_id or store_product_id is required"
+      product_store_mismatch: "Store product identifier does not match the selected product"
+      iap_coupons_not_supported: "Custom coupon codes are not supported for in-app purchases"
     notifications:
       payment_success:
         title: "Payment Successful! 🎉"

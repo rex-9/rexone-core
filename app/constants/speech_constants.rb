@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 # app/constants/speech_constants.rb
+
 module SpeechConstants
   module Live
     TYPE_PARTIAL = "partial".freeze
@@ -30,6 +31,14 @@ module SpeechConstants
     FORMAT = "simple".freeze
     IDLE_TIMEOUT_SECONDS = 30
     STREAM_PREFIX = "speech_live_user".freeze
+    SYSTEM_NAME = "#{AppConfig::APP_SLUG}-core".freeze
+    SYSTEM_VERSION = (AppConfig::APP_VERSION.presence || "1.0.0").freeze
+    OS_PLATFORM = case RUBY_PLATFORM.to_s.downcase
+    when /darwin/ then "macOS"
+    when /linux/ then "Linux"
+    when /mswin|mingw|cygwin/ then "Windows"
+    else "Unknown"
+    end.freeze
   end
 
   module Stt
@@ -51,7 +60,7 @@ module SpeechConstants
     AZURE_PATH = "/cognitiveservices/v1".freeze
     AZURE_OUTPUT_FORMAT = "audio-16khz-128kbitrate-mono-mp3".freeze
     AZURE_SSML_CONTENT_TYPE = "application/ssml+xml".freeze
-    AZURE_USER_AGENT = "rexone-core".freeze
+    AZURE_USER_AGENT = "#{AppConfig::APP_SLUG}-core".freeze
     HEADER_OUTPUT_FORMAT = "X-Microsoft-OutputFormat".freeze
     HEADER_USER_AGENT = "User-Agent".freeze
   end

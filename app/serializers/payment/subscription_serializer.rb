@@ -117,7 +117,7 @@ class Payment::SubscriptionSerializer < ApplicationSerializer
   end
 
   attribute :price do |subscription|
-    subscription.product&.display_price
+    subscription.unit_amount.present? && subscription.currency.present? ? subscription.display_price : subscription.product&.display_price
   end
 
   attribute :period_label do |subscription|

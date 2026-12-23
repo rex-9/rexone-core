@@ -4,12 +4,14 @@
 # Centralized Design System Tokens & Typography for RexOne Core (Law U12 & Law U16)
 module DesignConstants
   module Brand
-    NAME                  = "RexOne"
-    ADMIN_TITLE           = "RexOne Admin"
-    EMAIL_BADGE_PRIMARY   = "REX"
-    EMAIL_BADGE_SECONDARY = "ONE"
-    EMAIL_HEADER_LABEL    = "ALERT CENTER"
-    COPYRIGHT_OWNER       = "RexOne Ecosystem"
+    brand_primary, brand_secondary = AppConfig.brand_wordmark_parts
+
+    NAME                  = AppConfig::APP_NAME
+    ADMIN_TITLE           = "#{AppConfig::APP_NAME} Admin".freeze
+    EMAIL_BADGE_PRIMARY   = brand_primary.upcase.freeze
+    EMAIL_BADGE_SECONDARY = brand_secondary.upcase.freeze
+    EMAIL_HEADER_LABEL    = "ALERT CENTER".freeze
+    COPYRIGHT_OWNER       = "#{AppConfig::APP_NAME} Ecosystem".freeze
   end
 
   module Fonts

@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
 require "bigdecimal"
-require "bigdecimal/util"
 
 module Ai
   class CostCalculator
+    SECONDS_PER_MINUTE = BigDecimal("60")
+
     class << self
       def calculate(provider:, model:, prompt_tokens:, completion_tokens:, cached_tokens: 0, cache_creation_tokens: 0)
         rates = resolve_rates(provider: provider.to_s.downcase, model: model.to_s.downcase)
@@ -15,20 +16,22 @@ module Ai
         cache_creation = [ [ cache_creation_tokens.to_i, 0 ].max, prompt - cached ].min
         uncached_prompt = prompt - cached - cache_creation
 
-        divisor = AiConstants::Pricing::PER_MILLION.to_d
+        divisor = MoneyService.to_decimal(AiConstants::Pricing::PER_MILLION)
         precision = AiConstants::Pricing::DECIMAL_PRECISION
 
-        input_rate = rates[:input].to_d
-        cached_rate = rates[:cached].to_d
-        cache_creation_rate = input_rate * AiConstants::Pricing::CACHE_CREATION_MULTIPLIER.to_d
-        output_rate = rates[:output].to_d
+        input_rate = MoneyService.to_decimal(rates[:input])
+        cached_rate = MoneyService.to_decimal(rates[:cached])
+        cache_creation_rate = input_rate * MoneyService.to_decimal(AiConstants::Pricing::CACHE_CREATION_MULTIPLIER)
+        output_rate = MoneyService.to_decimal(rates[:output])
 
-        input_cost = (uncached_prompt.to_d * input_rate) / divisor
-        cached_cost = (cached.to_d * cached_rate) / divisor
-        cache_creation_cost = (cache_creation.to_d * cache_creation_rate) / divisor
-        output_cost = (completion.to_d * output_rate) / divisor
+        input_cost = (BigDecimal(uncached_prompt) * input_rate) / divisor
+        cached_cost = (BigDecimal(cached) * cached_rate) / divisor
+        cache_creation_cost = (BigDecimal(cache_creation) * cache_creation_rate) / divisor
+        output_cost = (BigDecimal(completion) * output_rate) / divisor
 
-        (input_cost + cached_cost + cache_creation_cost + output_cost).round(precision).to_f
+        (input_cost + cached_cost + cache_creation_cost + output_cost)
+          .round(precision, BigDecimal::ROUND_HALF_UP)
+          .to_f
       end
 
       def calculate_transcription(provider:, model:, audio_seconds:, prompt_tokens: 0, completion_tokens: 0, cached_tokens: 0)
@@ -43,12 +46,15 @@ module Ai
           return token_cost if token_cost.positive?
         end
 
-        return 0.0 if audio_seconds.nil? || audio_seconds.to_f <= 0
+        seconds = MoneyService.to_decimal(audio_seconds)
+        return 0.0 unless seconds.positive?
 
         rate_per_minute = resolve_audio_rate_per_minute(provider: provider.to_s.downcase, model: model.to_s.downcase)
         return 0.0 unless rate_per_minute.positive?
 
-        ((audio_seconds.to_d / 60) * rate_per_minute).round(AiConstants::Pricing::DECIMAL_PRECISION).to_f
+        ((seconds / SECONDS_PER_MINUTE) * rate_per_minute)
+          .round(AiConstants::Pricing::DECIMAL_PRECISION, BigDecimal::ROUND_HALF_UP)
+          .to_f
       end
 
       def calculate_tts(provider:, characters:)
@@ -56,9 +62,13 @@ module Ai
         return 0.0 if count <= 0
 
         if provider.to_s.downcase == "azure"
-          rate_per_million = SettingService.get(SettingConstants::Keys::SPEECH_AZURE_TTS_USD_PER_MILLION_CHARS).to_d
-          return ((count.to_d * rate_per_million) / AiConstants::Pricing::PER_MILLION.to_d)
-            .round(AiConstants::Pricing::DECIMAL_PRECISION)
+          rate_per_million = MoneyService.to_decimal(
+            SettingService.get(SettingConstants::Keys::SPEECH_AZURE_TTS_USD_PER_MILLION_CHARS)
+          )
+          return 0.0 unless rate_per_million.positive?
+
+          return ((BigDecimal(count) * rate_per_million) / MoneyService.to_decimal(AiConstants::Pricing::PER_MILLION))
+            .round(AiConstants::Pricing::DECIMAL_PRECISION, BigDecimal::ROUND_HALF_UP)
             .to_f
         end
 
@@ -76,9 +86,9 @@ module Ai
 
         if record
           return {
-            input: record.input_cost_per_million.to_d,
-            cached: record.cached_cost_per_million.to_d,
-            output: record.output_cost_per_million.to_d
+            input: MoneyService.to_decimal(record.input_cost_per_million),
+            cached: MoneyService.to_decimal(record.cached_cost_per_million),
+            output: MoneyService.to_decimal(record.output_cost_per_million)
           }
         end
 
@@ -89,9 +99,9 @@ module Ai
         baseline = AiConstants::Pricing::BASELINE_RATES.dig(provider, clean_model)
         if baseline
           return {
-            input: baseline[:input].to_d,
-            cached: baseline[:cached].to_d,
-            output: baseline[:output].to_d
+            input: MoneyService.to_decimal(baseline[:input]),
+            cached: MoneyService.to_decimal(baseline[:cached]),
+            output: MoneyService.to_decimal(baseline[:output])
           }
         end
 
@@ -102,9 +112,11 @@ module Ai
         clean_model = model.sub(%r{^[^/]+/}, "")
         case provider
         when AiConstants::Provider::GEMINI
-          AiConstants::Pricing::AUDIO_USD_PER_MINUTE[clean_model] || SettingService.get(SettingConstants::Keys::SPEECH_GEMINI_LIVE_AUDIO_USD_PER_MINUTE).to_d
+          raw_rate = AiConstants::Pricing::AUDIO_USD_PER_MINUTE[clean_model] ||
+                     SettingService.get(SettingConstants::Keys::SPEECH_GEMINI_LIVE_AUDIO_USD_PER_MINUTE)
+          MoneyService.to_decimal(raw_rate)
         when "azure"
-          SettingService.get(SettingConstants::Keys::SPEECH_AZURE_STT_USD_PER_MINUTE).to_d
+          MoneyService.to_decimal(SettingService.get(SettingConstants::Keys::SPEECH_AZURE_STT_USD_PER_MINUTE))
         else
           BigDecimal("0")
         end
@@ -112,9 +124,9 @@ module Ai
 
       def zero_rates
         {
-          input: 0.0.to_d,
-          cached: 0.0.to_d,
-          output: 0.0.to_d
+          input: BigDecimal("0"),
+          cached: BigDecimal("0"),
+          output: BigDecimal("0")
         }
       end
     end

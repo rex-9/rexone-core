@@ -73,7 +73,12 @@ module Payment
 
           if coupon.present?
             stripe_coupon_id = CouponService.ensure_stripe_coupon(coupon)
-            checkout_params[:discounts] = [ { coupon: stripe_coupon_id } ] if stripe_coupon_id.present?
+            if stripe_coupon_id.blank?
+              Rails.logger.error("#{STRIPE_LOG_PREFIX} Aborting checkout session: failed to sync coupon #{coupon.code} to Stripe")
+              return { error: MessageService::Payment.t(MessageService::Payment::COUPON_SYNC_FAILED) }
+            end
+
+            checkout_params[:discounts] = [ { coupon: stripe_coupon_id } ]
             meta[:coupon_id] = coupon.id
           end
 
@@ -101,9 +106,14 @@ module Payment
         end
       end
 
-      def get_session(session_id)
+      def get_session(session_id, user_id: nil)
         with_stripe_error("Get Session") do
           session = Stripe::Checkout::Session.retrieve(session_id)
+          if user_id.present? && !session_owned_by_user?(session, user_id)
+            Rails.logger.warn("#{STRIPE_LOG_PREFIX} Blocked cross-user session lookup: session=#{session_id} user=#{user_id}")
+            return { error: MessageService::Payment.t(MessageService::Payment::SESSION_NOT_FOUND) }
+          end
+
           if session.status == "complete" || session.payment_status == PaymentConstants::StripeStatus::PAID
             handle_checkout_completed(session)
           end
@@ -147,6 +157,9 @@ module Payment
             interval: attributes[:interval],
             active: attributes.fetch(:active, true),
             code: attributes[:code],
+            consumable: ActiveModel::Type::Boolean.new.cast(attributes.fetch(:consumable, false)) == true,
+            google_play_product_id: attributes[:google_play_product_id],
+            app_store_product_id: attributes[:app_store_product_id],
             stripe_product_id: "preview_prod_#{SecureRandom.hex(8)}",
             stripe_price_id: "preview_price_#{SecureRandom.hex(8)}"
           )
@@ -260,6 +273,64 @@ module Payment
             Stripe::Price.update(stripe_price.id, active: false)
             raise
           end
+          { data: product }
+        end
+      end
+
+      def attach_product(product, attributes)
+        with_stripe_error("Attach Stripe Product") do
+          merged = product_update_attributes(product, attributes)
+
+          preview = Payment::Product.with_discarded.find(product.id)
+          preview.assign_attributes(
+            merged.merge(
+              stripe_product_id: "preview_prod_#{SecureRandom.hex(8)}",
+              stripe_price_id: "preview_price_#{SecureRandom.hex(8)}"
+            )
+          )
+          unless preview.valid?
+            return { error: preview.errors.full_messages.to_sentence }
+          end
+
+          stripe_metadata = {
+            code: product.code,
+            environment: Rails.env
+          }
+          play_id = merged.key?(:google_play_product_id) ? merged[:google_play_product_id] : product.google_play_product_id
+          app_id = merged.key?(:app_store_product_id) ? merged[:app_store_product_id] : product.app_store_product_id
+          stripe_metadata[:google_play_product_id] = play_id if play_id.present?
+          stripe_metadata[:app_store_product_id] = app_id if app_id.present?
+
+          stripe_product = Stripe::Product.create(
+            name: merged.fetch(:name),
+            description: merged[:description],
+            active: merged.fetch(:active, true),
+            metadata: stripe_metadata.compact
+          )
+
+          stripe_price = Stripe::Price.create(
+            stripe_price_params(stripe_product.id, merged)
+          )
+
+          Stripe::Product.update(stripe_product.id, default_price: stripe_price.id)
+
+          product.update!(
+            merged.merge(
+              stripe_product_id: stripe_product.id,
+              stripe_price_id: stripe_price.id
+            )
+          )
+
+          { data: product }
+        rescue ActiveRecord::ActiveRecordError
+          discard_stripe_records(stripe_product&.id, stripe_price&.id)
+          raise
+        end
+      end
+
+      def deactivate_product_records(product)
+        with_stripe_error("Deactivate Stripe Product") do
+          discard_stripe_records(product.stripe_product_id, product.stripe_price_id)
           { data: product }
         end
       end
@@ -378,15 +449,15 @@ module Payment
         end
       end
 
-      def verify_purchase(user:, product:, receipt_data: nil, transaction_id: nil, purchase_token: nil, package_name: nil, raw_payload: {})
+      def verify_purchase(user:, product:, receipt_data: nil, transaction_id: nil, purchase_token: nil, package_name: nil)
         session_id = transaction_id.presence || receipt_data
         if session_id.blank?
-          raise VerificationError, "Missing Stripe session ID for verification"
+          raise Error::Verification, "Missing Stripe session ID for verification"
         end
 
-        session_result = get_session(session_id)
+        session_result = get_session(session_id, user_id: user.id)
         if session_result[:error]
-          raise VerificationError, session_result[:error]
+          raise Error::Verification, session_result[:error]
         end
 
         purchase = Payment::Purchase.find_by(provider: PaymentConstants::Provider::STRIPE, provider_payment_id: session_id)
@@ -414,12 +485,17 @@ module Payment
         event = normalize_webhook_event(event)
 
         case event.type
-        when PaymentConstants::StripeEvent::CHECKOUT_SESSION_COMPLETED
+        when PaymentConstants::StripeEvent::CHECKOUT_SESSION_COMPLETED,
+             PaymentConstants::StripeEvent::CHECKOUT_SESSION_ASYNC_PAYMENT_SUCCEEDED
           handle_checkout_completed(event.data.object)
         when PaymentConstants::StripeEvent::CHECKOUT_SESSION_ASYNC_PAYMENT_FAILED
           handle_checkout_async_payment_failed(event.data.object)
         when PaymentConstants::StripeEvent::CHECKOUT_SESSION_EXPIRED
           handle_checkout_session_expired(event.data.object)
+        when PaymentConstants::StripeEvent::CHARGE_REFUNDED
+          handle_charge_refunded(event.data.object)
+        when PaymentConstants::StripeEvent::CHARGE_DISPUTE_CREATED
+          handle_charge_dispute_created(event.data.object)
         when PaymentConstants::StripeEvent::INVOICE_PAYMENT_FAILED
           handle_invoice_payment_failed(event.data.object)
         when PaymentConstants::StripeEvent::PAYMENT_INTENT_PAYMENT_FAILED
@@ -522,6 +598,7 @@ module Payment
         attrs = {
           stripe_product_id: stripe_product.id,
           stripe_price_id: stripe_price.id,
+          consumable: ActiveModel::Type::Boolean.new.cast(attributes.fetch(:consumable, false)) == true,
           name: attributes.fetch(:name),
           description: attributes[:description],
           unit_amount: attributes.fetch(:unit_amount),
@@ -571,7 +648,8 @@ module Payment
           interval: attributes.fetch(:interval, product.interval),
           name: attributes.fetch(:name, product.name),
           description: attributes.key?(:description) ? attributes[:description] : product.description,
-          active: attributes.key?(:active) ? attributes[:active] : product.active
+          active: attributes.key?(:active) ? attributes[:active] : product.active,
+          consumable: attributes.key?(:consumable) ? (ActiveModel::Type::Boolean.new.cast(attributes[:consumable]) == true) : product.consumable?
         }
         attrs[:google_play_product_id] = attributes[:google_play_product_id] if attributes.key?(:google_play_product_id)
         attrs[:app_store_product_id] = attributes[:app_store_product_id] if attributes.key?(:app_store_product_id)
@@ -674,25 +752,23 @@ module Payment
       end
 
       def sync_subscription(stripe_subscription)
-        subscription = Payment::Subscription.find_or_initialize_by(
+        existing_hint = Payment::Subscription.find_by(
           provider: PaymentConstants::Provider::STRIPE,
           provider_subscription_id: stripe_subscription.id
         )
-        new_subscription = subscription.new_record?
-        previous_status = subscription.status
         period = subscription_period(stripe_subscription)
 
         metadata = (stripe_subscription.try(:metadata)&.to_h || {}).with_indifferent_access
         item_attrs = subscription_item_attributes(stripe_subscription)
 
-        user_candidate_id = subscription.user_id.presence || metadata[:user_id]
+        user_candidate_id = existing_hint&.user_id.presence || metadata[:user_id]
         user = User.find_by(id: user_candidate_id) if user_candidate_id.present?
         if user.nil?
           customer_id = stripe_object_id(stripe_subscription.customer)
           user = User.find_by(stripe_customer_id: customer_id) if customer_id.present?
         end
 
-        product_candidate_id = subscription.product_id.presence || metadata[:product_id]
+        product_candidate_id = existing_hint&.product_id.presence || metadata[:product_id]
         product = Payment::Product.find_by(id: product_candidate_id) if product_candidate_id.present?
         if product.nil? && item_attrs[:provider_price_id].present?
           product = Payment::Product.find_by(stripe_price_id: item_attrs[:provider_price_id])
@@ -729,27 +805,61 @@ module Payment
           attrs[:payment_method_details] = payment_info[:details]
         end
 
-        subscription.assign_attributes(attrs)
-        subscription.save!
+        subscription = nil
+        new_subscription = false
+        previous_status = nil
+        ownership_mismatch = false
 
-        if %w[active trialing].include?(subscription.status)
-          AccessService.grant(
-            user_id: subscription.user_id,
-            product_id: subscription.product_id,
-            expires_at: period[:ends_at]
-          )
-
-          if new_subscription
-            NotificationService::Center.subscription_created(
-              subscription.user,
-              subscription.product,
-              subscription
+        with_record_not_unique_retry do
+          ActiveRecord::Base.transaction do
+            user.lock!
+            subscription = Payment::Subscription.lock.find_by(
+              provider: PaymentConstants::Provider::STRIPE,
+              provider_subscription_id: stripe_subscription.id
             )
+
+            if subscription.present? && subscription.user_id != user.id
+              Rails.logger.warn(
+                "#{STRIPE_LOG_PREFIX} Ignored subscription sync #{stripe_subscription.id}: " \
+                "belongs to user=#{subscription.user_id}, payload user=#{user.id}"
+              )
+              ownership_mismatch = true
+              next
+            end
+
+            subscription ||= Payment::Subscription.new(
+              provider: PaymentConstants::Provider::STRIPE,
+              provider_subscription_id: stripe_subscription.id
+            )
+            new_subscription = subscription.new_record?
+            previous_status = subscription.status
+
+            subscription.assign_attributes(attrs)
+            subscription.save!
+
+            if %w[active trialing].include?(subscription.status)
+              AccessService.grant(
+                user_id: subscription.user_id,
+                product_id: subscription.product_id,
+                expires_at: period[:ends_at]
+              )
+            elsif subscription.past_due? || subscription.canceled? || subscription.unpaid? || subscription.paused?
+              AccessService.revoke_if_unentitled(
+                user_id: subscription.user_id,
+                product_id: subscription.product_id,
+                excluding_subscription_id: subscription.id
+              )
+            end
           end
-        elsif subscription.past_due? || subscription.canceled? || subscription.unpaid? || subscription.paused?
-          AccessService.revoke(
-            user_id: subscription.user_id,
-            product_id: subscription.product_id
+        end
+
+        return nil if ownership_mismatch
+
+        if %w[active trialing].include?(subscription.status) && new_subscription
+          NotificationService::Center.subscription_created(
+            subscription.user,
+            subscription.product,
+            subscription
           )
         end
 
@@ -844,6 +954,13 @@ module Payment
 
         inactive_in_stripe = !stripe_product&.active || !price.active
 
+        if record.new_record? && inactive_in_stripe
+          Rails.logger.info(
+            "#{STRIPE_LOG_PREFIX} Ignored price sync: Inactive Stripe price #{price.id} has no linked local product"
+          )
+          return
+        end
+
         metadata = stripe_product&.metadata.to_h.with_indifferent_access if stripe_product.respond_to?(:metadata) && stripe_product&.metadata.present?
 
         if record.new_record? && metadata.present?
@@ -916,11 +1033,12 @@ module Payment
           user = User.find_by(stripe_customer_id: stripe_object_id(session.customer))
         end
 
+        prefetched_stripe_sub = nil
         product = Payment::Product.find_by(id: product_id)
         if product.nil? && session.mode == PaymentConstants::StripeMode::SUBSCRIPTION && session.subscription.present?
           begin
-            stripe_sub = Stripe::Subscription.retrieve(session.subscription)
-            price_id = stripe_sub.items&.data&.first&.price&.id
+            prefetched_stripe_sub = Stripe::Subscription.retrieve(stripe_object_id(session.subscription))
+            price_id = prefetched_stripe_sub.items&.data&.first&.price&.id
             product = Payment::Product.find_by(stripe_price_id: price_id) if price_id
           rescue Stripe::StripeError => e
             Rails.logger.warn("#{STRIPE_LOG_PREFIX} Could not retrieve subscription #{session.subscription} for product lookup: #{e.message}")
@@ -936,66 +1054,98 @@ module Payment
         product_id = product.id
 
         if session.mode == PaymentConstants::StripeMode::SUBSCRIPTION
-          stripe_sub = Stripe::Subscription.retrieve(session.subscription)
+          subscription_id = stripe_object_id(session.subscription)
+          if subscription_id.blank?
+            Rails.logger.warn("#{STRIPE_LOG_PREFIX} Ignored completed subscription Checkout Session #{session.id} without subscription ID")
+            return
+          end
+
+          stripe_sub = prefetched_stripe_sub || Stripe::Subscription.retrieve(subscription_id)
           period = subscription_period(stripe_sub)
+          item_attrs = subscription_item_attributes(stripe_sub)
           payment_method_id = stripe_object_id(stripe_sub.default_payment_method)
           payment_info = extract_payment_method_info(payment_method_id)
 
-          subscription = Payment::Subscription.find_or_initialize_by(
-            provider: PaymentConstants::Provider::STRIPE,
-            provider_subscription_id: stripe_sub.id
-          )
-          new_subscription = subscription.new_record?
+          subscription = nil
+          new_subscription = false
+          skip_fulfillment = false
 
-          subscription.assign_attributes(
-            **subscription_item_attributes(stripe_sub),
-            provider: PaymentConstants::Provider::STRIPE,
-            user_id: user_id,
-            product_id: product_id,
-            provider_customer_id: stripe_object_id(stripe_sub.customer),
-            status: stripe_sub.status,
-            started_at: stripe_time(stripe_sub.start_date),
-            current_period_start: period[:starts_at],
-            current_period_end: period[:ends_at],
-            cancel_at_period_end: stripe_sub.cancel_at_period_end || false,
-            cancel_at: stripe_time(stripe_sub.cancel_at),
-            ended_at: stripe_time(stripe_sub.ended_at),
-            canceled_at: stripe_time(stripe_sub.canceled_at),
-            payment_method_id: payment_method_id,
-            payment_method_type: payment_info[:type],
-            payment_method_details: payment_info[:details],
-            metadata: clean_subscription_metadata(stripe_sub.metadata)
-          )
-
-          subscription.save!
-
-          if coupon_id.present?
-            coupon = Payment::Coupon.find_by(id: coupon_id)
-            if coupon
-              CouponService.apply_to_checkout!(
-                user: user,
-                product: product,
-                coupon: coupon,
-                payment_id: subscription.id,
-                payment_type: :subscription
+          with_record_not_unique_retry do
+            ActiveRecord::Base.transaction do
+              user.lock!
+              subscription = Payment::Subscription.lock.find_by(
+                provider: PaymentConstants::Provider::STRIPE,
+                provider_subscription_id: stripe_sub.id
               )
+
+              if subscription.present? && subscription.user_id != user_id
+                Rails.logger.warn(
+                  "#{STRIPE_LOG_PREFIX} Ignored checkout subscription #{stripe_sub.id}: " \
+                  "belongs to user=#{subscription.user_id}, session user=#{user_id}"
+                )
+                skip_fulfillment = true
+                next
+              end
+
+              subscription ||= Payment::Subscription.new(
+                provider: PaymentConstants::Provider::STRIPE,
+                provider_subscription_id: stripe_sub.id
+              )
+              new_subscription = subscription.new_record?
+
+              subscription.assign_attributes(
+                **item_attrs,
+                provider: PaymentConstants::Provider::STRIPE,
+                user_id: user_id,
+                product_id: product_id,
+                provider_customer_id: stripe_object_id(stripe_sub.customer),
+                status: stripe_sub.status,
+                started_at: stripe_time(stripe_sub.start_date),
+                current_period_start: period[:starts_at],
+                current_period_end: period[:ends_at],
+                cancel_at_period_end: stripe_sub.cancel_at_period_end || false,
+                cancel_at: stripe_time(stripe_sub.cancel_at),
+                ended_at: stripe_time(stripe_sub.ended_at),
+                canceled_at: stripe_time(stripe_sub.canceled_at),
+                payment_method_id: payment_method_id,
+                payment_method_type: payment_info[:type],
+                payment_method_details: payment_info[:details],
+                metadata: clean_subscription_metadata(stripe_sub.metadata)
+              )
+
+              subscription.save!
+
+              if coupon_id.present?
+                coupon = Payment::Coupon.find_by(id: coupon_id)
+                if coupon
+                  CouponService.apply_to_checkout!(
+                    user: user,
+                    product: product,
+                    coupon: coupon,
+                    payment_id: subscription.id,
+                    payment_type: :subscription
+                  )
+                end
+              end
+
+              if %w[active trialing].include?(subscription.status)
+                AccessService.grant(
+                  user_id: user_id,
+                  product_id: product_id,
+                  expires_at: period[:ends_at]
+                )
+              end
             end
           end
 
-          if %w[active trialing].include?(subscription.status)
-            AccessService.grant(
-              user_id: user_id,
-              product_id: product_id,
-              expires_at: period[:ends_at]
-            )
+          return if skip_fulfillment
 
-            if new_subscription
-              NotificationService::Center.subscription_created(
-                user,
-                product,
-                subscription
-              )
-            end
+          if %w[active trialing].include?(subscription.status) && new_subscription
+            NotificationService::Center.subscription_created(
+              user,
+              product,
+              subscription
+            )
           end
         else
           unless session.payment_status == PaymentConstants::StripeStatus::PAID
@@ -1005,64 +1155,103 @@ module Payment
             return
           end
 
-          payment_intent_id = session.payment_intent
-          pi = Stripe::PaymentIntent.retrieve(payment_intent_id)
+          payment_intent_id = stripe_object_id(session.payment_intent)
+          if payment_intent_id.blank?
+            Rails.logger.warn(
+              "#{STRIPE_LOG_PREFIX} Ignored completed Checkout Session #{session.id} without payment_intent"
+            )
+            return
+          end
 
+          pi = Stripe::PaymentIntent.retrieve(payment_intent_id)
           payment_method_id = stripe_object_id(pi.payment_method)
           payment_info = extract_payment_method_info(payment_method_id)
 
-          purchase = Payment::Purchase.find_or_initialize_by(
-            provider: PaymentConstants::Provider::STRIPE,
-            provider_payment_id: payment_intent_id
-          )
-          new_purchase = purchase.new_record?
+          purchase = nil
+          new_purchase = false
+          skip_fulfillment = false
 
-          purchase.assign_attributes(
-            provider: PaymentConstants::Provider::STRIPE,
-            user_id: user_id,
-            product_id: product_id,
-            unit_amount: pi.amount,
-            currency: pi.currency,
-            status: pi.status,
-            provider_charge_id: stripe_object_id(pi.latest_charge),
-            provider_customer_id: stripe_object_id(pi.customer),
-            client_secret: pi.client_secret,
-            amount_received: pi.amount_received,
-            amount_capturable: pi.amount_capturable,
-            paid_at: pi.amount_received > 0 ? Time.at(pi.created) : nil,
-            payment_method_id: payment_method_id,
-            payment_method_type: payment_info[:type],
-            payment_method_details: payment_info[:details],
-            metadata: clean_purchase_metadata(pi.metadata)
-          )
-
-          purchase.save!
-
-          if coupon_id.present?
-            coupon = Payment::Coupon.find_by(id: coupon_id)
-            if coupon
-              CouponService.apply_to_checkout!(
-                user: user,
-                product: product,
-                coupon: coupon,
-                payment_id: purchase.id,
-                payment_type: :purchase
+          with_record_not_unique_retry do
+            ActiveRecord::Base.transaction do
+              user.lock!
+              purchase = Payment::Purchase.lock.find_by(
+                provider: PaymentConstants::Provider::STRIPE,
+                provider_payment_id: payment_intent_id
               )
+
+              if purchase.present? && purchase.user_id != user_id
+                Rails.logger.warn(
+                  "#{STRIPE_LOG_PREFIX} Ignored checkout payment #{payment_intent_id}: " \
+                  "belongs to user=#{purchase.user_id}, session user=#{user_id}"
+                )
+                skip_fulfillment = true
+                next
+              end
+
+              if purchase&.refunded?
+                Rails.logger.warn(
+                  "#{STRIPE_LOG_PREFIX} Ignored checkout completion for refunded purchase #{payment_intent_id}"
+                )
+                skip_fulfillment = true
+                next
+              end
+
+              purchase ||= Payment::Purchase.new(
+                provider: PaymentConstants::Provider::STRIPE,
+                provider_payment_id: payment_intent_id
+              )
+              new_purchase = purchase.new_record?
+
+              purchase.assign_attributes(
+                provider: PaymentConstants::Provider::STRIPE,
+                user_id: user_id,
+                product_id: product_id,
+                unit_amount: [ pi.amount.to_i, 0 ].max,
+                currency: pi.currency,
+                status: pi.status,
+                provider_charge_id: stripe_object_id(pi.latest_charge),
+                provider_customer_id: stripe_object_id(pi.customer),
+                client_secret: pi.client_secret,
+                amount_received: [ pi.amount_received.to_i, 0 ].max,
+                amount_capturable: [ pi.amount_capturable.to_i, 0 ].max,
+                paid_at: pi.amount_received.to_i > 0 ? Time.at(pi.created).utc : nil,
+                payment_method_id: payment_method_id,
+                payment_method_type: payment_info[:type],
+                payment_method_details: payment_info[:details],
+                metadata: clean_purchase_metadata(pi.metadata)
+              )
+
+              purchase.save!
+
+              if coupon_id.present?
+                coupon = Payment::Coupon.find_by(id: coupon_id)
+                if coupon
+                  CouponService.apply_to_checkout!(
+                    user: user,
+                    product: product,
+                    coupon: coupon,
+                    payment_id: purchase.id,
+                    payment_type: :purchase
+                  )
+                end
+              end
+
+              if purchase.succeeded?
+                AccessService.grant(
+                  user_id: user_id,
+                  product_id: product_id,
+                  expires_at: nil
+                )
+              end
             end
           end
 
-          if purchase.succeeded?
-            AccessService.grant(
-              user_id: user_id,
-              product_id: product_id,
-              expires_at: nil
-            )
+          return if skip_fulfillment
 
-            if new_purchase
-              NotificationService::Center.payment_success(
-                user, product, purchase
-              )
-            end
+          if purchase.succeeded? && new_purchase
+            NotificationService::Center.payment_success(
+              user, product, purchase
+            )
           end
         end
       end
@@ -1191,29 +1380,57 @@ module Payment
 
         status_value = payment_intent.try(:status).to_s
         resolved_status = Payment::Purchase.statuses.values.include?(status_value) ? status_value : PaymentConstants::PurchaseStatus::REQUIRES_PAYMENT_METHOD
+        notified = false
 
-        purchase = Payment::Purchase.find_or_initialize_by(
-          provider: PaymentConstants::Provider::STRIPE,
-          provider_payment_id: payment_intent.id
-        )
-        existing_metadata = purchase.metadata.respond_to?(:to_h) ? purchase.metadata.to_h : {}
-        merged_metadata = existing_metadata.merge(payment_intent.try(:metadata)&.to_h || {}).merge(error_details.stringify_keys)
+        with_record_not_unique_retry do
+          ActiveRecord::Base.transaction do
+            user.lock!
+            purchase = Payment::Purchase.lock.find_by(
+              provider: PaymentConstants::Provider::STRIPE,
+              provider_payment_id: payment_intent.id
+            )
 
-        purchase.assign_attributes(
-          provider: PaymentConstants::Provider::STRIPE,
-          user_id: user.id,
-          product_id: product.id,
-          unit_amount: payment_intent.try(:amount).to_i,
-          currency: payment_intent.try(:currency).presence || product.currency,
-          status: resolved_status,
-          provider_customer_id: stripe_object_id(payment_intent.try(:customer)),
-          amount_received: payment_intent.try(:amount_received).to_i,
-          amount_capturable: payment_intent.try(:amount_capturable).to_i,
-          metadata: clean_purchase_metadata(merged_metadata)
-        )
-        purchase.save!
+            if purchase.present? && purchase.user_id != user.id
+              Rails.logger.warn(
+                "#{STRIPE_LOG_PREFIX} Ignored payment_intent.payment_failed #{payment_intent.id}: " \
+                "belongs to user=#{purchase.user_id}, payload user=#{user.id}"
+              )
+              next
+            end
 
-        NotificationService::Center.payment_failed(user, product, nil)
+            if purchase&.succeeded?
+              Rails.logger.warn(
+                "#{STRIPE_LOG_PREFIX} Ignored out-of-order payment_intent.payment_failed for succeeded purchase #{payment_intent.id}"
+              )
+              next
+            end
+
+            purchase ||= Payment::Purchase.new(
+              provider: PaymentConstants::Provider::STRIPE,
+              provider_payment_id: payment_intent.id
+            )
+
+            existing_metadata = purchase.metadata.respond_to?(:to_h) ? purchase.metadata.to_h : {}
+            merged_metadata = existing_metadata.merge(payment_intent.try(:metadata)&.to_h || {}).merge(error_details.stringify_keys)
+
+            purchase.assign_attributes(
+              provider: PaymentConstants::Provider::STRIPE,
+              user_id: user.id,
+              product_id: product.id,
+              unit_amount: [ payment_intent.try(:amount).to_i, 0 ].max,
+              currency: payment_intent.try(:currency).presence || product.currency,
+              status: resolved_status,
+              provider_customer_id: stripe_object_id(payment_intent.try(:customer)),
+              amount_received: [ payment_intent.try(:amount_received).to_i, 0 ].max,
+              amount_capturable: [ payment_intent.try(:amount_capturable).to_i, 0 ].max,
+              metadata: clean_purchase_metadata(merged_metadata)
+            )
+            purchase.save!
+            notified = true
+          end
+        end
+
+        NotificationService::Center.payment_failed(user, product, nil) if notified
       rescue StandardError => e
         Rails.logger.error("#{STRIPE_LOG_PREFIX} PaymentIntent failed handling failed: #{e.message}")
       end
@@ -1237,14 +1454,109 @@ module Payment
             provider: PaymentConstants::Provider::STRIPE,
             provider_payment_id: pi_id
           )
-          if purchase && !purchase.succeeded?
-            purchase.update!(status: PaymentConstants::PurchaseStatus::CANCELED)
+          if purchase
+            ActiveRecord::Base.transaction do
+              purchase.user.lock!
+              purchase.lock!
+              if !purchase.succeeded?
+                purchase.update!(status: PaymentConstants::PurchaseStatus::CANCELED)
+              end
+            end
           end
         end
 
         NotificationService::Center.payment_failed(user, product, nil) if user && product
       rescue StandardError => e
         Rails.logger.error("#{STRIPE_LOG_PREFIX} Async checkout failed handling failed: #{e.message}")
+      end
+
+      def handle_charge_refunded(charge)
+        charge_id = stripe_object_id(charge.try(:id))
+        payment_intent_id = stripe_object_id(charge.try(:payment_intent))
+        purchase = find_stripe_purchase(charge_id: charge_id, payment_intent_id: payment_intent_id)
+
+        unless purchase
+          Rails.logger.warn(
+            "#{STRIPE_LOG_PREFIX} Ignored charge.refunded: no matching purchase for " \
+            "charge=#{charge_id || 'unknown'} payment_intent=#{payment_intent_id || 'unknown'}"
+          )
+          return
+        end
+
+        amount_total = charge.try(:amount).to_i
+        amount_refunded = [ charge.try(:amount_refunded).to_i, 0 ].max
+        refund_time = Time.current
+
+        ActiveRecord::Base.transaction do
+          purchase.user.lock!
+          purchase.lock!
+
+          base_amount = amount_total.positive? ? amount_total : purchase.unit_amount.to_i
+          net_received = [ base_amount - amount_refunded, 0 ].max
+          is_full_refund = charge.try(:refunded) == true ||
+                           (base_amount.positive? && amount_refunded >= base_amount)
+
+          if is_full_refund || net_received.zero?
+            purchase.update!(
+              status: PaymentConstants::PurchaseStatus::CANCELED,
+              refunded_at: purchase.refunded_at || refund_time,
+              canceled_at: purchase.canceled_at || refund_time,
+              amount_received: 0
+            )
+            AccessService.revoke_if_unentitled(
+              user_id: purchase.user_id,
+              product_id: purchase.product_id,
+              excluding_purchase_id: purchase.id
+            )
+          else
+            purchase.update!(
+              refunded_at: purchase.refunded_at || refund_time,
+              amount_received: net_received
+            )
+          end
+        end
+      end
+
+      def handle_charge_dispute_created(dispute)
+        charge_id = stripe_object_id(dispute.try(:charge))
+        payment_intent_id = stripe_object_id(dispute.try(:payment_intent))
+        purchase = find_stripe_purchase(charge_id: charge_id, payment_intent_id: payment_intent_id)
+
+        unless purchase
+          Rails.logger.warn(
+            "#{STRIPE_LOG_PREFIX} Ignored charge.dispute.created: no matching purchase for " \
+            "charge=#{charge_id || 'unknown'} payment_intent=#{payment_intent_id || 'unknown'}"
+          )
+          return
+        end
+
+        dispute_reason = dispute.try(:reason).to_s.strip.presence
+        failure_message = dispute_reason ? "Charge disputed: #{dispute_reason}" : "Charge disputed"
+        dispute_time = Time.current
+
+        ActiveRecord::Base.transaction do
+          purchase.user.lock!
+          purchase.lock!
+
+          existing_metadata = purchase.metadata.respond_to?(:to_h) ? purchase.metadata.to_h : {}
+          merged_metadata = existing_metadata.merge(
+            "failure_code" => "disputed",
+            "failure_message" => failure_message
+          )
+
+          purchase.update!(
+            status: PaymentConstants::PurchaseStatus::CANCELED,
+            refunded_at: purchase.refunded_at || dispute_time,
+            canceled_at: purchase.canceled_at || dispute_time,
+            amount_received: 0,
+            metadata: clean_purchase_metadata(merged_metadata)
+          )
+          AccessService.revoke_if_unentitled(
+            user_id: purchase.user_id,
+            product_id: purchase.product_id,
+            excluding_purchase_id: purchase.id
+          )
+        end
       end
 
       def handle_checkout_session_expired(session)
@@ -1289,11 +1601,20 @@ module Payment
         subscription = sync_subscription(stripe_subscription)
         return unless subscription
 
-        subscription.update!(
-          status: PaymentConstants::StripeStatus::CANCELED,
-          canceled_at: subscription.canceled_at || Time.current,
-          ended_at: subscription.ended_at || Time.current
-        )
+        ActiveRecord::Base.transaction do
+          subscription.user.lock!
+          subscription.lock!
+          subscription.update!(
+            status: PaymentConstants::SubscriptionStatus::CANCELED,
+            canceled_at: subscription.canceled_at || Time.current,
+            ended_at: subscription.ended_at || Time.current
+          )
+          AccessService.revoke_if_unentitled(
+            user_id: subscription.user_id,
+            product_id: subscription.product_id,
+            excluding_subscription_id: subscription.id
+          )
+        end
       end
 
       def create_stripe_checkout_session_with_recovery(user:, coupon:, checkout_params:)
@@ -1314,6 +1635,8 @@ module Payment
           elsif !retried_coupon && coupon.present? && e.message.include?("No such coupon")
             coupon.update_column(:provider_coupon_id, nil)
             new_coupon_id = CouponService.ensure_stripe_coupon(coupon, raise_on_error: true)
+            raise e if new_coupon_id.blank?
+
             checkout_params[:discounts] = [ { coupon: new_coupon_id } ]
             retried_coupon = true
             retry
@@ -1321,6 +1644,34 @@ module Payment
 
           raise
         end
+      end
+
+      def session_owned_by_user?(session, user_id)
+        metadata = (session.try(:metadata)&.to_h || {}).with_indifferent_access
+        return true if metadata[:user_id].present? && metadata[:user_id].to_s == user_id.to_s
+
+        expected_user = User.find_by(id: user_id)
+        session_customer_id = stripe_object_id(session.try(:customer))
+        expected_user&.stripe_customer_id.present? &&
+          session_customer_id.present? &&
+          session_customer_id == expected_user.stripe_customer_id
+      end
+
+      def find_stripe_purchase(charge_id:, payment_intent_id:)
+        if charge_id.present?
+          found = Payment::Purchase.find_by(
+            provider: PaymentConstants::Provider::STRIPE,
+            provider_charge_id: charge_id
+          )
+          return found if found
+        end
+
+        return nil if payment_intent_id.blank?
+
+        Payment::Purchase.find_by(
+          provider: PaymentConstants::Provider::STRIPE,
+          provider_payment_id: payment_intent_id
+        )
       end
 
       def invoice_subscription_id(invoice)

@@ -119,6 +119,8 @@ Rails.application.routes.draw do
 
   # ===== WEBHOOKS =====
   post "webhooks/stripe", to: "webhooks/stripe#create"
+  post "webhooks/app_store", to: "webhooks/app_store#create"
+  post "webhooks/google_play", to: "webhooks/google_play#create"
 
   # ============================================================
   # API V1 - All API routes should be API-only (no new/edit)

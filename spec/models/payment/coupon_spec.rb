@@ -57,6 +57,24 @@ RSpec.describe Payment::Coupon, type: :model do
     expect(capped_result[:final_amount]).to eq(0)
   end
 
+  it "calculates discounts for explicit minor amounts and currencies via calculate_discount_for" do
+    pct_coupon = build(:payment_coupon, coupon_type: :percentage, amount: 20, currency: nil)
+    expect(pct_coupon.calculate_discount_for(amount_minor: 35_000, currency: "mmk")).to eq(
+      discount_amount: 7_000,
+      final_amount: 28_000
+    )
+
+    fixed_usd_coupon = build(:payment_coupon, coupon_type: :fixed, amount: 3_000, currency: "usd")
+    expect(fixed_usd_coupon.calculate_discount_for(amount_minor: 10_000, currency: "USD")).to eq(
+      discount_amount: 3_000,
+      final_amount: 7_000
+    )
+    expect(fixed_usd_coupon.calculate_discount_for(amount_minor: 35_000, currency: "mmk")).to eq(
+      discount_amount: 0,
+      final_amount: 35_000
+    )
+  end
+
   it "validates product targeting restrictions" do
     allowed_product = create(:payment_product)
     forbidden_product = create(:payment_product)

@@ -137,8 +137,8 @@ module SpeechService
       def send_speech_config
         payload = {
           context: {
-            system: { name: "rexone-core", version: "1.0.0"  },
-            os: { platform: "Mac", name: "rexone-core", version: "" }
+            system: { name: SpeechConstants::Live::SYSTEM_NAME, version: SpeechConstants::Live::SYSTEM_VERSION },
+            os: { platform: SpeechConstants::Live::OS_PLATFORM, name: SpeechConstants::Live::SYSTEM_NAME, version: "" }
           }
         }.to_json
 

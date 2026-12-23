@@ -53,6 +53,28 @@ class AccessService
       end
     end
 
+    def revoke_if_unentitled(user_id:, product_id:, excluding_subscription_id: nil, excluding_purchase_id: nil)
+      active_subscriptions = Payment::Subscription.kept.active_or_trialing.where(
+        user_id: user_id,
+        product_id: product_id
+      )
+      if excluding_subscription_id.present?
+        active_subscriptions = active_subscriptions.where.not(id: excluding_subscription_id)
+      end
+      return if active_subscriptions.exists?
+
+      valid_purchases = Payment::Purchase.kept.successful.unrefunded.where(
+        user_id: user_id,
+        product_id: product_id
+      )
+      if excluding_purchase_id.present?
+        valid_purchases = valid_purchases.where.not(id: excluding_purchase_id)
+      end
+      return if valid_purchases.exists?
+
+      revoke(user_id: user_id, product_id: product_id)
+    end
+
     def has_access?(user_id:, product_id:)
       Access.exists?(
         user_id: user_id,

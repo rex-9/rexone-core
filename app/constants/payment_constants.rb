@@ -3,16 +3,17 @@
 # app/constants/payment_constants.rb
 module PaymentConstants
   module Provider
-    STRIPE      = "stripe".freeze
-    GOOGLE_PLAY = "google_play".freeze
-    APP_STORE   = "app_store".freeze
-    IN_APP      = [ GOOGLE_PLAY, APP_STORE ].freeze
-    ALL         = [ STRIPE, GOOGLE_PLAY, APP_STORE ].freeze
+    STRIPE        = "stripe".freeze
+    GOOGLE_PLAY   = "google_play".freeze
+    APP_STORE     = "app_store".freeze
+    IN_APP_FILTER = "in_app".freeze
+    IN_APP        = [ GOOGLE_PLAY, APP_STORE ].freeze
+    ALL           = [ STRIPE, GOOGLE_PLAY, APP_STORE ].freeze
 
     LABELS = {
       STRIPE      => "Stripe",
       GOOGLE_PLAY => "Google Play",
-      APP_STORE   => "App Store"
+      APP_STORE   => "Apple App Store"
     }.freeze
 
     def self.label(provider)
@@ -73,30 +74,36 @@ module PaymentConstants
   end
 
   module StripeEvent
-    CHECKOUT_SESSION_COMPLETED            = "checkout.session.completed".freeze
-    CHECKOUT_SESSION_ASYNC_PAYMENT_FAILED = "checkout.session.async_payment_failed".freeze
-    CHECKOUT_SESSION_EXPIRED              = "checkout.session.expired".freeze
-    INVOICE_PAYMENT_FAILED                = "invoice.payment_failed".freeze
-    PAYMENT_INTENT_PAYMENT_FAILED         = "payment_intent.payment_failed".freeze
-    SETUP_INTENT_SETUP_FAILED             = "setup_intent.setup_failed".freeze
-    SUBSCRIPTION_CREATED                  = "customer.subscription.created".freeze
-    SUBSCRIPTION_UPDATED                  = "customer.subscription.updated".freeze
-    SUBSCRIPTION_DELETED                  = "customer.subscription.deleted".freeze
-    SUBSCRIPTION_PAUSED                   = "customer.subscription.paused".freeze
-    SUBSCRIPTION_RESUMED                  = "customer.subscription.resumed".freeze
-    PRODUCT_UPDATED                       = "product.updated".freeze
-    PRICE_CREATED                         = "price.created".freeze
-    PRICE_UPDATED                         = "price.updated".freeze
-    PRICE_DELETED                         = "price.deleted".freeze
+    CHECKOUT_SESSION_COMPLETED               = "checkout.session.completed".freeze
+    CHECKOUT_SESSION_ASYNC_PAYMENT_SUCCEEDED = "checkout.session.async_payment_succeeded".freeze
+    CHECKOUT_SESSION_ASYNC_PAYMENT_FAILED    = "checkout.session.async_payment_failed".freeze
+    CHECKOUT_SESSION_EXPIRED                 = "checkout.session.expired".freeze
+    CHARGE_REFUNDED                          = "charge.refunded".freeze
+    CHARGE_DISPUTE_CREATED                   = "charge.dispute.created".freeze
+    INVOICE_PAYMENT_FAILED                   = "invoice.payment_failed".freeze
+    PAYMENT_INTENT_PAYMENT_FAILED            = "payment_intent.payment_failed".freeze
+    SETUP_INTENT_SETUP_FAILED                = "setup_intent.setup_failed".freeze
+    SUBSCRIPTION_CREATED                     = "customer.subscription.created".freeze
+    SUBSCRIPTION_UPDATED                     = "customer.subscription.updated".freeze
+    SUBSCRIPTION_DELETED                     = "customer.subscription.deleted".freeze
+    SUBSCRIPTION_PAUSED                      = "customer.subscription.paused".freeze
+    SUBSCRIPTION_RESUMED                     = "customer.subscription.resumed".freeze
+    PRODUCT_UPDATED                          = "product.updated".freeze
+    PRICE_CREATED                            = "price.created".freeze
+    PRICE_UPDATED                            = "price.updated".freeze
+    PRICE_DELETED                            = "price.deleted".freeze
 
-    COUPON_CREATED                        = "coupon.created".freeze
-    COUPON_UPDATED                        = "coupon.updated".freeze
-    COUPON_DELETED                        = "coupon.deleted".freeze
+    COUPON_CREATED                           = "coupon.created".freeze
+    COUPON_UPDATED                           = "coupon.updated".freeze
+    COUPON_DELETED                           = "coupon.deleted".freeze
 
     ALL = [
       CHECKOUT_SESSION_COMPLETED,
+      CHECKOUT_SESSION_ASYNC_PAYMENT_SUCCEEDED,
       CHECKOUT_SESSION_ASYNC_PAYMENT_FAILED,
       CHECKOUT_SESSION_EXPIRED,
+      CHARGE_REFUNDED,
+      CHARGE_DISPUTE_CREATED,
       INVOICE_PAYMENT_FAILED,
       PAYMENT_INTENT_PAYMENT_FAILED,
       SETUP_INTENT_SETUP_FAILED,
@@ -146,6 +153,17 @@ module PaymentConstants
   end
   AppStoreEvent = AppStoreNotificationType
 
+  module AppStoreSubtype
+    INITIAL_BUY         = "INITIAL_BUY".freeze
+    RESUBSCRIBE         = "RESUBSCRIBE".freeze
+    AUTO_RENEW_ENABLED  = "AUTO_RENEW_ENABLED".freeze
+    AUTO_RENEW_DISABLED = "AUTO_RENEW_DISABLED".freeze
+    VOLUNTARY           = "VOLUNTARY".freeze
+    BILLING_RETRY       = "BILLING_RETRY".freeze
+    GRACE_PERIOD        = "GRACE_PERIOD".freeze
+    BILLING_RECOVERY    = "BILLING_RECOVERY".freeze
+  end
+
   module GooglePlayNotificationType
     SUBSCRIPTION_RECOVERED              = "SUBSCRIPTION_RECOVERED".freeze
     SUBSCRIPTION_RENEWED                = "SUBSCRIPTION_RENEWED".freeze
@@ -161,6 +179,7 @@ module PaymentConstants
     SUBSCRIPTION_EXPIRED                = "SUBSCRIPTION_EXPIRED".freeze
     ONE_TIME_PRODUCT_PURCHASED          = "ONE_TIME_PRODUCT_PURCHASED".freeze
     ONE_TIME_PRODUCT_CANCELED           = "ONE_TIME_PRODUCT_CANCELED".freeze
+    TEST                                = "TEST".freeze
 
     ALL = [
       SUBSCRIPTION_RECOVERED,
@@ -176,10 +195,41 @@ module PaymentConstants
       SUBSCRIPTION_REVOKED,
       SUBSCRIPTION_EXPIRED,
       ONE_TIME_PRODUCT_PURCHASED,
-      ONE_TIME_PRODUCT_CANCELED
+      ONE_TIME_PRODUCT_CANCELED,
+      TEST
     ].freeze
+
+    SUBSCRIPTION_NUMERIC_MAP = {
+      1  => SUBSCRIPTION_RECOVERED,
+      2  => SUBSCRIPTION_RENEWED,
+      3  => SUBSCRIPTION_CANCELED,
+      4  => SUBSCRIPTION_PURCHASED,
+      5  => SUBSCRIPTION_ON_HOLD,
+      6  => SUBSCRIPTION_IN_GRACE_PERIOD,
+      7  => SUBSCRIPTION_RESTARTED,
+      8  => SUBSCRIPTION_PRICE_CHANGE_CONFIRMED,
+      9  => SUBSCRIPTION_DEFERRED,
+      10 => SUBSCRIPTION_PAUSED,
+      12 => SUBSCRIPTION_REVOKED,
+      13 => SUBSCRIPTION_EXPIRED
+    }.freeze
+
+    ONE_TIME_NUMERIC_MAP = {
+      1 => ONE_TIME_PRODUCT_PURCHASED,
+      2 => ONE_TIME_PRODUCT_CANCELED
+    }.freeze
   end
   GooglePlayEvent = GooglePlayNotificationType
+
+  module GooglePlaySubscriptionState
+    ACTIVE          = "SUBSCRIPTION_STATE_ACTIVE".freeze
+    IN_GRACE_PERIOD = "SUBSCRIPTION_STATE_IN_GRACE_PERIOD".freeze
+    CANCELED        = "SUBSCRIPTION_STATE_CANCELED".freeze
+    ON_HOLD         = "SUBSCRIPTION_STATE_ON_HOLD".freeze
+    PAUSED          = "SUBSCRIPTION_STATE_PAUSED".freeze
+    EXPIRED         = "SUBSCRIPTION_STATE_EXPIRED".freeze
+    PENDING         = "SUBSCRIPTION_STATE_PENDING".freeze
+  end
 
   module StripeMode
     SUBSCRIPTION = "subscription".freeze
@@ -231,43 +281,5 @@ module PaymentConstants
 
   module Batch
     MAX_COUPONS = 100
-  end
-
-  # Official Stripe minimum charge amounts in minor currency units
-  # Reference: https://docs.stripe.com/currencies#minimum-and-maximum-charge-amounts
-  module StripeMinimumAmount
-    LIMITS = {
-      "usd" => 50,    # $0.50 USD
-      "sgd" => 50,    # $0.50 SGD
-      "eur" => 50,    # €0.50 EUR
-      "gbp" => 30,    # £0.30 GBP
-      "aud" => 50,    # $0.50 AUD
-      "cad" => 50,    # $0.50 CAD
-      "chf" => 50,    # 0.50 CHF
-      "jpy" => 50,    # ¥50 JPY
-      "hkd" => 400,   # $4.00 HKD
-      "myr" => 200,   # 2.00 MYR
-      "thb" => 1000,  # 10.00 THB
-      "nzd" => 50,    # $0.50 NZD
-      "sek" => 300,   # 3.00 SEK
-      "nok" => 300,   # 3.00 NOK
-      "dkk" => 250,   # 2.50 DKK
-      "pln" => 200,   # 2.00 PLN
-      "inr" => 50,    # ₹0.50 INR
-      "brl" => 50,    # R$0.50 BRL
-      "mxn" => 1000,  # $10.00 MXN
-      "aed" => 200,   # 2.00 AED
-      "czk" => 1500,  # 15.00 CZK
-      "huf" => 17500, # 175.00 HUF
-      "ron" => 200,   # 2.00 RON
-      "bgn" => 100,   # 1.00 BGN
-      "mmk" => 50     # Fallback
-    }.freeze
-
-    DEFAULT = 50
-
-    def self.for(currency)
-      LIMITS.fetch(currency.to_s.downcase, DEFAULT)
-    end
   end
 end

@@ -5,18 +5,18 @@ require "erb"
 
 module EmailService
   class TemplateRenderer
-    DEFAULT_DISCLAIMER = "You are receiving this email as a registered user of #{DesignConstants::Brand::NAME}."
+    DEFAULT_DISCLAIMER = "You are receiving this email as a registered user of {{app_name}}."
 
     TEMPLATES = {
       "email_confirmation" => {
-        subject: "Confirm your #{DesignConstants::Brand::NAME} email",
+        subject: "Confirm your {{app_name}} email",
         headline: "Confirm your email",
         body: "Use this code to confirm {{email}}.",
         highlight_key: :code,
         disclaimer: "If you did not request this, you can safely ignore this email."
       },
       "password_reset" => {
-        subject: "Reset your #{DesignConstants::Brand::NAME} passcode",
+        subject: "Reset your {{app_name}} passcode",
         headline: "Reset your passcode",
         body: "We received a passcode reset request for {{email}}.",
         cta_text: "Reset passcode",
@@ -68,9 +68,9 @@ module EmailService
         disclaimer: "You can manage your subscription anytime in your account settings."
       },
       "welcome" => {
-        subject: "Welcome to #{DesignConstants::Brand::NAME}",
-        headline: "Welcome to #{DesignConstants::Brand::NAME}",
-        body: "Hi {{user_name}}, thanks for joining #{DesignConstants::Brand::NAME}. We are excited to have you here.",
+        subject: "Welcome to {{app_name}}",
+        headline: "Welcome to {{app_name}}",
+        body: "Hi {{user_name}}, thanks for joining {{app_name}}. We are excited to have you here.",
         disclaimer: DEFAULT_DISCLAIMER
       },
       "sign_in_alert" => {
@@ -116,7 +116,7 @@ module EmailService
         details_html = build_details_html(resolved_details, data) if resolved_details.present?
 
         resolved_cta_url = cta_url.presence || data[:cta_url].presence || data[:reset_url].presence || data[:link].presence
-        resolved_cta_text = cta_text.presence || data[:cta_text].presence || "Open #{DesignConstants::Brand::NAME}"
+        resolved_cta_text = cta_text.presence || data[:cta_text].presence || "Open {{app_name}}"
         cta_html = build_cta_html(resolved_cta_url, resolved_cta_text, data) if resolved_cta_url.present?
 
         resolved_disclaimer = disclaimer.presence || data[:disclaimer].presence || DEFAULT_DISCLAIMER
@@ -137,18 +137,6 @@ module EmailService
         data = normalize_data(data)
         raw_subject = data[:subject].presence || data["subject"].presence || SUBJECTS[template_id.to_s] || template_id.to_s.tr("_", " ").titleize
         interpolate_plain(raw_subject, data)
-      end
-
-      # Legacy placeholder replacement (kept for backwards compatibility with any direct calls)
-      def replace_placeholders(content, data)
-        return "" if content.blank?
-
-        data = normalize_data(data)
-        content.to_s.gsub(/\{\{([a-zA-Z0-9_]+)\}\}/) do
-          key = $1
-          raw_value = data[key.to_sym] || data[key] || ""
-          ERB::Util.html_escape(raw_value.to_s)
-        end
       end
 
       # Interpolates placeholders with HTML-escaped values while also escaping literal input text
@@ -182,9 +170,28 @@ module EmailService
       private
 
       def normalize_data(data)
-        return {}.with_indifferent_access unless data.is_a?(Hash)
+        normalized = if !data.is_a?(Hash)
+          {}.with_indifferent_access
+        elsif data.respond_to?(:with_indifferent_access)
+          data.with_indifferent_access
+        else
+          data.dup
+        end
+        normalized[:app_name] = AppConfig::APP_NAME if normalized[:app_name].blank? && normalized["app_name"].blank?
+        normalized
+      end
 
-        data.respond_to?(:with_indifferent_access) ? data.with_indifferent_access : data.dup
+      def brand_wordmark_html
+        primary, accent = AppConfig.brand_wordmark_parts
+        escaped_primary = ERB::Util.html_escape(primary.upcase)
+        return escaped_primary if accent.blank?
+
+        escaped_accent = ERB::Util.html_escape(accent.upcase)
+        %(#{escaped_primary}<span style="color:#{DesignConstants::Colors::TEXT_PRIMARY};">#{escaped_accent}</span>)
+      end
+
+      def copyright_owner_html
+        ERB::Util.html_escape("#{AppConfig::APP_NAME} Ecosystem")
       end
 
       def render_from_config(config, data)
@@ -326,7 +333,7 @@ module EmailService
                           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                             <tr>
                               <td style="font-size:20px;font-weight:900;letter-spacing:1px;color:#{DesignConstants::Colors::PRIMARY_LIGHT};">
-                                #{DesignConstants::Brand::EMAIL_BADGE_PRIMARY}<span style="color:#{DesignConstants::Colors::TEXT_PRIMARY};">#{DesignConstants::Brand::EMAIL_BADGE_SECONDARY}</span>
+                                #{brand_wordmark_html}
                               </td>
                               <td align="right" style="font-size:12px;color:#{DesignConstants::Colors::TEXT_MUTED};letter-spacing:0.5px;text-transform:uppercase;">
                                 #{DesignConstants::Brand::EMAIL_HEADER_LABEL}
@@ -366,7 +373,7 @@ module EmailService
                             </tr>
                             <tr>
                               <td style="padding-top:12px;font-size:11px;color:#{DesignConstants::Colors::TEXT_SUBTLE};">
-                                &copy; 2026 #{DesignConstants::Brand::COPYRIGHT_OWNER}. All rights reserved.
+                                &copy; #{Time.current.year} #{copyright_owner_html}. All rights reserved.
                               </td>
                             </tr>
                           </table>

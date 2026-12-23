@@ -43,6 +43,7 @@ my:
       not_applicable_role: "သင်၏ အဆင့်အတန်းသည် ဤကူပွန်အတွက် မကိုက်ညီပါ။"
       not_applicable_user: "ဤကူပွန်သည် သီးသန့် အကောင့်များအတွက်သာ ဖြစ်ပါသည်။"
       currency_mismatch: "ကူပွန်ငွေကြေးသည် ထုတ်ကုန်ငွေကြေးနှင့် မကိုက်ညီပါ။"
+      sync_failed: "ငွေပေးချေချိန်တွင် ကူပွန်ကို အသုံးပြု၍ မရပါ။ ခေတ္တစောင့်ပြီးမှ ပြန်လည်ကြိုးစားပါ။"
       too_many_attempts: "ကူပွန်ကုဒ် အကြိမ်ကြိမ် မှားယွင်းထည့်သွင်းထားပါသည်။ ခေတ္တစောင့်ဆိုင်းပြီးမှ ပြန်လည်ကြိုးစားပါ။"
       too_many_attempts_with_wait: "ကူပွန်ကုဒ် အကြိမ်ကြိမ် မှားယွင်းထည့်သွင်းထားပါသည်။ ကျေးဇူးပြု၍ စက္ကန့် %{seconds} စောင့်ဆိုင်းပြီးမှ ပြန်လည်ကြိုးစားပါ။"
     user_coupons:
@@ -54,9 +55,11 @@ my:
       recent_fetched: "လတ်တလော ဝယ်ယူမှုများ ရယူပြီးပါပြီ။"
     checkout:
       already_subscribed: "စာရင်းသွင်းထားပြီး ဖြစ်ပါသည်"
-      active_subscription_exists: "လက်ရှိ စာရင်းသွင်းမှု ရှိပြီးဖြစ်ပါသည်။"
+      active_subscription_exists: "သင့်အကောင့်တွင် လက်ရှိ စာရင်းသွင်းမှု ရှိပြီးဖြစ်ပါသည်။ အသစ်မစတင်မီ လက်ရှိစာရင်းသွင်းမှုကို ဦးစွာပယ်ဖျက်ပါ။"
       active_access_exists: "လက်ရှိ အသုံးပြုခွင့် ရှိပြီးဖြစ်ပါသည်။"
       free_access_granted: "အခမဲ့ အသုံးပြုခွင့် ပေးအပ်ပြီးပါပြီ။"
+      stripe_not_supported: "ဤထုတ်ကုန်ကို Stripe ငွေပေးချေမှုဖြင့် ဝယ်ယူ၍ မရပါ။"
+      iap_required_on_platform: "ဤပလက်ဖောင်းပေါ်ရှိ ဝယ်ယူမှုများကို အက်ပ်တွင်း ဝယ်ယူမှုဖြင့်သာ ပြုလုပ်ရပါမည်။"
       create_failed: "Checkout ဖန်တီး၍ မရပါ"
       created: "Checkout ဖန်တီးပြီးပါပြီ"
       session_not_found: "Session ရှာမတွေ့ပါ"
@@ -67,6 +70,7 @@ my:
       cannot_cancel: "စာရင်းသွင်းမှု ပယ်ဖျက်၍ မရပါ"
       already_scheduled_for_cancellation: "ပယ်ဖျက်ရန် စီစဉ်ထားပြီး ဖြစ်ပါသည်"
       not_cancelable: "စာရင်းသွင်းမှု ပယ်ဖျက်၍ မရပါ"
+      store_managed: "ဤစာရင်းသွင်းမှုကို %{provider} မှ စီမံခန့်ခွဲပါသည်။ သင်၏ %{provider} အကောင့်ဆက်တင်များတွင် တိုက်ရိုက် စီမံခန့်ခွဲ သို့မဟုတ် ပယ်ဖျက်ပါ။"
       cancel_failed: "စာရင်းသွင်းမှု ပယ်ဖျက်၍ မရပါ"
       cannot_resume: "စာရင်းသွင်းမှု ပြန်စ၍ မရပါ"
       not_scheduled_for_cancellation: "ပယ်ဖျက်ရန် စီစဉ်ထားခြင်း မရှိပါ"
@@ -76,6 +80,8 @@ my:
       removed: "စာရင်းသွင်းမှု ဖယ်ရှားပြီးပါပြီ"
     webhooks:
       invalid_stripe_signature: "Stripe လက်မှတ် မမှန်ပါ"
+      invalid_app_store_signature: "App Store webhook လက်မှတ် မမှန်ပါ"
+      invalid_google_play_signature: "Google Play webhook လက်မှတ် မမှန်ပါ"
       invalid_json_payload: "JSON အချက်အလက် မမှန်ပါ"
       queue_failed: "Webhook တန်းစီ၍ မရပါ"
       persist_failed: "Webhook သိမ်းဆည်း၍ မရပါ"
@@ -88,6 +94,9 @@ my:
       in_app_not_supported: "ထုတ်ကုန်သည် အက်ပ်တွင်း ဝယ်ယူမှုကို မထောက်ပံ့ပါ"
       google_play_not_supported: "ထုတ်ကုန်သည် Google Play ဝယ်ယူမှုကို မထောက်ပံ့ပါ"
       app_store_not_supported: "ထုတ်ကုန်သည် Apple App Store ဝယ်ယူမှုကို မထောက်ပံ့ပါ"
+      product_identifier_required: "product_id သို့မဟုတ် store_product_id တစ်ခုခု ထည့်သွင်းရန် လိုအပ်ပါသည်"
+      product_store_mismatch: "စတိုးထုတ်ကုန် ID သည် ရွေးချယ်ထားသော ထုတ်ကုန်နှင့် မကိုက်ညီပါ"
+      iap_coupons_not_supported: "အက်ပ်တွင်း ဝယ်ယူမှုများအတွက် ကူပွန်ကုဒ်များ အသုံးပြု၍ မရပါ"
     notifications:
       payment_success:
         title: "ငွေပေးချေမှု အောင်မြင်သည်! 🎉"

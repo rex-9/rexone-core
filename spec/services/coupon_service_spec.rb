@@ -107,6 +107,26 @@ RSpec.describe CouponService, type: :service do
       expect(user_coupon).to be_purchase
     end
 
+    it "persists custom original_amount and currency when provided for multi-currency checkouts" do
+      coupon = create(:payment_coupon, coupon_type: :percentage, amount: 20, currency: nil, max_usage: 10, used_count: 0)
+      purchase = create(:payment_purchase, user: user, product: product, unit_amount: 28_000, currency: "mmk")
+
+      user_coupon = described_class.apply_to_checkout!(
+        user: user,
+        product: product,
+        coupon: coupon,
+        payment_id: purchase.id,
+        payment_type: :purchase,
+        original_amount: 35_000,
+        currency: "MMK"
+      )
+
+      expect(user_coupon.original_amount).to eq(35_000)
+      expect(user_coupon.discount_amount).to eq(7_000)
+      expect(user_coupon.final_amount).to eq(28_000)
+      expect(user_coupon.currency).to eq("mmk")
+    end
+
     it "raises an error if max usage has already been reached" do
       coupon = create(:payment_coupon, max_usage: 1, used_count: 1)
       purchase = create(:payment_purchase, user: user, product: product)

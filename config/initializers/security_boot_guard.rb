@@ -13,7 +13,7 @@ module SecurityBootGuard
       description: "Rails session and cookie encryption key"
     },
     "RAILS_JWT_SECRET_KEY" => {
-      placeholders: [ "rexone", "secret", "change-me", "your_jwt_secret", "changeme_jwt_secret_key" ],
+      placeholders: [ AppConfig::APP_SLUG, "secret", "change-me", "your_jwt_secret", "changeme_jwt_secret_key" ].uniq,
       min_length: 16,
       description: "JWT authentication signature key"
     },
@@ -23,7 +23,7 @@ module SecurityBootGuard
       description: "PostgreSQL database password"
     },
     "S3_ADMIN_TOKEN" => {
-      placeholders: [ "rexone_garage_admin_token_secret_key_12345", "changeme_garage_admin_token" ],
+      placeholders: [ "#{AppConfig::APP_SLUG}_garage_admin_token_secret_key_12345", "changeme_garage_admin_token" ],
       min_length: 16,
       description: "Garage S3 storage administration token"
     }
@@ -120,7 +120,7 @@ module SecurityBootGuard
           "======================================================================",
           "  🚨 FATAL SECURITY BOOT GUARD VIOLATION (Production Aborted)",
           "======================================================================",
-          "RexOne refused to boot because critical production secrets are insecure:",
+          "#{AppConfig::APP_NAME} refused to boot because critical production secrets are insecure:",
           ""
         ]
 
@@ -152,7 +152,7 @@ module SecurityBootGuard
       # Print clean diagnostics in development console
       puts ""
       puts "┌──────────────────────────────────────────────────────────────────────────┐"
-      puts "│  🔍 RexOne Development Environment Diagnostics                           │"
+      puts "│  🔍 #{AppConfig::APP_NAME} Development Environment Diagnostics".ljust(74) + "│"
       puts "├──────────────────────────────────────────────────────────────────────────┤"
       warnings.each do |w|
         puts "│  ⚠️  #{w[:key].ljust(22)} [#{w[:status]}]".ljust(75) + "│"
