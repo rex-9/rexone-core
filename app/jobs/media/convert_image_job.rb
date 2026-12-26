@@ -97,7 +97,7 @@ module Media
 
       StorageService::Client.delete(@previous_storage_key, resource_type: "image")
     rescue StorageService::Error => error
-      Rails.error.report(error)
+      ErrorReporterService.report(error)
       Rails.logger.error("[ConvertImageJob] Failed to delete replaced object #{@previous_storage_key}: #{error.message}")
     end
 
@@ -112,7 +112,7 @@ module Media
     def mark_failed!(error)
       @asset.mark_failed!
       broadcast_status_change(MediaConstants::Status::FAILED)
-      Rails.error.report(error)
+      ErrorReporterService.report(error)
       Rails.logger.error("[ConvertImageJob] Conversion failed for asset #{@asset.id}: #{error.message}")
     end
 
@@ -157,7 +157,7 @@ module Media
         }
       )
     rescue StandardError => error
-      Rails.error.report(error)
+      ErrorReporterService.report(error)
       Rails.logger.error("[ConvertImageJob] Broadcast failed for asset #{@asset.id}: #{error.message}")
     end
   end

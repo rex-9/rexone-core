@@ -5,9 +5,67 @@ module NotificationService
     LOG_PREFIX = "[NotificationService]".freeze
     CHANNELS = %w[socket push email].freeze
     AUDIENCES = %w[users roles all].freeze
+    SUMMARY_PREVIEW_MAX_LENGTH = 160
+    CONTEXT_TITLE_MAX_LENGTH = 60
 
     class << self
       # ===== UNIFIED METHODS =====
+
+      def with_user_locale(user = nil, locale: nil, &block)
+        target = LocaleService.extract(locale) ||
+                 LocaleService.extract(user&.respond_to?(:locale) ? user.locale : nil) ||
+                 LocaleService.normalize(I18n.locale)
+        I18n.with_locale(target, &block)
+      end
+
+      def ai_chat_reply_ready(user_message, assistant_response)
+        return if user_message.nil? || assistant_response.nil?
+
+        assistant_messages = Array.wrap(assistant_response)
+        first_message = assistant_messages.first
+        return if first_message.nil?
+
+        combined_text = assistant_messages.map(&:content).join("\n\n")
+        reply_preview = preview_text(combined_text, max_length: SUMMARY_PREVIEW_MAX_LENGTH)
+
+        deliver_ai_chat_notification(
+          user_message: user_message,
+          title_key: MessageService::Notification::AI_CHAT_REPLY_TITLE,
+          context_title_key: MessageService::Notification::AI_CHAT_REPLY_IN_CONTEXT_TITLE,
+          body_text: reply_preview,
+          fallback_body_key: MessageService::Notification::AI_CHAT_REPLY_FALLBACK_BODY,
+          notification_type: NotificationConstants::NotificationType::AI_RESPONSE_READY,
+          operation_status: NotificationConstants::OperationStatus::COMPLETED,
+          extra_data: {
+            message_id: first_message.id,
+            message_ids: assistant_messages.map(&:id)
+          }
+        )
+      rescue StandardError => error
+        Rails.logger.warn("#{LOG_PREFIX} ai_chat_reply_ready failed for message #{user_message&.id}: #{error.message}")
+        ErrorReporterService.report(error, context: { message_id: user_message&.id })
+      end
+
+      def ai_chat_reply_failed(user_message, error)
+        return if user_message.nil?
+
+        deliver_ai_chat_notification(
+          user_message: user_message,
+          title_key: MessageService::Notification::AI_CHAT_FAILED_TITLE,
+          context_title_key: MessageService::Notification::AI_CHAT_FAILED_IN_CONTEXT_TITLE,
+          body_text: nil,
+          fallback_body_key: MessageService::Notification::AI_CHAT_FAILED_BODY,
+          notification_type: NotificationConstants::NotificationType::AI_RESPONSE_FAILED,
+          operation_status: NotificationConstants::OperationStatus::FAILED,
+          extra_data: {
+            message_id: user_message.id,
+            error: error&.message.to_s.truncate(240)
+          }
+        )
+      rescue StandardError => failure_error
+        Rails.logger.warn("#{LOG_PREFIX} ai_chat_reply_failed failed for message #{user_message&.id}: #{failure_error.message}")
+        ErrorReporterService.report(failure_error, context: { message_id: user_message&.id })
+      end
 
       def operation(user_id:, operation_id:, operation_type:, operation_status:, message:, link:, data: {}, clients: nil)
         notify(
@@ -322,16 +380,18 @@ module NotificationService
       end
 
       def payment_failed(user, product, subscription = nil, **kwargs)
+        product_name = product&.name.to_s
+        amount = product&.display_price || subscription&.display_price || ""
         template = template_for(NotificationConstants::NotificationType::PAYMENT_FAILED)
         due_date = subscription&.current_period_end ? format_date(subscription.current_period_end) : ""
         context = {
-          product_name: product.name,
-          amount: product.display_price,
+          product_name: product_name,
+          amount: amount,
           due_date: due_date
         }
 
         title = template ? template.render_text(template.in_app_title, user: user, context: context) : payment_message(MessageService::Payment::PAYMENT_FAILED_TITLE)
-        message = template ? template.render_text(template.in_app_body, user: user, context: context) : payment_message(MessageService::Payment::PAYMENT_FAILED_BODY, product_name: product.name, amount: product.display_price)
+        message = template ? template.render_text(template.in_app_body, user: user, context: context) : payment_message(MessageService::Payment::PAYMENT_FAILED_BODY, product_name: product_name, amount: amount)
         push_title = template ? template.render_text(template.push_title.presence || template.in_app_title, user: user, context: context) : title
         push_body = template ? template.render_text(template.push_body.presence || template.in_app_body, user: user, context: context) : message
         link = template_link(template, NotificationConstants::Link::PAYMENT)
@@ -345,7 +405,7 @@ module NotificationService
           push_title: push_title,
           push_body: push_body,
           link: link,
-          data: { type: NotificationConstants::NotificationType::PAYMENT_FAILED, product_name: product.name, amount: product.display_price },
+          data: { type: NotificationConstants::NotificationType::PAYMENT_FAILED, product_name: product_name, amount: amount },
           send_socket: true,
           send_push: true,
           send_email: true,
@@ -353,7 +413,7 @@ module NotificationService
           email_template: template&.email_template_id.presence || "payment_failed",
           email_template_data: {
             user_name: user.name || user.username,
-            product_name: product.name,
+            product_name: product_name,
             due_date: due_date
           },
           **kwargs
@@ -496,13 +556,7 @@ module NotificationService
         severity = client_log.severity.to_s
         return unless [ LogConstants::Severity::ERROR, LogConstants::Severity::CRITICAL ].include?(severity)
 
-        raw_version =
-          if client_log.respond_to?(:metadata) && client_log.metadata.respond_to?(:app_version)
-            client_log.metadata.app_version
-          elsif client_log.respond_to?(:context)
-            client_log.context&.dig("app_version")
-          end
-        app_version = raw_version.presence || client_log.version&.version_number.presence || "N/A"
+        app_version = client_log.metadata&.app_version.presence || client_log.version&.number.presence || "N/A"
 
         platform = client_log.platform.to_s.presence || "unknown"
         environment = client_log.environment.to_s.presence || Rails.env
@@ -583,6 +637,82 @@ module NotificationService
         NotificationConstants::Client::DEFAULT
       end
 
+      def deliver_ai_chat_notification(user_message:, title_key:, context_title_key:, body_text:, fallback_body_key:, notification_type:, operation_status:, extra_data:)
+        room = user_message.room
+        return if room.nil?
+
+        context_label = chat_context_label(room)
+        resolved_locale = user_message.metadata&.locale.presence
+
+        title, body = with_user_locale(room.user, locale: resolved_locale) do
+          resolved_title = if context_label.present?
+            notification_message(context_title_key, context: context_label)
+          else
+            notification_message(title_key)
+          end
+          resolved_body = body_text.presence || notification_message(fallback_body_key)
+          [ resolved_title, resolved_body ]
+        end
+
+        notify(
+          user_id: room.user_id,
+          title: title,
+          message: body,
+          push_title: title,
+          push_body: body,
+          link: NotificationConstants::Link.chat_room(room.id),
+          clients: NotificationConstants::Client::DEFAULT,
+          operation_id: NotificationConstants::OperationType.for(NotificationConstants::OperationType::AI_RESPONSE, user_message.id),
+          operation_type: NotificationConstants::OperationType::AI_RESPONSE,
+          operation_status: operation_status,
+          data: {
+            type: notification_type,
+            target_type: NotificationConstants::TargetType::CHAT_ROOM,
+            room_id: room.id
+          }.merge(extra_data).compact,
+          send_push: true,
+          send_socket: true,
+          send_email: false
+        )
+      end
+
+      def chat_context_label(room)
+        room_title = room.title.to_s.strip
+        if room_title.present? && !room.default_title?
+          return truncate_plain(room_title, max_length: CONTEXT_TITLE_MAX_LENGTH)
+        end
+
+        nil
+      end
+
+      def preview_text(raw, max_length: SUMMARY_PREVIEW_MAX_LENGTH)
+        cleaned = strip_markdown(raw)
+        return nil if cleaned.blank?
+
+        truncate_plain(cleaned, max_length: max_length)
+      end
+
+      def strip_markdown(raw)
+        text = raw.to_s.dup
+        text.gsub!(/```[^\n]*\n.*?```/m, " ")
+        text.gsub!(/`([^`]+)`/, '\1')
+        text.gsub!(/!\[([^\]]*)\]\([^)]+\)/, '\1')
+        text.gsub!(/\[([^\]]+)\]\([^)]+\)/, '\1')
+        text.gsub!(/^\s*\#{1,6}\s+/, "")
+        text.gsub!(/^\s*(?:[-*•]|\d+[.)])\s+/, "")
+        text.gsub!(/\*\*|__|~~|\*/, "")
+        text.gsub!(/\s+/, " ")
+        text.strip
+      end
+
+      def truncate_plain(raw, max_length:)
+        clean = raw.to_s.gsub(/\s+/, " ").strip
+        return "" if clean.blank?
+        return clean if clean.length <= max_length
+
+        clean.truncate(max_length, separator: /\s+/, omission: "...")
+      end
+
       def template_for(event)
         return nil unless defined?(Notification)
 
@@ -633,7 +763,7 @@ module NotificationService
 
         true
       rescue StandardError => error
-        Rails.error.report(error)
+        ErrorReporterService.report(error)
         Rails.logger.error(
           "#{LOG_PREFIX} Could not enqueue #{channel} delivery: " \
           "#{error.class}: #{error.message}"

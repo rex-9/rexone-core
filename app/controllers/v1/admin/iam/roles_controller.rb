@@ -137,11 +137,11 @@ class V1::Admin::Iam::RolesController < V1::ApplicationController
   end
 
   def set_active_role
-    @role = ::Iam::Role.find(params.permit(:id)[:id])
+    @role = ::Iam::Role.find(params[:id])
   end
 
   def set_role_including_discarded
-    @role = ::Iam::Role.with_discarded.find(params.permit(:id)[:id])
+    @role = ::Iam::Role.with_discarded.find(params[:id])
   end
 
   def role_params

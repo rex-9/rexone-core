@@ -168,7 +168,7 @@ RSpec.describe "Authentication sessions", type: :request do
       token = jwt_for(user)
       allow(CacheService).to receive(:read).and_return(token)
 
-      get "/v1/users/current", headers: authorization_headers(token)
+      get "/v1/users/me", headers: authorization_headers(token)
       expect(response).to have_http_status(:ok)
       expect(CacheService).to have_received(:write).with(
         "active_session:user:#{user.id}:web",
@@ -191,7 +191,7 @@ RSpec.describe "Authentication sessions", type: :request do
 
       allow(CacheService).to receive(:read).and_return(token)
 
-      get "/v1/users/current", headers: authorization_headers(token)
+      get "/v1/users/me", headers: authorization_headers(token)
 
       expect(response).to have_http_status(:ok)
       roles = response_data.dig("attributes", "iam", "roles")
@@ -207,7 +207,7 @@ RSpec.describe "Authentication sessions", type: :request do
       allow(CacheService).to receive(:read).and_return(nil, "different-token")
 
       2.times do
-        get "/v1/users/current", headers: authorization_headers(token)
+        get "/v1/users/me", headers: authorization_headers(token)
         expect(response).to have_http_status(:unauthorized)
       end
     end
@@ -236,10 +236,10 @@ RSpec.describe "Authentication sessions", type: :request do
       expect(second_token).to be_present
       expect(second_token).not_to eq(first_token)
 
-      get "/v1/users/current", headers: authorization_headers(first_token).merge("X-Platform" => "web")
+      get "/v1/users/me", headers: authorization_headers(first_token).merge("X-Platform" => "web")
       expect(response).to have_http_status(:unauthorized)
 
-      get "/v1/users/current", headers: authorization_headers(second_token).merge("X-Platform" => "web")
+      get "/v1/users/me", headers: authorization_headers(second_token).merge("X-Platform" => "web")
       expect(response).to have_http_status(:ok)
     end
 
@@ -279,10 +279,10 @@ RSpec.describe "Authentication sessions", type: :request do
       expect(response).to have_http_status(:ok)
       expect(user.reload.jti).to eq(original_jti)
 
-      get "/v1/users/current", headers: authorization_headers(web_token).merge("X-Platform" => "web")
+      get "/v1/users/me", headers: authorization_headers(web_token).merge("X-Platform" => "web")
       expect(response).to have_http_status(:unauthorized)
 
-      get "/v1/users/current", headers: authorization_headers(ios_token).merge("X-Platform" => "ios")
+      get "/v1/users/me", headers: authorization_headers(ios_token).merge("X-Platform" => "ios")
       expect(response).to have_http_status(:ok)
     end
 

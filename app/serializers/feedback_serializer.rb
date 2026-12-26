@@ -19,7 +19,7 @@ class FeedbackSerializer < ApplicationSerializer
              :updated_at
 
   attribute :app_version do |feedback|
-    feedback.version&.number
+    feedback.metadata&.app_version.presence || feedback.version&.number
   end
 
   attribute :user_id do |feedback|

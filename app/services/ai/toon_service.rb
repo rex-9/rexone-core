@@ -122,6 +122,7 @@ module Ai
       # Checks whether a text string contains structured JSON (fenced, bare, or embedded).
       def json_in_text?(text)
         return false if text.blank?
+        return false if multimodal_content?(text)
         return true if text.is_a?(Hash) || text.is_a?(Array)
         return false unless text.is_a?(String)
 
@@ -166,7 +167,20 @@ module Ai
           role = (msg[:role] || msg["role"]).to_s
           content = msg[:content] || msg["content"]
 
-          if json_in_text?(content)
+          if multimodal_content?(content)
+            converted_parts = content.map do |part|
+              part_type = (part[:type] || part["type"]).to_s
+              next part unless part_type == "text"
+
+              text_key = part.key?(:text) ? :text : "text"
+              part_text = part[text_key]
+              next part unless json_in_text?(part_text)
+
+              converted_any_json = true
+              part.merge(text_key => json_to_toon(part_text, delimiter: delimiter))
+            end
+            { role: role, content: converted_parts }
+          elsif json_in_text?(content)
             converted_any_json = true
             converted_content = json_to_toon(content, delimiter: delimiter)
             { role: role, content: converted_content }
@@ -196,6 +210,12 @@ module Ai
       end
 
       private
+
+      def multimodal_content?(content)
+        content.is_a?(Array) &&
+          content.any? &&
+          content.all? { |part| part.is_a?(Hash) && (part.key?(:type) || part.key?("type")) }
+      end
 
       # === UNIVERSAL BIDIRECTIONAL PIPELINE HELPERS ===
 
@@ -344,8 +364,9 @@ module Ai
         # 2. Keyed Tabular header: [N:]{field1,field2,...}: or name[N:]{field1,field2,...}:
         return true if first_line =~ /\A([a-zA-Z0-9_.-]+)?\[\d+:\]\{[^}]+\}:\z/
 
-        # 3. Inline Primitive Array: [N]: v1,v2 or name[N]: v1,v2
+        # 3. Inline Primitive Array: [N]: v1,v2 or name[N]: v1,v2 (and multiline list-form [N]:)
         return true if first_line =~ /\A([a-zA-Z0-9_.-]+)?\[\d+\]:\s*.+\z/
+        return true if lines.size > 1 && first_line =~ /\A([a-zA-Z0-9_.-]+)?\[\d+\]:\s*\z/
 
         # 4. Single-line primitive key-value check (avoid English sentence matching like "Note: ...")
         if lines.size == 1
@@ -375,8 +396,10 @@ module Ai
       end
 
       def replace_fenced_toon(text, pretty: true, delimiter: DEFAULT_DELIMITER)
-        text.gsub(/```toon\s*\n(.*?)\n```/m) do |match|
-          body = $1
+        text.gsub(/```(toon)?\s*\n(.*?)\n```/m) do |match|
+          tag = $1
+          body = $2
+          next match if tag.blank? && !looks_like_bare_toon?(body.strip)
           begin
             decoded = decode(body.strip, delimiter: delimiter)
             if decoded.is_a?(Hash) || decoded.is_a?(Array)
@@ -611,13 +634,14 @@ module Ai
             tokens = content.empty? ? [] : parse_row_tokens(content, delimiter: delimiter)
             return (name && !name.empty?) ? { name => tokens } : tokens
           elsif lines.size > 1 && content.empty?
-            # List form with - items
+            # List form with - items (or plain indented list items)
             items = []
             lines[1..].each do |line|
               stripped = line.strip
-              if stripped =~ /\A-\s*(.*)\z/
-                items << decode_primitive_token($1)
-              end
+              next if stripped.empty? || stripped.start_with?("#")
+
+              raw_item = stripped =~ /\A-\s*(.*)\z/ ? $1 : stripped
+              items << decode_primitive_token(raw_item)
             end
             return (name && !name.empty?) ? { name => items } : items
           end

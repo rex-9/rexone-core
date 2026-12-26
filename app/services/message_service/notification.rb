@@ -47,5 +47,11 @@ module MessageService
     AI_MODEL_DEPRECATED_TITLE = "notification.ai_model_deprecated.title"
     AI_MODEL_DEPRECATED_MIGRATED_BODY = "notification.ai_model_deprecated.migrated_body"
     AI_MODEL_DEPRECATED_NO_FALLBACK_BODY = "notification.ai_model_deprecated.no_fallback_body"
+    AI_CHAT_REPLY_TITLE = "notification.ai_chat_reply.title"
+    AI_CHAT_REPLY_IN_CONTEXT_TITLE = "notification.ai_chat_reply.in_context_title"
+    AI_CHAT_REPLY_FALLBACK_BODY = "notification.ai_chat_reply.fallback_body"
+    AI_CHAT_FAILED_TITLE = "notification.ai_chat_failed.title"
+    AI_CHAT_FAILED_IN_CONTEXT_TITLE = "notification.ai_chat_failed.in_context_title"
+    AI_CHAT_FAILED_BODY = "notification.ai_chat_failed.body"
   end
 end

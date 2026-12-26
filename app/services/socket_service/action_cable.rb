@@ -42,6 +42,10 @@ module SocketService
       Rails.logger.error(
         "#{LOG_PREFIX} Broadcast error for user #{user_id}: #{e.message}"
       )
+      ErrorReporterService.report(
+        e,
+        context: { user_id: user_id }
+      )
       nil
     end
 
@@ -57,6 +61,10 @@ module SocketService
     rescue => e
       Rails.logger.error(
         "#{LOG_PREFIX} Channel broadcast error to #{channel}: #{e.message}"
+      )
+      ErrorReporterService.report(
+        e,
+        context: { channel: channel }
       )
       nil
     end

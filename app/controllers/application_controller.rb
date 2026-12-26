@@ -11,7 +11,7 @@ class ApplicationController < ActionController::API
   include PlatformSession
 
   around_action :switch_locale
-  before_action :enforce_active_platform_session!, :set_current_context
+  before_action :set_current_context, :enforce_active_platform_session!
   before_action :authenticate_user!
 
   private
@@ -28,8 +28,8 @@ class ApplicationController < ActionController::API
     ]
 
     candidates.each do |candidate|
-      locale = candidate.to_s.split(";").first.to_s.strip.downcase.split(/[-_]/).first
-      return locale if SUPPORTED_LOCALES.include?(locale)
+      locale = LocaleService.extract(candidate)
+      return locale if locale
     end
 
     I18n.default_locale
@@ -41,7 +41,7 @@ class ApplicationController < ActionController::API
   end
 
   def set_current_context
-    Current.auditor = current_user if current_user
+    Current.user = current_user if current_user
     Current.timezone = request_timezone
   end
 
@@ -70,6 +70,7 @@ class ApplicationController < ActionController::API
     Rails.logger.error(
       "#{AUTH_LOG_PREFIX} Active session verification failed: #{e.message}"
     )
+    ErrorReporterService.report(e)
   end
 
   def auth_message(key, **options)

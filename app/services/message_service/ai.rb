@@ -54,6 +54,8 @@ module MessageService
     MESSAGE_FETCHED = "ai.message_fetched"
     MESSAGE_UPDATED = "ai.message_updated"
     MESSAGE_DELETED = "ai.message_deleted"
+    RESPONSE_CANCELLED = "ai.response_cancelled"
+    PRESETS_FETCHED = "ai.presets_fetched"
     NOT_FOUND = "ai.not_found"
   end
 end

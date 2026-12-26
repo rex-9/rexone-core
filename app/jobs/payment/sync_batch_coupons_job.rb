@@ -35,6 +35,7 @@ module Payment
     end
 
     def handle_retry_exhaustion(error)
+      ErrorReporterService.report(error, context: { coupon_ids: arguments.first })
       coupon_ids = arguments.first
       return if coupon_ids.blank?
 
@@ -70,6 +71,7 @@ module Payment
       raise e
     rescue StandardError => e
       # Unrecoverable error: mark as failed and inactive without re-raising
+      ErrorReporterService.report(e, context: { coupon_id: coupon.id, coupon_code: coupon.code })
       mark_as_failed(coupon, e.message)
     end
 

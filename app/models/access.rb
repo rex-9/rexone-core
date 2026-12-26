@@ -2,7 +2,7 @@
 class Access < ApplicationRecord
   # ===== ASSOCIATIONS =====
   belongs_to :user
-  belongs_to :product, class_name: "Payment::Product"
+  belongs_to :product, -> { with_discarded }, class_name: "Payment::Product"
 
   # ===== ENUMS =====
   enum :status, {

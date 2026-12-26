@@ -24,6 +24,16 @@ module Ai
           @providers = {}
         end
 
+        def text_from(result)
+          return "" unless result.is_a?(Hash)
+          return "" if result[:error].present?
+
+          payload = result.dig(AiConstants::ResponseKeys::CHOICES, 0, AiConstants::ResponseKeys::MESSAGE) || {}
+          payload[AiConstants::ResponseKeys::CONTENT].to_s.strip.presence ||
+            payload[AiConstants::ResponseKeys::REASONING_CONTENT].to_s.strip.presence ||
+            ""
+        end
+
         private
 
         def provider(name)

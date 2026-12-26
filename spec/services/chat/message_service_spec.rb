@@ -37,7 +37,8 @@ RSpec.describe Chat::MessageService do
     end
 
     it "chunks long prompts into sequential user messages sharing split_id" do
-      long_prompt = "Alpha " * 400 + "\n\n" + "Beta " * 400
+      repeats = (AiConstants::Defaults::MESSAGE_MAX_CHARS / 6) + 50
+      long_prompt = ("Alpha " * repeats) + "\n\n" + ("Beta " * repeats)
 
       result = described_class.queue_ai_response!(
         user: user,
@@ -87,7 +88,9 @@ RSpec.describe Chat::MessageService do
     end
 
     it "chunks long assistant response into multiple assistant messages" do
-      long_response = ("Insightful paragraph about mindfulness and meditation. " * 30 + "\n\n") * 3
+      paragraph = "Insightful paragraph about mindfulness and meditation. " * 30
+      paragraph_count = (AiConstants::Defaults::MESSAGE_MAX_CHARS / paragraph.length) + 2
+      long_response = "#{paragraph}\n\n" * paragraph_count
       fake_response = {
         "id" => "resp-456",
         "choices" => [ { "message" => { "content" => long_response } } ],
@@ -152,7 +155,8 @@ RSpec.describe Chat::MessageService do
     end
 
     it "chunks long content into multiple messages sharing split_id" do
-      long_msg = "Hello Direct " * 400
+      repeats = (AiConstants::Defaults::MESSAGE_MAX_CHARS / 10) + 50
+      long_msg = "Hello Direct " * repeats
       messages = described_class.send_user_message!(
         user: user,
         room: room,

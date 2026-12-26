@@ -23,7 +23,7 @@ class V1::Admin::NotificationsController < V1::ApplicationController
 
   # GET /v1/admin/notifications/:id
   def show
-    notification = Notification.kept.find(params.permit(:id)[:id])
+    notification = Notification.kept.find(params[:id])
 
     render_json_response(
       status_code: 200,
@@ -51,7 +51,7 @@ class V1::Admin::NotificationsController < V1::ApplicationController
 
   # PUT /v1/admin/notifications/:id
   def update
-    notification = Notification.kept.find(params.permit(:id)[:id])
+    notification = Notification.kept.find(params[:id])
     notification.update!(notification_params)
 
     render_json_response(
@@ -69,7 +69,7 @@ class V1::Admin::NotificationsController < V1::ApplicationController
 
   # DELETE /v1/admin/notifications/:id
   def destroy
-    notification = Notification.kept.find(params.permit(:id)[:id])
+    notification = Notification.kept.find(params[:id])
     notification.discard
 
     render_json_response(
@@ -80,7 +80,7 @@ class V1::Admin::NotificationsController < V1::ApplicationController
 
   # POST /v1/admin/notifications/:id/undiscard
   def undiscard
-    notification = Notification.with_discarded.find(params.permit(:id)[:id])
+    notification = Notification.with_discarded.find(params[:id])
     notification.undiscard
 
     render_json_response(
@@ -112,7 +112,7 @@ class V1::Admin::NotificationsController < V1::ApplicationController
       }
     )
   rescue SolidQueue::Job::EnqueueError, ActiveJob::EnqueueError => error
-    Rails.error.report(error)
+    ErrorReporterService.report(error)
     render_json_response(
       status_code: 503,
       message: notification_message(MessageService::Notification::QUEUE_FAILED),

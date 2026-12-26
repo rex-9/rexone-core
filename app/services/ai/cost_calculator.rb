@@ -24,10 +24,10 @@ module Ai
         cache_creation_rate = input_rate * MoneyService.to_decimal(AiConstants::Pricing::CACHE_CREATION_MULTIPLIER)
         output_rate = MoneyService.to_decimal(rates[:output])
 
-        input_cost = (BigDecimal(uncached_prompt) * input_rate) / divisor
-        cached_cost = (BigDecimal(cached) * cached_rate) / divisor
-        cache_creation_cost = (BigDecimal(cache_creation) * cache_creation_rate) / divisor
-        output_cost = (BigDecimal(completion) * output_rate) / divisor
+        input_cost = (BigDecimal(uncached_prompt.to_s) * input_rate) / divisor
+        cached_cost = (BigDecimal(cached.to_s) * cached_rate) / divisor
+        cache_creation_cost = (BigDecimal(cache_creation.to_s) * cache_creation_rate) / divisor
+        output_cost = (BigDecimal(completion.to_s) * output_rate) / divisor
 
         (input_cost + cached_cost + cache_creation_cost + output_cost)
           .round(precision, BigDecimal::ROUND_HALF_UP)
@@ -61,13 +61,13 @@ module Ai
         count = characters.to_i
         return 0.0 if count <= 0
 
-        if provider.to_s.downcase == "azure"
+        if provider.to_s.downcase == AiConstants::Provider::AZURE
           rate_per_million = MoneyService.to_decimal(
             SettingService.get(SettingConstants::Keys::SPEECH_AZURE_TTS_USD_PER_MILLION_CHARS)
           )
           return 0.0 unless rate_per_million.positive?
 
-          return ((BigDecimal(count) * rate_per_million) / MoneyService.to_decimal(AiConstants::Pricing::PER_MILLION))
+          return ((BigDecimal(count.to_s) * rate_per_million) / MoneyService.to_decimal(AiConstants::Pricing::PER_MILLION))
             .round(AiConstants::Pricing::DECIMAL_PRECISION, BigDecimal::ROUND_HALF_UP)
             .to_f
         end
@@ -112,10 +112,15 @@ module Ai
         clean_model = model.sub(%r{^[^/]+/}, "")
         case provider
         when AiConstants::Provider::GEMINI
-          raw_rate = AiConstants::Pricing::AUDIO_USD_PER_MINUTE[clean_model] ||
-                     SettingService.get(SettingConstants::Keys::SPEECH_GEMINI_LIVE_AUDIO_USD_PER_MINUTE)
-          MoneyService.to_decimal(raw_rate)
-        when "azure"
+          live_model = SettingService.get(SettingConstants::Keys::SPEECH_GEMINI_LIVE_MODEL).to_s.downcase.sub(%r{\Amodels/}, "")
+          live_rate = MoneyService.to_decimal(
+            SettingService.get(SettingConstants::Keys::SPEECH_GEMINI_LIVE_AUDIO_USD_PER_MINUTE)
+          )
+          return live_rate if clean_model == live_model
+
+          configured = AiConstants::Pricing::AUDIO_USD_PER_MINUTE[clean_model]
+          configured.nil? ? live_rate : MoneyService.to_decimal(configured)
+        when AiConstants::Provider::AZURE
           MoneyService.to_decimal(SettingService.get(SettingConstants::Keys::SPEECH_AZURE_STT_USD_PER_MINUTE))
         else
           BigDecimal("0")

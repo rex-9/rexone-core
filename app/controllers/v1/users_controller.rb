@@ -4,7 +4,7 @@ class V1::UsersController < V1::ApplicationController
 
   skip_before_action :authorize_action!
 
-  # GET /users/current
+  # GET /users/me
   def read_current_user
     if current_user
       render_json_response(
@@ -21,7 +21,7 @@ class V1::UsersController < V1::ApplicationController
     end
   end
 
-  # PUT /users/current
+  # PUT /users/me
   def update_current_user
     if current_user.update(current_user_params)
       render_json_response(
@@ -38,7 +38,7 @@ class V1::UsersController < V1::ApplicationController
     end
   end
 
-  # DELETE /users/current
+  # DELETE /users/me
   def discard_current_user
     if current_user.super_admin?
       return render_json_response(

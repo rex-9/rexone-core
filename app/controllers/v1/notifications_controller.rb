@@ -35,7 +35,7 @@ class V1::NotificationsController < V1::ApplicationController
 
   # PUT /v1/notifications/:id/read
   def update_read
-    notification = client_notifications.find(params.permit(:id)[:id])
+    notification = client_notifications.find(params[:id])
     notification.mark_as_read!
 
     render_json_response(
@@ -64,7 +64,7 @@ class V1::NotificationsController < V1::ApplicationController
 
   # DELETE /v1/notifications/:id
   def destroy
-    notification = client_notifications.find(params.permit(:id)[:id])
+    notification = client_notifications.find(params[:id])
     notification.discard
 
     render_json_response(

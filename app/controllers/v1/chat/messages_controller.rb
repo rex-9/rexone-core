@@ -26,6 +26,15 @@ class V1::Chat::MessagesController < V1::ApplicationController
     )
   end
 
+  # GET /v1/chat/presets
+  def read_presets
+    render_json_response(
+      status_code: 200,
+      message: ai_message(MessageService::Ai::PRESETS_FETCHED),
+      data: Ai::ProfileService.slash_presets
+    )
+  end
+
   # POST /v1/chat/messages
   def create
     content = create_params[:message]
@@ -42,7 +51,8 @@ class V1::Chat::MessagesController < V1::ApplicationController
       result = Chat::MessageService.send_user_message!(
         user: current_user,
         room: @room,
-        content: content
+        content: content,
+        asset_ids: create_params[:asset_ids]
       )
       all_messages = Array.wrap(result)
       primary_message = all_messages.first
@@ -54,6 +64,7 @@ class V1::Chat::MessagesController < V1::ApplicationController
         data: Chat::MessageSerializer.record(primary_message),
         meta: {
           room_id: @room.id,
+          room: Chat::RoomSerializer.record(@room.reload),
           messages: serialized_messages
         }
       )
@@ -62,7 +73,10 @@ class V1::Chat::MessagesController < V1::ApplicationController
         user: current_user,
         room: @room,
         content: content,
-        profile_key: create_params[:profile_key]
+        profile_key: create_params[:profile_key],
+        asset_ids: create_params[:asset_ids],
+        context: create_params[:context],
+        locale: create_params[:locale].presence || I18n.locale.to_s
       )
       serialized_messages = Chat::MessageSerializer.collection(result.messages)
 
@@ -72,6 +86,7 @@ class V1::Chat::MessagesController < V1::ApplicationController
         data: Chat::MessageSerializer.record(result.message),
         meta: {
           room_id: @room.id,
+          room: Chat::RoomSerializer.record(@room.reload),
           status: NotificationConstants::OperationStatus::QUEUED,
           operation_id: result.operation_id,
           operation_type: NotificationConstants::OperationType::AI_RESPONSE,
@@ -82,7 +97,7 @@ class V1::Chat::MessagesController < V1::ApplicationController
       )
     end
   rescue SolidQueue::Job::EnqueueError, ActiveJob::EnqueueError => error
-    Rails.error.report(error)
+    ErrorReporterService.report(error)
     render_json_response(
       status_code: 503,
       message: ai_message(MessageService::Ai::QUEUE_FAILED),
@@ -175,7 +190,7 @@ class V1::Chat::MessagesController < V1::ApplicationController
   end
 
   def create_params
-    params.permit(:message, :room_id, :profile_key, :ai)
+    params.permit(:message, :room_id, :profile_key, :ai, :locale, asset_ids: [], context: {})
   end
 
   def update_params

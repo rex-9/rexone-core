@@ -22,10 +22,25 @@ RSpec.describe Ai::ModelDeprecationService do
   describe ".next_adjacent_model" do
     it "selects the next adjacent affordable non-heavy active model of the same provider" do
       expect(described_class.next_adjacent_model(provider: "gemini", current_model: "gemini-3.5-flash-lite")).to eq("gemini-3.6-flash")
-      expect(described_class.next_adjacent_model(provider: "gemini", current_model: "gemini-2.5-flash")).to eq("gemini-3.5-flash-lite")
+      expect(described_class.next_adjacent_model(provider: "gemini", current_model: "gemini-2.5-flash")).to eq("gemini-3.1-flash-lite")
 
       described_class.mark_deprecated!(provider: "gemini", model: "gemini-3.6-flash")
       expect(described_class.next_adjacent_model(provider: "gemini", current_model: "gemini-3.5-flash-lite")).to eq("gemini-3.8-flash")
+    end
+  end
+
+  describe ".live_transcribe_fallback_candidates" do
+    it "orders eligible live transcribe models dynamically by pricing and excludes non-live, preview, or deprecated models" do
+      Ai::Price.create!(provider: "gemini", model: "gemini-transcribe-live-1", currency: "usd", input_cost_per_million: 2.50, cached_cost_per_million: 2.50, output_cost_per_million: 15.00)
+      Ai::Price.create!(provider: "gemini", model: "gemini-3.5-transcribe-live", currency: "usd", input_cost_per_million: 3.50, cached_cost_per_million: 3.50, output_cost_per_million: 21.00)
+      Ai::Price.create!(provider: "gemini", model: "gemini-transcribe-live-preview", currency: "usd", input_cost_per_million: 1.00, cached_cost_per_million: 1.00, output_cost_per_million: 6.00)
+      Ai::Price.create!(provider: "gemini", model: "gemini-3.8-flash", currency: "usd", input_cost_per_million: 0.75, cached_cost_per_million: 0.075, output_cost_per_million: 3.75)
+
+      expect(described_class.live_transcribe_fallback_candidates(provider: "gemini", current_model: "gemini-transcribe-live-1")).to eq([ "gemini-3.5-transcribe-live" ])
+      expect(described_class.live_transcribe_fallback_candidates(provider: "gemini", current_model: "gemini-3.5-transcribe-live")).to eq([ "gemini-transcribe-live-1" ])
+
+      described_class.mark_deprecated!(provider: "gemini", model: "gemini-3.5-transcribe-live")
+      expect(described_class.live_transcribe_fallback_candidates(provider: "gemini", current_model: "gemini-transcribe-live-1")).to eq([])
     end
   end
 
@@ -43,7 +58,7 @@ RSpec.describe Ai::ModelDeprecationService do
 
       chat_profile = Ai::Profile.create!(key: AiConstants::ProfileKey::CHAT, name: "Chat", provider: "gemini", model: "gemini-3.5-flash-lite", enabled: true)
       summarize_profile = Ai::Profile.create!(key: AiConstants::ProfileKey::SUMMARIZE, name: "Summarize", provider: "gemini", model: "gemini-3.5-flash-lite", enabled: true)
-      Ai::Price.create!(provider: "gemini", model: "gemini-3.5-flash-lite", currency: "usd", input_cost_per_million: 0.1, cached_cost_per_million: 0.05, output_cost_per_million: 0.4)
+      Ai::Price.create!(provider: "gemini", model: "gemini-3.5-flash-lite", currency: "usd", input_cost_per_million: 0.30, cached_cost_per_million: 0.03, output_cost_per_million: 2.50)
 
       allow(NotificationService::Center).to receive(:ai_model_deprecated)
 

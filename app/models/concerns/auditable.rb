@@ -33,32 +33,28 @@ module Auditable
 
   private
 
-  def auditor
-    Current.auditor
-  end
-
   def audit_create
-    return unless auditor.present?
+    return unless Current.user.present?
 
-    self.created_by_id ||= auditor.id
-    self.updated_by_id ||= auditor.id
+    self.created_by_id ||= Current.user.id
+    self.updated_by_id ||= Current.user.id
   end
 
   def audit_update
-    self.updated_by_id = auditor.id if auditor.present?
+    self.updated_by_id = Current.user.id if Current.user.present?
   end
 
   def audit_discard
-    return unless auditor.present?
+    return unless Current.user.present?
 
-    self.discarded_by_id = auditor.id
+    self.discarded_by_id = Current.user.id
     self.discarded_at = Time.current
   end
 
   def audit_undiscard
-    return unless auditor.present?
+    return unless Current.user.present?
 
-    self.undiscarded_by_id = auditor.id
+    self.undiscarded_by_id = Current.user.id
     self.undiscarded_at = Time.current
   end
 end

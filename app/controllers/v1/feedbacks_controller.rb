@@ -39,7 +39,7 @@ class V1::FeedbacksController < V1::ApplicationController
 
   # GET /v1/feedbacks/:id
   def show
-    feedback = current_user.feedbacks.find(params.permit(:id)[:id])
+    feedback = current_user.feedbacks.find(params[:id])
 
     render_json_response(
       status_code: 200,

@@ -150,7 +150,7 @@ class V1::Admin::AccessesController < V1::ApplicationController
   private
 
   def set_access
-    @access = Access.find(params.permit(:id)[:id])
+    @access = Access.find(params[:id])
   end
 
   def find_product_for_grant!

@@ -2,12 +2,13 @@
 
 # app/controllers/v1/chat/rooms_controller.rb
 class V1::Chat::RoomsController < V1::ApplicationController
-  before_action :set_room, only: %i[show update destroy]
+  before_action :set_room, only: %i[show update destroy update_cancel]
 
   # GET /v1/chat/rooms
   def index
-    rooms = Chat::RoomService.list(current_user)
+    rooms = Chat::RoomService.list(current_user, search: index_params[:search])
     pagy, records = pagy(:offset, rooms, limit: index_params[:limit])
+    records = Chat::RoomService.preload_summary_stats(records)
 
     render_json_response(
       status_code: 200,
@@ -74,10 +75,25 @@ class V1::Chat::RoomsController < V1::ApplicationController
     )
   end
 
+  # POST /v1/chat/rooms/:id/cancel
+  def update_cancel
+    result = Chat::MessageService.cancel_ai_response!(room: @room)
+
+    render_json_response(
+      status_code: 200,
+      message: ai_message(MessageService::Ai::RESPONSE_CANCELLED),
+      data: Chat::RoomSerializer.record(result.room.reload),
+      meta: {
+        cancelled_count: result.cancelled_messages.size,
+        cancelled_message_ids: result.cancelled_messages.map(&:id)
+      }
+    )
+  end
+
   private
 
   def index_params
-    params.permit(:limit, :page)
+    params.permit(:limit, :page, :search)
   end
 
   def set_room

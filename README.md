@@ -369,10 +369,11 @@ Just deliberate engineering, tested boundaries, and a foundation built to remain
 | | Telegram-Style Message Chunking (2,000-char limits) | ✅ | ✅ | ✅ | [AI Manual](docs/AI_MANUAL.md) |
 | | Real-Time WebSocket Completion Broadcasts | ✅ | ✅ | ✅ | [AI Manual](docs/AI_MANUAL.md) |
 | | Persistent AI Run Telemetry (`Ai::Run` Tokens & Latency) | ✅ | ✅ | N/A | [AI Manual](docs/AI_MANUAL.md) |
-| | Server-Owned AI Persona Profiles (`Ai::Profile`) | ✅ | ✅ | N/A | [AI Manual](docs/AI_MANUAL.md) |
-| | Binary MP3 Text-to-Speech (Azure Speech / Nova) | ✅ | ✅ | ✅ | [AI & Speech](docs/FOUNDATION.md#ai-and-speech) |
-| | Batch Audio Speech-to-Text Transcription | ✅ | ✅ | ✅ | [AI & Speech](docs/FOUNDATION.md#ai-and-speech) |
-| | Live 16kHz Bidirectional STT Audio Streaming | ✅ | ✅ | ✅ | [AI & Speech](docs/FOUNDATION.md#ai-and-speech) |
+| | Server-Owned AI Persona Profiles (`Ai::Profile`) & Slash Presets (`GET /v1/chat/presets`) | ✅ | ✅ | ✅ | [AI Manual](docs/AI_MANUAL.md) |
+| | Multimodal Chat Attachments (`asset_ids`), Cancel (`POST /v1/chat/rooms/:id/cancel`), & Room Search | ✅ | ✅ | ✅ | [AI Manual](docs/AI_MANUAL.md) |
+| | Binary MP3 Text-to-Speech (Azure Speech, Markdown-Safe) | ✅ | ✅ | ✅ | [AI & Speech](docs/FOUNDATION.md#ai-and-speech) |
+| | Batch Audio Speech-to-Text Transcription (Gemini / Azure, `language` hint) | ✅ | ✅ | ✅ | [AI & Speech](docs/FOUNDATION.md#ai-and-speech) |
+| | Live 16kHz Bidirectional STT Audio Streaming (Gemini Live / Azure + Repetition Guard) | ✅ | ✅ | ✅ | [AI & Speech](docs/FOUNDATION.md#ai-and-speech) |
 | **🔔 Notifications & Real Time** | Tri-Channel Delivery (In-App, Push, Email) | ✅ | ✅ | ✅ | [Notifications & Real Time](docs/FOUNDATION.md#notifications-and-real-time-delivery) |
 | | Mobile Push Notifications via OneSignal | ✅ | N/A | ✅ | [Notifications & Real Time](docs/FOUNDATION.md#notifications-and-real-time-delivery) |
 | | Responsive Transactional Email via Brevo / SMTP | ✅ | N/A | N/A | [Notifications & Real Time](docs/FOUNDATION.md#notifications-and-real-time-delivery) |
@@ -528,6 +529,12 @@ Built-in operational consoles are mounted directly into the engine, secured by a
 - **System Health**: `/up` (automated zero-downtime container health probes)
 
 Client runtime errors are accepted at `POST /v1/client/logs` and correlated with backend traces.
+
+**Error Observability Pipeline (Single-Source RED + `Client::Log`):**
+- **Server Errors (`ErrorReporterService` -> RED)**: Always call `ErrorReporterService.report(error, context: { ... })` instead of bare `Rails.error.report` (Rails 8.1 defaults bare calls to handled `:warning`, which RED skips). `ErrorReporterService` forces `severity: :error`, auto-derives `source` from `caller_locations` (`<namespace>.<file>#<method>`), auto-attaches `user_id` from `Current.user` (shared with `Auditable` and RED's native `Current.user` lookup) across HTTP controllers, Admin, and ActionCable channels (callers pass explicit `user_id:` only in background jobs or cross-user services), and packs custom context keys into RED's `metadata:` hash.
+- **Infrastructure Gem Bridge**: `config/initializers/rails_error_dashboard.rb` forwards handled `:warning` reports from `solid_cable`, `solid_queue`, `action_cable`, and `active_job` into RED, and `config/initializers/solid_cable.rb` recovers `SolidCable::Listener` from transient DB errors and flushes queued broadcasts on shutdown.
+- **Client Errors**: Web and Mobile send runtime and WebSocket errors to `POST /v1/client/logs` (`Client::Log`).
+- **DB Pool**: `docker-compose.yaml` defaults `API_DB_POOL=15` so Puma threads (`7`), ActionCable workers (`4`), and SolidCable polling (`1`) do not starve the connection pool.
 
 ---
 

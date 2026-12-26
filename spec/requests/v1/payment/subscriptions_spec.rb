@@ -284,4 +284,63 @@ RSpec.describe "V1 Payment Subscriptions API", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
     end
   end
+
+  describe "subscriptions belonging to a discarded product" do
+    let!(:discarded_product) do
+      create(:payment_product, name: "Legacy Pro Plan").tap(&:discard!)
+    end
+    let!(:subscription) do
+      create(
+        :payment_subscription,
+        user: user,
+        product: discarded_product,
+        status: "active",
+        cancel_at_period_end: false
+      )
+    end
+
+    it "lists, cancels, and resumes without NoMethodError while preserving the product name" do
+      get "/v1/payment/subscriptions", headers: headers
+      expect(response).to have_http_status(:ok)
+      item = response_data.find { |entry| entry["id"] == subscription.id }
+      expect(item.dig("attributes", "product_name")).to eq("Legacy Pro Plan")
+
+      allow(NotificationService::Center).to receive(:subscription_canceled).and_call_original
+      allow(NotificationService::Center).to receive(:subscription_resumed).and_call_original
+      allow(NotificationService::Center).to receive(:notify).and_return(true)
+
+      allow(Payment::Providers::Client).to receive(:cancel_subscription)
+        .with(subscription.provider_subscription_id)
+        .and_return(
+          status: "active",
+          cancel_at_period_end: true,
+          cancel_at: 30.days.from_now,
+          canceled_at: Time.current,
+          ended_at: nil
+        )
+
+      post "/v1/payment/subscriptions/#{subscription.id}/cancel", headers: headers
+      expect(response).to have_http_status(:ok)
+      expect(subscription.reload.cancel_at_period_end).to be true
+      expect(response_data.dig("attributes", "product_name")).to eq("Legacy Pro Plan")
+      expect(response_status["message"]).to include("Legacy Pro Plan")
+      expect(NotificationService::Center).to have_received(:notify).with(hash_including(data: hash_including(product_name: "Legacy Pro Plan"))).once
+
+      allow(Payment::Providers::Client).to receive(:resume_subscription)
+        .with(subscription.provider_subscription_id)
+        .and_return(
+          status: "active",
+          cancel_at_period_end: false,
+          cancel_at: nil,
+          canceled_at: nil,
+          ended_at: nil
+        )
+
+      post "/v1/payment/subscriptions/#{subscription.id}/resume", headers: headers
+      expect(response).to have_http_status(:ok)
+      expect(subscription.reload.cancel_at_period_end).to be false
+      expect(response_data.dig("attributes", "product_name")).to eq("Legacy Pro Plan")
+      expect(response_status["message"]).to include("Legacy Pro Plan")
+    end
+  end
 end

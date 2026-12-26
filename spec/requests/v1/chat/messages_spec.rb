@@ -89,7 +89,8 @@ RSpec.describe "V1 Chat Messages API", type: :request do
     end
 
     it "returns messages array when prompt is long and split into chunks" do
-      long_prompt = "Alpha " * 400 + "\n\n" + "Beta " * 400
+      repeats = (AiConstants::Defaults::MESSAGE_MAX_CHARS / 6) + 50
+      long_prompt = ("Alpha " * repeats) + "\n\n" + ("Beta " * repeats)
 
       post "/v1/chat/messages",
            params: { message: long_prompt, room_id: room.id },
@@ -176,6 +177,49 @@ RSpec.describe "V1 Chat Messages API", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(room.messages.count).to eq(0)
+    end
+  end
+
+  describe "GET /v1/chat/presets" do
+    it "returns enabled non-chat slash presets for regular users" do
+      get "/v1/chat/presets", headers: headers
+
+      expect(response).to have_http_status(:ok)
+      keys = response_data.map { |entry| entry["key"] }
+      expect(keys).to include(AiConstants::ProfileKey::SUMMARIZE, AiConstants::ProfileKey::TRANSLATE, AiConstants::ProfileKey::ANALYZE)
+      expect(keys).not_to include(AiConstants::ProfileKey::CHAT)
+      expect(response_data.first).to include("key", "name", "command", "description")
+    end
+  end
+
+  describe "POST /v1/chat/messages with asset_ids" do
+    it "attaches owned unattached assets to the queued user message and resolves slash commands" do
+      asset = create(
+        :asset,
+        type: AssetConstants::AssetType::GENERAL,
+        format: AssetConstants::AssetFormat::DOC,
+        created_by_id: user.id,
+        assetable: nil
+      )
+
+      allow(Chat::ProcessMessageJob).to receive(:perform_later).and_return(instance_double(ActiveJob::Base, job_id: "job-1"))
+      allow(SocketService::Client).to receive(:broadcast).and_return(true)
+
+      post "/v1/chat/messages",
+           params: {
+             message: "/summarize please review this doc",
+             room_id: room.id,
+             asset_ids: [ asset.id ],
+             locale: "en"
+           },
+           headers: headers
+
+      expect(response).to have_http_status(:accepted)
+      expect(response_meta["room"]).to be_present
+      expect(asset.reload.assetable_type).to eq("Chat::Message")
+      expect(asset.assetable_id).to eq(response_data["id"])
+      expect(asset.type).to eq(AssetConstants::AssetType::ATTACHMENT)
+      expect(Chat::Message.find(response_data["id"]).metadata.slash_command).to eq("summarize")
     end
   end
 end

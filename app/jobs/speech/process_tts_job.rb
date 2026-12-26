@@ -14,6 +14,10 @@ class Speech::ProcessTtsJob < ApplicationJob
            StorageService::Error,
            wait: :polynomially_longer,
            attempts: 5 do |job, error|
+    ErrorReporterService.report(
+      error,
+      context: { message_id: job.arguments.first }
+    )
     job.send(:mark_as_failed!, job.arguments.first, error)
   end
 
@@ -25,8 +29,25 @@ class Speech::ProcessTtsJob < ApplicationJob
 
     update_tts!(message, Chat::Message::STATUSES[:processing])
 
+    started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     result = SpeechService::Client.text_to_speech(text: message.content)
+    latency_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at) * 1000).round
     raise SpeechService::Error, result[:error] if result[:error].present?
+
+    voice = SettingService.get(SettingConstants::Keys::SPEECH_AZURE_VOICE).to_s.presence || SpeechConstants::Tts::AZURE_FALLBACK_MODEL
+    Ai::RunService.record_direct_run!(
+      user: message.room.user,
+      feature: AiConstants::RunFeature::TTS,
+      provider: AiConstants::Provider::AZURE,
+      model: voice,
+      status: AiConstants::RunStatus::COMPLETED,
+      input_chars: SpeechService::Client.sanitize_for_speech(message.content).length,
+      latency_ms: latency_ms,
+      metadata: {
+        AiConstants::RequestMetadata::ROOM_ID => message.room_id,
+        AiConstants::RequestMetadata::FLOW => AiConstants::RunFlow::SPEECH_TTS
+      }
+    )
 
     upload = upload_audio!(message, result)
     asset = persist_asset!(message, upload)
@@ -137,6 +158,10 @@ class Speech::ProcessTtsJob < ApplicationJob
       "#{LOG_PREFIX} TTS failed: message_id=#{message_id} #{error.class}: #{error.message}"
     )
   rescue StandardError => tracking_error
+    ErrorReporterService.report(
+      tracking_error,
+      context: { message_id: message_id }
+    )
     Rails.logger.error(
       "#{LOG_PREFIX} Could not record TTS failure for #{message_id}: " \
       "#{tracking_error.class}: #{tracking_error.message}"

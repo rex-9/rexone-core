@@ -34,12 +34,8 @@ production:
     schedule: at 1am every day
 
   # ===== SOLID CACHE MAINTENANCE =====
-  # Optional: Clean up expired cache entries
-  # CLEAN SOLID CACHE - Daily at 2am
-  clear_solid_cache_expired_entries:
-    command: "SolidCache::Entry.where('created_at < ?', 1.day.ago).delete_all"
-    schedule: every day at 2am
-    # Note: Solid Cache automatically handles expiration, this is just a safety net
+  # Solid Cache evicts expired entries automatically via max_size and max_age.
+  # Do NOT delete entries by created_at (that wipes long-lived user sessions daily).
 
   # ===== APP-SPECIFIC RECURRING JOBS =====
   clear_old_payment_webhook_events:

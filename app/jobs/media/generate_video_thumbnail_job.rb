@@ -66,7 +66,7 @@ module Media
       StorageService::Client.delete(result[:storage_key]) if result&.dig(:storage_key) && !thumbnail&.persisted?
       raise
     rescue StandardError => error
-      Rails.error.report(error)
+      ErrorReporterService.report(error)
       StorageService::Client.delete(result[:storage_key]) if result&.dig(:storage_key) && !thumbnail&.persisted?
       broadcast_failure(asset) if asset
       raise
@@ -102,7 +102,7 @@ module Media
     end
 
     def broadcast_retry_exhausted!(error)
-      Rails.error.report(error)
+      ErrorReporterService.report(error)
       arguments = self.arguments.first.with_indifferent_access
       asset = Asset.find_by(id: arguments[:asset_id])
       return unless asset

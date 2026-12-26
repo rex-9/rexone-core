@@ -68,8 +68,23 @@ RSpec.describe "V1 Feedbacks API", type: :request do
 
       expect(response).to have_http_status(:created)
       expect(response_data.dig("attributes", "version_id")).to be_nil
-      expect(response_data.dig("attributes", "app_version")).to be_nil
+      expect(response_data.dig("attributes", "app_version")).to eq("9.9.9")
       expect(Feedback.last.version_id).to be_nil
+    end
+
+    it "preserves semver+build in feedback metadata while linking version_id by semver" do
+      version = create(:version, number: "1.4.0")
+
+      post "/v1/feedbacks", params: {
+        feedback: {
+          content: "Great speed!",
+          app_version: "1.4.0+45"
+        }
+      }
+
+      expect(response).to have_http_status(:created)
+      expect(response_data.dig("attributes", "version_id")).to eq(version.id)
+      expect(response_data.dig("attributes", "app_version")).to eq("1.4.0+45")
     end
 
     it "leaves version_id null when app_version is omitted" do

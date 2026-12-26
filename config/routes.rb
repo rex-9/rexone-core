@@ -141,9 +141,9 @@ Rails.application.routes.draw do
 
     # ===== USERS =====
     scope :users, controller: :users do
-      get :current, action: :read_current_user
-      put :current, action: :update_current_user
-      delete :current, action: :discard_current_user
+      get :me, action: :read_current_user
+      put :me, action: :update_current_user
+      delete :me, action: :discard_current_user
     end
 
     # ===== ADMIN API =====
@@ -349,13 +349,13 @@ Rails.application.routes.draw do
     namespace :iam do
       resources :permissions, only: [] do
         collection do
-          get :read_current_permissions, path: "current"
+          get :read_current_permissions, path: "me"
         end
       end
 
       resources :roles, only: [] do
         collection do
-          get :read_current_roles, path: "current"
+          get :read_current_roles, path: "me"
         end
       end
     end
@@ -409,7 +409,12 @@ Rails.application.routes.draw do
 
     # ===== CHAT =====
     namespace :chat do
-      resources :rooms, only: %i[index show create update destroy]
+      resources :rooms, only: %i[index show create update destroy] do
+        member do
+          post :update_cancel, path: "cancel"
+        end
+      end
+      get "presets", to: "messages#read_presets"
       resources :messages, only: %i[index show create update destroy] do
         collection do
           delete :destroy_all

@@ -5,10 +5,6 @@ class V1::Admin::Ai::PricesController < V1::ApplicationController
   before_action :set_price, only: %i[show update discard]
   before_action :set_price_including_discarded, only: %i[undiscard destroy]
 
-  def permission_resource_name
-    IamConstants::Resource::AI_PRICES
-  end
-
   # GET /v1/admin/ai/prices
   def index
     filters = index_params
@@ -129,6 +125,10 @@ class V1::Admin::Ai::PricesController < V1::ApplicationController
     report = Ai::PriceSyncService.sync_with_report!
 
     unless report[:success]
+      ErrorReporterService.report(
+        StandardError.new("AI price sync failed: #{report[:error]}"),
+        context: report
+      )
       render_json_response(
         status_code: 502,
         message: ai_message(MessageService::Ai::PRICES_SYNC_FAILED),
@@ -153,7 +153,7 @@ class V1::Admin::Ai::PricesController < V1::ApplicationController
   end
 
   def set_price
-    @price = Ai::PriceService.find(params.permit(:id)[:id])
+    @price = Ai::PriceService.find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render_json_response(
       status_code: 404,
@@ -163,7 +163,7 @@ class V1::Admin::Ai::PricesController < V1::ApplicationController
   end
 
   def set_price_including_discarded
-    @price = Ai::PriceService.find(params.permit(:id)[:id], include_discarded: true)
+    @price = Ai::PriceService.find(params[:id], include_discarded: true)
   rescue ActiveRecord::RecordNotFound
     render_json_response(
       status_code: 404,

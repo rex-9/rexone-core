@@ -44,7 +44,16 @@ module DirectAssetUploadable
     assetable_id = upload[:assetable_id].presence
     parent_asset_id = upload[:parent_asset_id].presence
     duration_secs = upload[:duration_secs]
-    title = upload[:title].presence || (file.respond_to?(:original_filename) ? file.original_filename : nil)
+    asset_format = determine_asset_format(file)
+    title = if admin_upload_namespace?
+      upload[:title].presence || (file.respond_to?(:original_filename) ? file.original_filename : nil)
+    else
+      upload[:title].presence || Asset.clean_title(
+        file.respond_to?(:original_filename) ? file.original_filename : nil,
+        type: asset_type,
+        format: asset_format
+      )
+    end
     description = upload[:description].presence
 
     begin
@@ -76,7 +85,7 @@ module DirectAssetUploadable
         description: description,
         url: result[:url],
         type: asset_type,
-        format: determine_asset_format(file),
+        format: asset_format,
         metadata: { original_filename: file.original_filename },
         size_bytes: result[:bytes],
         duration_secs: duration_secs,
@@ -127,7 +136,7 @@ module DirectAssetUploadable
         )
       end
     rescue StorageService::Error => e
-      Rails.error.report(e)
+      ErrorReporterService.report(e)
       message = proxied_upload_message(:STORAGE_UPLOAD_FAILED)
       render_json_response(
         status_code: 500,
@@ -164,7 +173,7 @@ module DirectAssetUploadable
   rescue AssetUploads::DirectUploadService::BaseError => e
     render_json_response(status_code: e.status_code, message: e.message, error: e.message)
   rescue StorageService::Error => e
-    Rails.error.report(e)
+    ErrorReporterService.report(e)
     message = asset_message(MessageService::Asset::STORAGE_UPLOAD_FAILED)
     render_json_response(status_code: 500, message: message, error: message)
   end
@@ -189,7 +198,7 @@ module DirectAssetUploadable
   rescue AssetUploads::DirectUploadService::BaseError => e
     render_json_response(status_code: e.status_code, message: e.message, error: e.message)
   rescue StorageService::Error => e
-    Rails.error.report(e)
+    ErrorReporterService.report(e)
     message = asset_message(MessageService::Asset::STORAGE_UPLOAD_FAILED)
     render_json_response(status_code: 500, message: message, error: message)
   end
@@ -216,7 +225,7 @@ module DirectAssetUploadable
   rescue AssetUploads::DirectUploadService::BaseError => e
     render_json_response(status_code: e.status_code, message: e.message, error: e.message)
   rescue StorageService::Error => e
-    Rails.error.report(e)
+    ErrorReporterService.report(e)
     message = asset_message(MessageService::Asset::STORAGE_UPLOAD_FAILED)
     render_json_response(status_code: 500, message: message, error: message)
   end
@@ -231,7 +240,7 @@ module DirectAssetUploadable
   rescue AssetUploads::DirectUploadService::BaseError => e
     render_json_response(status_code: e.status_code, message: e.message, error: e.message)
   rescue StorageService::Error => e
-    Rails.error.report(e)
+    ErrorReporterService.report(e)
     message = asset_message(MessageService::Asset::DELETE_FAILED)
     render_json_response(status_code: 500, message: message, error: message)
   end
@@ -259,7 +268,12 @@ module DirectAssetUploadable
   end
 
   def normalize_upload_asset_type(raw_type)
-    raw_type
+    return raw_type if admin_upload_namespace? || AssetConstants::AssetType::ALL.include?(raw_type)
+
+    Rails.logger.warn(
+      "[AssetUploadsController] Normalizing unknown asset type '#{raw_type}' -> general"
+    )
+    AssetConstants::AssetType::GENERAL
   end
 
   def upload_params
@@ -335,7 +349,7 @@ module DirectAssetUploadable
   end
 
   def set_asset
-    @asset = Asset.find(params.permit(:id)[:id])
+    @asset = Asset.find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render_json_response(status_code: 404, message: asset_message(MessageService::Asset::NOT_FOUND))
   end

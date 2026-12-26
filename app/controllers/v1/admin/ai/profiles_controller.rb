@@ -107,7 +107,7 @@ class V1::Admin::Ai::ProfilesController < V1::ApplicationController
   end
 
   def set_profile
-    @profile = Ai::ProfileService.find(params.permit(:id)[:id])
+    @profile = Ai::ProfileService.find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render_json_response(
       status_code: 404,

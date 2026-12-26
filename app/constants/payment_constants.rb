@@ -6,7 +6,6 @@ module PaymentConstants
     STRIPE        = "stripe".freeze
     GOOGLE_PLAY   = "google_play".freeze
     APP_STORE     = "app_store".freeze
-    IN_APP_FILTER = "in_app".freeze
     IN_APP        = [ GOOGLE_PLAY, APP_STORE ].freeze
     ALL           = [ STRIPE, GOOGLE_PLAY, APP_STORE ].freeze
 

@@ -36,7 +36,7 @@ class V1::Admin::Ai::RunsController < V1::ApplicationController
   end
 
   def set_run
-    @run = Ai::RunService.find(params.permit(:id)[:id])
+    @run = Ai::RunService.find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render_json_response(
       status_code: 404,

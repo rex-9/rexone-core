@@ -22,7 +22,7 @@ class V1::Payment::ProductsController < V1::ApplicationController
 
   # GET /payment/products/:id
   def show
-    product = Payment::Product.find(params.permit(:id)[:id])
+    product = Payment::Product.find(params[:id])
 
     render_json_response(
       status_code: 200,

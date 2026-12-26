@@ -62,6 +62,7 @@ class V1::AssetsController < V1::ApplicationController
     )
   rescue StorageService::Error => e
     Rails.logger.error("[AssetsController] Playback URL failed for asset #{@asset&.id}: #{e.class}")
+    ErrorReporterService.report(e, context: { asset_id: @asset&.id })
     message = asset_message(MessageService::Asset::PLAYBACK_STORAGE_FAILED)
     render_json_response(status_code: 503, message: message, error: message)
   end
@@ -86,6 +87,7 @@ class V1::AssetsController < V1::ApplicationController
     )
   rescue StorageService::Error => e
     Rails.logger.error("[AssetsController] Subtitle download failed: #{e.message}")
+    ErrorReporterService.report(e, context: { asset_id: @asset&.id })
     render_json_response(
       status_code: 503,
       message: asset_message(MessageService::Asset::STORAGE_UPLOAD_FAILED)
@@ -171,6 +173,7 @@ class V1::AssetsController < V1::ApplicationController
       data: assets
     )
   rescue StorageService::Error => e
+    ErrorReporterService.report(e, context: { prefix: prefix })
     render_json_response(
       status_code: 500,
       message: asset_message(MessageService::Asset::STORAGE_LIST_FAILED),
@@ -193,7 +196,7 @@ class V1::AssetsController < V1::ApplicationController
   end
 
   def set_asset
-    @asset = Asset.find(params.permit(:id)[:id])
+    @asset = Asset.find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render_json_response(
       status_code: 404,

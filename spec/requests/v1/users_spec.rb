@@ -10,14 +10,14 @@ RSpec.describe "V1 Users API", type: :request do
     allow(CacheService).to receive(:write)
   end
 
-  describe "GET /v1/users/current" do
+  describe "GET /v1/users/me" do
     it "returns the authenticated user attributes" do
       feedback_admin_role = create(:role, name: "feedback_admin")
       feedback_perm = create(:permission, action: "read", resource: "feedbacks")
       feedback_admin_role.permissions << feedback_perm
       user.roles << feedback_admin_role
 
-      get "/v1/users/current", headers: headers
+      get "/v1/users/me", headers: headers
 
       expect(response).to have_http_status(:ok)
       expect(response_data.dig("attributes", "email")).to eq("alice@example.com")
@@ -41,7 +41,7 @@ RSpec.describe "V1 Users API", type: :request do
     it "does not require an IAM permission to read the current user's own document" do
       user.user_roles.destroy_all
 
-      get "/v1/users/current", headers: headers
+      get "/v1/users/me", headers: headers
 
       expect(response).to have_http_status(:ok)
       expect(response_data.dig("attributes", "iam", "is_admin")).to be(false)
@@ -50,9 +50,9 @@ RSpec.describe "V1 Users API", type: :request do
     end
   end
 
-  describe "PUT /v1/users/current" do
+  describe "PUT /v1/users/me" do
     it "updates name and username" do
-      put "/v1/users/current",
+      put "/v1/users/me",
           params: { user: { name: "Alice Updated", username: "alice_new" } },
           headers: headers,
           as: :json
@@ -67,7 +67,7 @@ RSpec.describe "V1 Users API", type: :request do
     it "returns 422 when the username is already taken" do
       create(:user, username: "bob")
 
-      put "/v1/users/current",
+      put "/v1/users/me",
           params: { user: { username: "bob" } },
           headers: headers,
           as: :json
@@ -81,7 +81,7 @@ RSpec.describe "V1 Users API", type: :request do
     it "ignores non-permitted attributes like email" do
       original_email = user.email
 
-      put "/v1/users/current",
+      put "/v1/users/me",
           params: { user: { name: "Only Name", email: "hacker@example.com" } },
           headers: headers,
           as: :json
@@ -95,7 +95,7 @@ RSpec.describe "V1 Users API", type: :request do
       user.user_roles.destroy_all
       grant_permissions(user, "users", :read)
 
-      put "/v1/users/current",
+      put "/v1/users/me",
           params: { user: { name: "Nope" } },
           headers: headers,
           as: :json
@@ -105,7 +105,7 @@ RSpec.describe "V1 Users API", type: :request do
     end
   end
 
-  describe "DELETE /v1/users/current" do
+  describe "DELETE /v1/users/me" do
     it "soft-deletes (discards) the current user and clears active sessions" do
       expect(SocketService::Client).to receive(:broadcast).with(
         hash_including(
@@ -116,7 +116,7 @@ RSpec.describe "V1 Users API", type: :request do
 
       original_jti = user.jti
 
-      delete "/v1/users/current", headers: headers
+      delete "/v1/users/me", headers: headers
 
       expect(response).to have_http_status(:ok)
       expect(response_status["message"]).to eq(I18n.t("user.account_deleted"))
@@ -129,7 +129,7 @@ RSpec.describe "V1 Users API", type: :request do
       super_admin_role = create(:role, name: IamConstants::Role::SUPER_ADMIN)
       user.roles << super_admin_role
 
-      delete "/v1/users/current", headers: headers
+      delete "/v1/users/me", headers: headers
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(response_status["message"]).to eq(I18n.t("user.super_admin_cannot_delete"))
@@ -139,7 +139,7 @@ RSpec.describe "V1 Users API", type: :request do
     it "does not require an IAM permission to discard the current user's own document" do
       user.user_roles.destroy_all
 
-      delete "/v1/users/current", headers: headers
+      delete "/v1/users/me", headers: headers
 
       expect(response).to have_http_status(:ok)
       expect(user.reload.discarded?).to be(true)

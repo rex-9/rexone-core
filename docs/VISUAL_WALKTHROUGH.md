@@ -1034,7 +1034,7 @@ Discard-based soft deletion makes lifecycle state explicit and enables recycle-b
 
 ## Actor-aware auditing
 
-Auditable data records can track actors responsible for create/update/discard/restore behavior using request-scoped current-auditor context.
+Auditable data records can track actors responsible for create/update/discard/restore behavior using request-scoped `Current.user` context.
 
 ## JSON:API representation
 

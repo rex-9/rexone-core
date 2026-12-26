@@ -10,6 +10,7 @@
 | **Network request fails**       | ❌ **NO**       | Backend logs it. Frontend shouldn't duplicate.                          |
 | **3rd party script fails**      | ✅ **YES**      | External service (Google Maps, Stripe) fails.                           |
 | **API returns unexpected data** | ✅ **YES**      | Response structure changed, parsing fails.                              |
+| **WebSocket / ActionCable error** | ✅ **YES**    | Handshake rejections, unexpected closes, subscription rejects/timeouts, parse errors, and listener exceptions are invisible to HTTP middleware. |
 
 ---
 

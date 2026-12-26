@@ -90,8 +90,6 @@ class Payment::Product < ApplicationRecord
         for_google_play
       when PaymentConstants::Provider::APP_STORE
         for_app_store
-      when PaymentConstants::Provider::IN_APP_FILTER
-        for_in_app
       end
     end
 

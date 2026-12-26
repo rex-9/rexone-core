@@ -54,6 +54,8 @@ Rails.application.configure do
   end
 
   config.action_cable.allowed_request_origins = cable_origins.compact
+  # Native mobile clients connect without a browser Origin header and are authenticated via JWT.
+  config.action_cable.disable_request_forgery_protection = true
 
   # Assume all access to the app is happening through a SSL-terminating reverse proxy (Traefik/Coolify).
   # Can be used together with config.force_ssl for Strict-Transport-Security and secure cookies.

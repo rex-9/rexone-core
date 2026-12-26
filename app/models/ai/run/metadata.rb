@@ -23,6 +23,11 @@ module Ai
       # Diagnostic upstream error status and message for failed runs.
       attribute :http_status, :integer
       attribute :provider_error, :string
+
+      # Pipeline flow label, audio duration telemetry, and fallback model trace.
+      attribute :flow, :string
+      attribute :audio_seconds, :float
+      attribute :tried_models
     end
   end
 end

@@ -66,7 +66,7 @@ class Payment::ProcessWebhookJob < ApplicationJob
   private
 
   def mark_retry_exhausted!(error)
-    Rails.error.report(error)
+    ErrorReporterService.report(error)
     webhook_event = Payment::WebhookEvent.find_by(id: arguments.first)
     mark_webhook_as_failed(webhook_event, error)
   end

@@ -44,7 +44,7 @@ class V1::AccessesController < V1::ApplicationController
 
   # DELETE /accesses/:id
   def destroy
-    access = Access.find(params.permit(:id)[:id])
+    access = Access.find(params[:id])
 
     unless access.user_id == current_user.id
       render_json_response(

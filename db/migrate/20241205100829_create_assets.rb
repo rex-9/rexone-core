@@ -15,6 +15,7 @@ class CreateAssets < ActiveRecord::Migration[8.1]
       t.string :assetable_type                                          # Model name (e.g. "user", "course", "lesson", "teacher", "monastery", "message")
       t.uuid :assetable_id                                              # ID of the associated resource
       t.string :status, null: false, default: "pending"                 # Processing status ("pending", "processing", "ready", "optimal", "failed")
+      t.text :extracted_text                                            # Cached OCR / extracted document text
       t.jsonb :metadata, default: {}, null: false
 
       t.references :parent_asset,

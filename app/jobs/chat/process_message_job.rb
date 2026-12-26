@@ -10,8 +10,8 @@ class Chat::ProcessMessageJob < ApplicationJob
   )
 
   retry_on Ai::Providers::Error,
-           wait: :polynomially_longer,
-           attempts: 5 do |job, error|
+           wait: 3.seconds,
+           attempts: 2 do |job, error|
     Chat::MessageService.fail_ai_response!(job.arguments.first, error)
   end
 

@@ -688,9 +688,24 @@ module Openapi
         profile_key: {
           type: :string,
           nullable: true,
-          enum: AiConstants::ProfileKey::ALL,
-          default: AiConstants::ProfileKey::CHAT,
-          description: "Server-controlled AI profile. Raw provider parameters are not accepted from clients."
+          description: "Server-controlled AI profile key (or resolved via leading slash command like /summarize). Raw provider parameters are not accepted from clients."
+        },
+        asset_ids: {
+          type: :array,
+          items: UUID,
+          maxItems: 4,
+          description: "Up to 4 owned unattached image, document, or audio asset UUIDs to attach to this turn."
+        },
+        locale: {
+          type: :string,
+          nullable: true,
+          description: "Requested locale code (e.g. en, my) for reply notifications."
+        },
+        context: {
+          type: :object,
+          nullable: true,
+          additionalProperties: true,
+          description: "Optional structured metadata attached to the chat turn."
         }
       ),
       ai_rename_request: object(
@@ -854,7 +869,8 @@ module Openapi
       ),
       speech_stt_file_request: object(
         required: [ :audio ],
-        audio: { type: :string, format: :binary, description: "Audio file. Takes precedence over audio_url when both are sent." }
+        audio: { type: :string, format: :binary, description: "Audio file. Takes precedence over audio_url when both are sent." },
+        language: { type: :string, nullable: true, description: "Optional BCP-47 language hint (e.g. en-US, my-MM)." }
       ),
       speech_stt_url_request: object(
         required: [ :audio_url ],
@@ -863,7 +879,8 @@ module Openapi
           format: :uri,
           minLength: 1,
           description: "Used when no audio file is uploaded. camelCase audioUrl is not accepted."
-        }
+        },
+        language: { type: :string, nullable: true, description: "Optional BCP-47 language hint (e.g. en-US, my-MM)." }
       ),
       speech_stt_data: object(
         required: [ :text ],
@@ -1678,7 +1695,7 @@ module Openapi
             errors: [ 401, 403 ]
           )
         },
-        "/v1/users/current" => {
+        "/v1/users/me" => {
           get: operation(tags: "Users", summary: "Get the current user", errors: [ 401 ],
                          success_schema: ref(:current_user_response)),
           put: operation(
@@ -1830,7 +1847,7 @@ module Openapi
                          query_parameter(:page, type: :integer),
                          query_parameter(:limit, type: :integer, minimum: 1),
                          query_parameter(:search, type: :string),
-                         query_parameter(:provider, type: :string, description: "Filter by provider or comma-separated list (stripe, google_play, app_store, in_app)"),
+                         query_parameter(:provider, type: :string, description: "Filter by provider or comma-separated list (stripe, google_play, app_store)"),
                          query_parameter(:discarded, type: :boolean),
                          query_parameter(:sort_by, type: :string),
                          query_parameter(:sort_order, enum: SortConstants::Order::ALL)
@@ -1882,14 +1899,14 @@ module Openapi
         delete: operation(tags: "Admin / Accesses", summary: "Revoke an entitlement",
                           parameters: [ path_parameter(:id) ], errors: [ 401, 403, 404 ])
       }
-      paths["/v1/iam/permissions/current"] = {
+      paths["/v1/iam/permissions/me"] = {
         get: operation(tags: "IAM Permissions", summary: "List current user's permissions",
                        parameters: [
                          query_parameter(:page, type: :integer, minimum: 1, description: "Page number"),
                          query_parameter(:limit, type: :integer, minimum: 1, description: "Page size")
                        ], errors: [ 401, 403 ])
       }
-      paths["/v1/iam/roles/current"] = {
+      paths["/v1/iam/roles/me"] = {
         get: operation(tags: "IAM Roles", summary: "List current user's roles",
                        parameters: [
                          query_parameter(:page, type: :integer, minimum: 1, description: "Page number"),
@@ -2102,7 +2119,7 @@ module Openapi
             query_parameter(:limit, type: :integer, minimum: 1),
             query_parameter(:search, type: :string, description: "Filter by product name or description"),
             query_parameter(:recurring, type: :boolean, description: "Filter by recurring or one-time products"),
-            query_parameter(:provider, type: :string, description: "Filter by provider or comma-separated list (stripe, google_play, app_store, in_app)")
+            query_parameter(:provider, type: :string, description: "Filter by provider or comma-separated list (stripe, google_play, app_store)")
           ],
           errors: [ 401 ]
         )
@@ -2530,14 +2547,23 @@ module Openapi
         delete: operation(tags: "Chat", summary: "Delete a chat message",
                           parameters: [ path_parameter(:id) ], errors: [ 401, 404 ])
       }
+      paths["/v1/chat/presets"] = {
+        get: operation(tags: "Chat", summary: "List enabled slash-command AI presets",
+                       errors: [ 401 ])
+      }
       paths["/v1/chat/rooms"] = {
         get: operation(tags: "Chat", summary: "List chat rooms",
                        parameters: [
+                         query_parameter(:search, type: :string, description: "Filter chat rooms by title"),
                          query_parameter(:page, type: :integer),
                          query_parameter(:limit, type: :integer)
                        ], errors: [ 401 ]),
         post: operation(tags: "Chat", summary: "Create a chat room", success: 201,
                         body: ref(:ai_room_request), errors: [ 401, 422 ])
+      }
+      paths["/v1/chat/rooms/{id}/cancel"] = {
+        post: operation(tags: "Chat", summary: "Cancel active AI response generation in a chat room",
+                        parameters: [ path_parameter(:id) ], errors: [ 401, 404 ])
       }
       paths["/v1/chat/rooms/{id}"] = {
         get: operation(tags: "Chat", summary: "Get a chat room",

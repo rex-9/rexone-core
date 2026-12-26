@@ -89,9 +89,6 @@ module EmailService
         body: body,
         from: from
       )
-    rescue => e
-      Rails.logger.error("#{LOG_PREFIX} Template email failed: #{e.message}")
-      false
     end
 
     private
@@ -114,7 +111,7 @@ module EmailService
       @templates[template_id] = JSON.parse(response.body)
     rescue RestClient::Exception => e
       Rails.logger.error("#{LOG_PREFIX} Failed to fetch template: #{e.message}")
-      nil
+      raise EmailService::Error, "Failed to fetch template: #{e.message}"
     end
 
     def render_template(template, data)

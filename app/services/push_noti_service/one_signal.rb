@@ -30,7 +30,8 @@ module PushNotiService
 
       send_notification(payload)
     rescue => e
-      handle_error(e, "send_to_device", subscription_id: subscription_id)
+      Rails.logger.error("#{LOG_PREFIX} send_to_device failed: #{e.message}")
+      ErrorReporterService.report(e, context: { subscription_id: subscription_id })
       false
     end
 
@@ -52,7 +53,8 @@ module PushNotiService
 
       send_notification(payload)
     rescue => e
-      handle_error(e, "send_to_user", user_id: user_id)
+      Rails.logger.error("#{LOG_PREFIX} send_to_user failed: #{e.message}")
+      ErrorReporterService.report(e, context: { user_id: user_id })
       false
     end
 
@@ -71,7 +73,8 @@ module PushNotiService
 
       send_notification(payload)
     rescue => e
-      handle_error(e, "send_to_segment", segment: segment)
+      Rails.logger.error("#{LOG_PREFIX} send_to_segment failed: #{e.message}")
+      ErrorReporterService.report(e, context: { segment: segment })
       false
     end
 
@@ -105,13 +108,6 @@ module PushNotiService
     rescue => e
       Rails.logger.error("#{LOG_PREFIX} Unexpected Error: #{e.message}")
       raise
-    end
-
-    def handle_error(error, method, context = {})
-      Rails.logger.error("#{LOG_PREFIX} #{method} failed: #{error.message}")
-      Rails.logger.error("#{LOG_PREFIX} Context: #{context.inspect}")
-      # Don't re-raise - just return false
-      false
     end
   end
 end

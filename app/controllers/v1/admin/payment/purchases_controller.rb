@@ -26,7 +26,7 @@ class V1::Admin::Payment::PurchasesController < V1::ApplicationController
 
   # GET /v1/admin/payment/purchases/:id
   def show
-    purchase = ::Payment::Purchase.includes(:user, :product, user_coupon: :coupon).find(params.permit(:id)[:id])
+    purchase = ::Payment::Purchase.includes(:user, :product, user_coupon: :coupon).find(params[:id])
 
     render_json_response(
       status_code: 200,

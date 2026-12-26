@@ -7,13 +7,14 @@ module Chat
       queued: AiConstants::ChatStatus::QUEUED,
       processing: AiConstants::ChatStatus::PROCESSING,
       completed: AiConstants::ChatStatus::COMPLETED,
-      failed: AiConstants::ChatStatus::FAILED
+      failed: AiConstants::ChatStatus::FAILED,
+      cancelled: AiConstants::ChatStatus::CANCELLED
     }.freeze
     PROCESSING_STATUSES = AiConstants::ChatStatus::PROCESSING_SET
 
     has_metadata Chat::Message::Metadata
 
-    belongs_to :room, class_name: "Chat::Room"
+    belongs_to :room, class_name: "Chat::Room", touch: true
     belongs_to :ai_profile, class_name: "Ai::Profile", optional: true
     has_many :assets, as: :assetable, dependent: :nullify
     has_many :ai_runs, class_name: "Ai::Run", foreign_key: :chat_message_id, dependent: :nullify
@@ -26,7 +27,13 @@ module Chat
     scope :user_messages, -> { where(role: AiConstants::ChatRole::USER) }
     scope :ai_processing, -> {
       where(role: AiConstants::ChatRole::USER)
-        .where("metadata ->> 'status' IN (?)", PROCESSING_STATUSES)
+        .where("chat_messages.metadata ->> 'status' IN (?)", PROCESSING_STATUSES)
+    }
+    scope :ai_processing_active, ->(cutoff: AiConstants::Defaults::STALE_PROCESSING_TIMEOUT.ago) {
+      ai_processing.where("chat_messages.updated_at >= ?", cutoff)
+    }
+    scope :ai_processing_stale, ->(cutoff: AiConstants::Defaults::STALE_PROCESSING_TIMEOUT.ago) {
+      ai_processing.where("chat_messages.updated_at < ?", cutoff)
     }
 
     def user?
@@ -39,6 +46,10 @@ module Chat
 
     def ai_processing?
       user? && metadata.status.in?(PROCESSING_STATUSES)
+    end
+
+    def ai_cancelled?
+      metadata.status == STATUSES[:cancelled]
     end
 
     def chunked?

@@ -1,5 +1,5 @@
 # app/models/current.rb
 
 class Current < ActiveSupport::CurrentAttributes
-  attribute :auditor, :timezone
+  attribute :user, :timezone
 end

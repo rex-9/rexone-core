@@ -24,6 +24,14 @@ module NotificationConstants
     HTTPS_PREFIX = "https://".freeze
 
     TEMPLATE_LINKS = [ HOME, PROFILE, PAYMENT, AI ].freeze
+
+    def self.chat_room(room_id)
+      "#{AI}?room_id=#{room_id}"
+    end
+  end
+
+  module TargetType
+    CHAT_ROOM = "chat_room".freeze
   end
 
   module OperationStatus
@@ -41,6 +49,10 @@ module NotificationConstants
     NOTIFICATION_DELIVERY = "notification_delivery".freeze
     PAYMENT_WEBHOOK = "payment_webhook".freeze
     ALL = [ AI_RESPONSE, ASSET_COMPRESSION, VIDEO_THUMBNAIL, NOTIFICATION_DELIVERY, PAYMENT_WEBHOOK ].freeze
+
+    def self.for(type, resource_id)
+      "#{type}:#{resource_id}"
+    end
   end
 
   module AudienceType
@@ -89,6 +101,7 @@ module NotificationConstants
     SESSION_INVALIDATED   = "session_invalidated".freeze
     NOTIFICATION          = "notification".freeze
     AI_MODEL_DEPRECATED   = "ai_model_deprecated".freeze
+    CHAT_ROOM_STATUS      = "chat_room_status".freeze
   end
 
   module DefaultNotifications

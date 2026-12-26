@@ -7,7 +7,7 @@ module Ai
     before_validation :normalize_currency
 
     validates :provider, presence: true
-    validates :model, presence: true
+    validates :model, presence: true, uniqueness: { scope: :provider }
     validates :currency, presence: true
     validates :input_cost_per_million, numericality: { greater_than_or_equal_to: 0 }
     validates :cached_cost_per_million, numericality: { greater_than_or_equal_to: 0 }

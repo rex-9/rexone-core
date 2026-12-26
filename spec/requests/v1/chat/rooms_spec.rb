@@ -23,6 +23,17 @@ RSpec.describe "V1 Chat Rooms API", type: :request do
       expect(response_data.size).to eq(3)
       expect(response_meta.dig("pagination", "total_count")).to eq(3)
     end
+
+    it "filters chat rooms by search query safely" do
+      create(:chat_room, user: user, title: "Weekly Planning")
+      create(:chat_room, user: user, title: "Daily Notes")
+
+      get "/v1/chat/rooms", params: { search: "Weekly" }, headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response_data.size).to eq(1)
+      expect(response_data.first.dig("attributes", "title")).to eq("Weekly Planning")
+    end
   end
 
   describe "POST /v1/chat/rooms" do
@@ -82,6 +93,27 @@ RSpec.describe "V1 Chat Rooms API", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(Chat::Room.kept.where(id: room.id)).not_to exist
+    end
+  end
+
+  describe "POST /v1/chat/rooms/:id/cancel" do
+    it "cancels active processing messages in the room" do
+      room = create(:chat_room, user: user)
+      msg = create(
+        :chat_message,
+        room: room,
+        role: AiConstants::ChatRole::USER,
+        content: "Working...",
+        metadata: { status: AiConstants::ChatStatus::PROCESSING }
+      )
+
+      allow(SocketService::Client).to receive(:broadcast).and_return(true)
+
+      post "/v1/chat/rooms/#{room.id}/cancel", headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response_meta["cancelled_count"]).to eq(1)
+      expect(msg.reload.metadata.status).to eq(AiConstants::ChatStatus::CANCELLED)
     end
   end
 end

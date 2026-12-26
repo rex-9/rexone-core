@@ -34,7 +34,7 @@ end
    - Methods: `discard`, `undiscard`, `discarded?`, `kept?`.
    - Queries can bypass soft-deletion with `.with_discarded` or inspect soft-deleted records with `.discarded`.
 3. **Auditing (`Auditable` Concern)**:
-   - Tracks the actor who created, updated, discarded, or undiscarded each record via [`Current.auditor`](app/models/current.rb).
+   - Tracks the actor who created, updated, discarded, or undiscarded each record via [`Current.user`](app/models/current.rb).
    - Foreign Keys (pointing to `users.id`):
      - `created_by_id`
      - `updated_by_id`
@@ -784,7 +784,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 | Column                 | Type       | Nullable | Default             | Description / Notes                    |
 | :--------------------- | :--------- | :------: | :------------------ | :------------------------------------- |
 | `id`                   | `uuid`     |    ❌    | `gen_random_uuid()` | Primary Key                            |
-| `ai_profile_id`        | `uuid`     |    ❌    | -                   | FK to `ai_profiles.id`                 |
+| `ai_profile_id`        | `uuid`     |    ✔️    | `NULL`              | Optional FK to `ai_profiles.id` (nullable for profile-optional runs like `transcribe`, `ocr`, `tts`) |
 | `user_id`              | `uuid`     |    ❌    | -                   | FK to `users.id`                       |
 | `chat_message_id`      | `uuid`     |    ✔️    | `NULL`              | Optional FK to `chat_messages.id`      |
 | `feature`              | `string`   |    ❌    | -                   | AI feature key                         |
@@ -848,7 +848,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 
 **Indexes & Foreign Keys**:
 
-- `index_ai_prices_on_provider_and_model` (`provider, model`, unique, where: `discarded_at IS NULL`)
+- `index_ai_prices_on_provider_and_model` (`provider, model`, unique)
 - `index_ai_prices_on_discarded_at` (`discarded_at`)
 - FK to `users(id)` for created/updated/discarded/undiscarded user references.
 
@@ -876,6 +876,7 @@ Subscription synchronization supports Stripe, Google Play, and Apple App Store. 
 | `size_bytes`        | `bigint`   |    ✔️    | `NULL`              | File size in bytes                                                                              |
 | `duration_secs`     | `integer`  |    ✔️    | `NULL`              | Video/audio duration in seconds                                                                 |
 | `status`            | `string`   |    ❌    | `"pending"`         | Pipeline status: `pending`, `processing`, `ready`, `optimal`, `failed`                          |
+| `extracted_text`    | `text`     |    ✔️    | `NULL`              | Cached text extracted from documents, OCR images, or audio attachments for AI chat context      |
 | `metadata`          | `jsonb`    |    ❌    | `{}`                | Strictly typed metadata sub-model ([`Asset::Metadata`](app/models/asset/metadata.rb), including direct-upload state keys `upload_id`, `upload_strategy`, `upload_part_size`, `upload_total_parts`, `intended_parent_asset_id`) |
 | `assetable_type`    | `string`   |    ✔️    | `NULL`              | Polymorphic owner type (`User`, `Chat::Message`, etc.)                                          |
 | `assetable_id`      | `uuid`     |    ✔️    | `NULL`              | Polymorphic owner ID                                                                            |

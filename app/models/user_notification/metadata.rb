@@ -66,5 +66,13 @@ class UserNotification
 
     # Thumbnail preview data or URL.
     attribute :thumbnail
+
+    # Structured target and model deprecation diagnostic fields.
+    attribute :target_type, :string
+    attribute :provider, :string
+    attribute :deprecated_model, :string
+    attribute :replacement_model, :string
+    attribute :profile_key, :string
+    attribute :raw_error, :string
   end
 end

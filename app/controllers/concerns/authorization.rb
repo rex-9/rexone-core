@@ -40,8 +40,6 @@ module Authorization
     candidate = parts.join("_")
     return candidate if IamConstants::Resource::ALL.include?(candidate)
 
-    return controller_name if IamConstants::Resource::ALL.include?(controller_name)
-
     controller_name
   end
 

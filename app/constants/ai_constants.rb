@@ -11,8 +11,54 @@ module AiConstants
     GEMINI    = "gemini".freeze
     OPENAI    = "openai".freeze
     ANTHROPIC = "anthropic".freeze
+    # Speech-only provider (live/batch STT sessions); never used by LLM profiles.
+    AZURE     = "azure".freeze
 
     ALL = [ DEEPSEEK, GEMINI, OPENAI, ANTHROPIC ].freeze
+
+    NON_CHAT_MODEL_PATTERNS = [
+      /(?:^|[-_.])(?:transcribe|live|tts|stt|whisper|speech|audio|realtime|duplex)(?:$|[-_.])/i,
+      /(?:^|[-_.])(?:embedding|embed|imagen|image|veo|lyria|dall-e|sora|moderation|rerank|aqa|nano-banana|genie|omni)(?:$|[-_.])/i,
+      /(?:^|[-_.])(?:robotics|streaming|computer-use|deep-research|decision|customtools|gemma|learnlm|medlm|helium|eap|tuning)(?:$|[-_.])/i,
+      /-audio-preview/i
+    ].freeze
+
+    PREVIEW_MODEL_PATTERN = /(?:^|[-_.])(?:preview|exp|experimental|beta)(?:$|[-_.])/i
+    VERSION_SUFFIX_PATTERN = /-\d{3}(?:\z|-)|-\d{4}-\d{2}-\d{2}\z|-\d{2}-\d{4}\z/
+
+    VISION_PROVIDERS = [ GEMINI, OPENAI, ANTHROPIC ].freeze
+
+    def self.supports_vision?(provider)
+      VISION_PROVIDERS.include?(provider.to_s.strip.downcase)
+    end
+
+    def self.chat_model?(model)
+      name = model.to_s.strip
+      return false if name.blank?
+
+      NON_CHAT_MODEL_PATTERNS.none? { |pattern| name.match?(pattern) }
+    end
+
+    def self.fallback_chat_model?(model)
+      name = model.to_s.strip
+      return false unless chat_model?(name)
+      return false if name.match?(PREVIEW_MODEL_PATTERN)
+      return false if name.match?(VERSION_SUFFIX_PATTERN)
+
+      true
+    end
+
+    def self.live_transcribe_model?(model)
+      name = model.to_s.strip.downcase
+      return false if name.match?(PREVIEW_MODEL_PATTERN)
+
+      name.include?("transcribe") && name.include?("live")
+    end
+
+    def self.supports_verbatim_live_transcription?(model)
+      name = model.to_s.sub(%r{\Amodels/}, "").strip.downcase
+      name.match?(/\Agemini-transcribe-live(?:-|\z)/)
+    end
 
     GEMINI_MODELS = %w[
       gemini-3.5-flash-lite
@@ -247,7 +293,8 @@ module AiConstants
   module ResponseKeys
     CHOICES       = "choices".freeze
     MESSAGE       = "message".freeze
-    CONTENT       = "content".freeze
+    CONTENT           = "content".freeze
+    REASONING_CONTENT = "reasoning_content".freeze
     FINISH_REASON = "finish_reason".freeze
     LENGTH        = "length".freeze
     ROLE          = "role".freeze
@@ -282,20 +329,40 @@ module AiConstants
     PROCESSING = "processing".freeze
     COMPLETED  = "completed".freeze
     FAILED     = "failed".freeze
+    CANCELLED  = "cancelled".freeze
 
-    ALL = [ QUEUED, PROCESSING, COMPLETED, FAILED ].freeze
+    ALL = [ QUEUED, PROCESSING, COMPLETED, FAILED, CANCELLED ].freeze
     PROCESSING_SET = [ QUEUED, PROCESSING ].freeze
   end
 
   module RunFeature
-    CHAT      = "chat".freeze
-    SUMMARIZE = "summarize".freeze
-    TRANSLATE = "translate".freeze
-    ANALYZE   = "analyze".freeze
+    CHAT       = "chat".freeze
+    SUMMARIZE  = "summarize".freeze
+    TRANSLATE  = "translate".freeze
+    ANALYZE    = "analyze".freeze
+    TRANSCRIBE = "transcribe".freeze
+    OCR        = "ocr".freeze
+    TTS        = "tts".freeze
 
-    ALL = [ CHAT, SUMMARIZE, TRANSLATE, ANALYZE ].freeze
+    ALL = [ CHAT, SUMMARIZE, TRANSLATE, ANALYZE, TRANSCRIBE, OCR, TTS ].freeze
+    PROFILE_OPTIONAL = [ TRANSCRIBE, OCR, TTS ].freeze
   end
 
+
+  module RunFlow
+    SPEECH_TTS     = "speech_tts".freeze
+    SPEECH_STT     = "speech_stt".freeze
+    ATTACHMENT_OCR = "attachment_ocr".freeze
+
+    ALL = [ SPEECH_TTS, SPEECH_STT, ATTACHMENT_OCR ].freeze
+  end
+
+  module RequestMetadata
+    ENDPOINT = "endpoint".freeze
+    ROOM_ID  = "room_id".freeze
+    LANGUAGE = "language".freeze
+    FLOW     = "flow".freeze
+  end
 
   module RunStatus
     PROCESSING = "processing".freeze
@@ -312,7 +379,8 @@ module AiConstants
     CONTEXT_MAX_TOKENS   = 8000
     HISTORY_MAX_MESSAGES = 20
     TIMEOUT_SECONDS      = 60
-    MESSAGE_MAX_CHARS    = 2000
+    MESSAGE_MAX_CHARS        = 12_000
+    STALE_PROCESSING_TIMEOUT = 2.minutes
 
     PROFILES = {
       ProfileKey::CHAT => {

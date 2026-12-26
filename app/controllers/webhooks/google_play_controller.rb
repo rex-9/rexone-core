@@ -61,32 +61,34 @@ class Webhooks::GooglePlayController < ActionController::API
     }, status: :ok
   rescue Payment::Providers::Error::Signature => error
     Rails.logger.warn("#{LOG_PREFIX} Invalid webhook signature: #{error.message}")
+    ErrorReporterService.report(error)
     render json: {
       received: false,
       error: payment_message(MessageService::Payment::INVALID_GOOGLE_PLAY_SIGNATURE)
     }, status: :bad_request
   rescue JSON::ParserError => error
     Rails.logger.warn("#{LOG_PREFIX} Invalid webhook payload: #{error.message}")
+    ErrorReporterService.report(error)
     render json: {
       received: false,
       error: payment_message(MessageService::Payment::INVALID_JSON_PAYLOAD)
     }, status: :bad_request
   rescue SolidQueue::Job::EnqueueError => error
-    Rails.error.report(error)
+    ErrorReporterService.report(error)
     Rails.logger.error("#{LOG_PREFIX} Failed to enqueue webhook: #{error.message}")
     render json: {
       received: false,
       error: payment_message(MessageService::Payment::WEBHOOK_QUEUE_FAILED)
     }, status: :service_unavailable
   rescue ActiveRecord::ActiveRecordError => error
-    Rails.error.report(error)
+    ErrorReporterService.report(error)
     Rails.logger.error("#{LOG_PREFIX} Failed to persist webhook: #{error.message}")
     render json: {
       received: false,
       error: payment_message(MessageService::Payment::WEBHOOK_PERSIST_FAILED)
     }, status: :internal_server_error
   rescue StandardError => error
-    Rails.error.report(error)
+    ErrorReporterService.report(error)
     Rails.logger.error("#{LOG_PREFIX} Unexpected webhook error: #{error.class}: #{error.message}")
     render json: {
       received: false,

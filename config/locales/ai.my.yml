@@ -54,4 +54,6 @@ my:
     message_fetched: "မက်ဆေ့ခ်ျ"
     message_updated: "မက်ဆေ့ခ်ျ ပြင်ဆင်ပြီးပါပြီ"
     message_deleted: "မက်ဆေ့ခ်ျ ဖျက်ပြီးပါပြီ"
+    response_cancelled: "AI အဖြေ ရပ်ဆိုင်းပြီးပါပြီ"
+    presets_fetched: "AI အမိန့်များ"
     not_found: "မှတ်တမ်း မတွေ့ပါ"

@@ -11,7 +11,7 @@ module Chat
 
     validates :title, presence: true
 
-    scope :recent, -> { order(SortConstants::Columns::CHAT_ROOM.first => SortConstants::Order::DESC) }
+    scope :recent, -> { order(updated_at: SortConstants::Order::DESC) }
     scope :for_user, ->(user) { where(user: user) }
 
     def last_message
@@ -22,17 +22,34 @@ module Chat
       messages.count
     end
 
-    def processing?
-      messages.ai_processing.exists?
+    def active_processing_message
+      messages.ai_processing_active.order(created_at: :desc).first
     end
 
-    def update_title_from_first_message!
-      return if messages.empty?
-      first_message = messages.order(:created_at).first
-      return unless first_message.user?
+    def processing?
+      active_processing_message.present?
+    end
 
-      # Truncate first user message as title
-      new_title = first_message.content.truncate(50)
+    def default_title?
+      return true if title.blank?
+
+      LocaleService::SUPPORTED.any? do |locale|
+        title == ::MessageService::Ai.t(::MessageService::Ai::DEFAULT_ROOM_TITLE, locale: locale)
+      end
+    end
+
+    def update_title_from_first_message!(content = nil)
+      source_text = content.to_s.strip
+      if source_text.blank?
+        first_message = messages.user_messages.order(:created_at).first
+        source_text = first_message&.content.to_s.strip
+      end
+      return if source_text.blank?
+
+      cleaned = source_text.gsub(/\s+/, " ").sub(%r{\A/[a-z0-9_-]+\s*}i, "").strip
+      return if cleaned.blank?
+
+      new_title = cleaned.truncate(50, omission: "...")
       update(title: new_title)
     end
   end

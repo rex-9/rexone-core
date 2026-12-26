@@ -16,7 +16,7 @@ class V1::Payment::PurchasesController < V1::ApplicationController
 
   # GET /payment/purchases/:id
   def show
-    purchase = current_user.purchases.find(purchase_params[:id])
+    purchase = current_user.purchases.find(params[:id])
 
     render_json_response(
       status_code: 200,
@@ -45,9 +45,5 @@ class V1::Payment::PurchasesController < V1::ApplicationController
 
   def payment_message(key, **options)
     MessageService::Payment.t(key, **options)
-  end
-
-  def purchase_params
-    params.permit(:id)
   end
 end

@@ -7,7 +7,7 @@ class Payment::UserCoupon < ApplicationRecord
   # ===== ASSOCIATIONS =====
   belongs_to :coupon, class_name: "Payment::Coupon", inverse_of: :user_coupons
   belongs_to :user, inverse_of: :user_coupons
-  belongs_to :product, class_name: "Payment::Product", inverse_of: :user_coupons
+  belongs_to :product, -> { with_discarded }, class_name: "Payment::Product", inverse_of: :user_coupons
 
   # ===== ENUMS =====
   enum :payment_type, PaymentConstants::PaymentType::INTEGER_MAPPING, prefix: true

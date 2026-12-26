@@ -7,6 +7,9 @@ require "uri"
 module Ai
   module Providers
     class Base
+      TRANSIENT_HTTP_STATUSES = [ 408, 429, 500, 502, 503, 504 ].freeze
+      QUOTA_EXCEEDED_PATTERN = /quota|rate[\s_-]*limit|resource[\s_-]*exhausted|limit:\s*0|too many requests|billing|insufficient_quota/i
+
       def chat(messages:, model: nil, temperature: nil, max_tokens: nil, timeout_seconds: nil)
         uri = chat_uri
         http = build_http(uri, timeout_seconds)
@@ -30,15 +33,25 @@ module Ai
             error: MessageService::Ai.t(MessageService::Ai::PROVIDER_ERROR, details: message),
             http_status: http_status,
             raw_error: message,
-            deprecated_model: model_deprecated_response?(http_status, message)
+            deprecated_model: model_deprecated_response?(http_status, message),
+            quota_exceeded: quota_exceeded_response?(http_status, message),
+            transient_error: TRANSIENT_HTTP_STATUSES.include?(http_status)
           }
         end
       rescue JSON::ParserError => error
         Rails.logger.error("#{log_prefix} JSON Parse Error: #{error.message}")
-        { error: MessageService::Ai.t(MessageService::Ai::PROVIDER_ERROR, details: error.message) }
-      rescue Timeout::Error, Net::OpenTimeout, Net::ReadTimeout, Errno::EINVAL, Errno::ECONNRESET, EOFError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, Net::ProtocolError, SocketError => error
+        {
+          error: MessageService::Ai.t(MessageService::Ai::PROVIDER_ERROR, details: error.message),
+          raw_error: "#{error.class}: #{error.message}",
+          transient_error: true
+        }
+      rescue Timeout::Error, Net::OpenTimeout, Net::ReadTimeout, Errno::EINVAL, Errno::ECONNRESET, EOFError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, Net::ProtocolError, SocketError, OpenSSL::SSL::SSLError => error
         Rails.logger.error("#{log_prefix} Network Error: #{error.message}")
-        { error: MessageService::Ai.t(MessageService::Ai::PROVIDER_ERROR, details: error.message) }
+        {
+          error: MessageService::Ai.t(MessageService::Ai::PROVIDER_ERROR, details: error.message),
+          raw_error: "#{error.class}: #{error.message}",
+          transient_error: true
+        }
       end
 
       def stream_chat(messages:, model: nil, temperature: nil, max_tokens: nil, timeout_seconds: nil, &block)
@@ -144,6 +157,12 @@ module Ai
         end
 
         text.match?(/(?:model|models\/).*(?:deprecated|discontinued|retired|shut\s*down|no longer (?:available|supported))|(?:deprecated|discontinued|retired|shut\s*down|no longer (?:available|supported)).*(?:model|models\/)/i)
+      end
+
+      def quota_exceeded_response?(http_status, message)
+        return true if http_status == 429
+
+        message.to_s.match?(QUOTA_EXCEEDED_PATTERN)
       end
     end
   end

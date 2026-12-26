@@ -27,7 +27,7 @@ class V1::Admin::Payment::SubscriptionsController < V1::ApplicationController
 
   # GET /v1/admin/payment/subscriptions/:id
   def show
-    subscription = ::Payment::Subscription.includes(:user, :product, user_coupon: :coupon).find(params.permit(:id)[:id])
+    subscription = ::Payment::Subscription.includes(:user, :product, user_coupon: :coupon).find(params[:id])
 
     render_json_response(
       status_code: 200,

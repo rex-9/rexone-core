@@ -25,9 +25,10 @@ module Ai
         scope = scope.where(provider: params[:provider]) if params[:provider].present? && params[:provider] != AiConstants::Filter::ALL
         scope = scope.where(model: params[:model]) if params[:model].present? && params[:model] != AiConstants::Filter::ALL
         if params[:search].present?
+          pattern = "%#{::ActiveRecord::Base.sanitize_sql_like(params[:search].to_s.strip)}%"
           scope = scope.where(
             "name ILIKE :q OR key ILIKE :q OR provider ILIKE :q OR model ILIKE :q",
-            q: "%#{params[:search]}%"
+            q: pattern
           )
         end
         scope
@@ -128,12 +129,15 @@ module Ai
             }
           end
 
+          ranked_models = Ai::ModelDeprecationService.ranked_chat_models(provider: provider_key)
+          ranked_index = ranked_models.each_with_index.to_h
+
           ordered_model_names = []
+          ranked_models.each { |m| ordered_model_names << m }
           ordered_model_names << default_model if default_model.present?
-          Array(AiConstants::Provider::SPECS.dig(provider_key, :models)).each { |m| ordered_model_names << m }
           (profile_models_by_provider[provider_key] || []).each { |(_, m)| ordered_model_names << m if m.present? }
-          db_prices.each { |p| ordered_model_names << p.model }
-          (run_models_by_provider[provider_key] || []).each { |(_, m)| ordered_model_names << m if m.present? }
+          db_prices.each { |p| ordered_model_names << p.model if AiConstants::Provider.chat_model?(p.model) }
+          (run_models_by_provider[provider_key] || []).each { |(_, m)| ordered_model_names << m if m.present? && AiConstants::Provider.chat_model?(m) }
           ordered_model_names.uniq!
           ordered_model_names.reject! { |model_name| Ai::ModelDeprecationService.deprecated?(provider_key, model_name) }
 
@@ -146,6 +150,18 @@ module Ai
               output_cost_per_million: rates ? rates[:output_cost_per_million] : nil,
               currency: rates ? rates[:currency] : AiConstants::Pricing::DEFAULT_CURRENCY
             }
+          end
+
+          models.sort_by! do |entry|
+            model_name = entry[:model]
+            rates = price_lookup[model_name]
+            if rates
+              input_cost = rates[:input_cost_per_million].to_d
+              total_cost = input_cost + rates[:output_cost_per_million].to_d
+              [ 0, total_cost, input_cost, model_name ]
+            else
+              [ 1, ranked_index.fetch(model_name, Float::INFINITY), 0.to_d, model_name ]
+            end
           end
 
           {
@@ -193,6 +209,43 @@ module Ai
         raise Error, "AI profile is disabled: #{normalized_key}" unless profile.enabled?
 
         profile
+      end
+
+      def slash_presets
+        ensure_defaults!
+        Ai::Profile.kept.where(enabled: true).where.not(key: AiConstants::ProfileKey::CHAT).order(:key).map do |profile|
+          {
+            key: profile.key,
+            name: profile.name.presence || profile.key.titleize,
+            command: command_for(profile.key),
+            description: preset_description_for(profile)
+          }
+        end
+      end
+
+      def command_for(key)
+        "/#{key.to_s.strip.downcase.tr('_', '-')}"
+      end
+
+      def resolve_slash_command(raw_text)
+        text = raw_text.to_s
+        return { profile_key: nil, content: text, slash_command: nil } unless text.lstrip.start_with?("/")
+
+        match = text.lstrip.match(%r{\A/([a-z0-9_-]+)(?:\s+([\s\S]*))?\z}i)
+        return { profile_key: nil, content: text, slash_command: nil } unless match
+
+        cmd = match[1].to_s.downcase
+        rest = match[2].to_s.strip
+        ensure_defaults!
+        normalized_key = cmd.tr("-", "_")
+        profile = Ai::Profile.kept.where(enabled: true).find_by("LOWER(key) = ?", normalized_key)
+        return { profile_key: nil, content: text, slash_command: nil } unless profile
+
+        {
+          profile_key: profile.key,
+          content: rest.presence || profile.name.presence || cmd,
+          slash_command: cmd
+        }
       end
 
       def create_defaults!
@@ -294,6 +347,11 @@ module Ai
       end
 
       private
+
+      def preset_description_for(profile)
+        first_line = profile.system_prompt.to_s.lines.map(&:strip).find(&:present?)
+        first_line.present? ? first_line.truncate(120, omission: "...") : profile.name
+      end
 
       def provider_configured?(provider_key)
         key = AiConstants::Provider.config_for(provider_key)&.dig(:api_key).to_s.strip

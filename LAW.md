@@ -270,7 +270,7 @@ Service Layer (app/services/)
 3. **Partial Admin (`*_admin` Suffix Naming Law)**:
    - Designed for scoped administrative access (e.g. `feedback_admin`, `payment_admin`, `ai_admin`, `content_admin`). Role name MUST contain `admin`.
    - **Admin Endpoints (`/v1/admin/*`)**: Can ONLY be accessed if the user holds an admin role containing `admin` in its name that explicitly grants the corresponding CRUD permission. Non-admin role permissions NEVER grant access to `/v1/admin/*`.
-   - **Single-Request IAM Introspection**: `GET /v1/users/current/iam` returns explicit `is_admin`, `is_super_admin`, `roles`, `admin_roles`, `non_admin_roles`, `permissions`, `admin_permissions`, and `non_admin_permissions`.
+   - **Single-Request IAM Introspection**: `GET /v1/users/me/iam` returns explicit `is_admin`, `is_super_admin`, `roles`, `admin_roles`, `non_admin_roles`, `permissions`, `admin_permissions`, and `non_admin_permissions`.
 
 ### C5. Provider Isolation & Generic Service Client Gateways
 

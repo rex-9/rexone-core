@@ -103,11 +103,11 @@ class V1::Admin::Payment::ProductsController < V1::ApplicationController
   private
 
   def set_active_product
-    @product = ::Payment::Product.find(id_params[:id])
+    @product = ::Payment::Product.find(params[:id])
   end
 
   def set_product_including_discarded
-    @product = ::Payment::Product.with_discarded.find(id_params[:id])
+    @product = ::Payment::Product.with_discarded.find(params[:id])
   end
 
   def filter_params
@@ -122,10 +122,6 @@ class V1::Admin::Payment::ProductsController < V1::ApplicationController
       "payment_products.name ILIKE :search OR payment_products.code ILIKE :search OR payment_products.description ILIKE :search",
       search: pattern
     )
-  end
-
-  def id_params
-    params.permit(:id)
   end
 
   def product_params

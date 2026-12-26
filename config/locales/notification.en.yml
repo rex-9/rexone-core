@@ -61,3 +61,11 @@ en:
       title: "AI Model Deprecated & Auto-Switched"
       migrated_body: "%{provider} model '%{deprecated_model}' was deprecated upstream while running '%{profile}'. Switched affected profiles automatically to '%{replacement_model}'."
       no_fallback_body: "%{provider} model '%{deprecated_model}' was deprecated upstream while running '%{profile}', and no fallback model is available."
+    ai_chat_reply:
+      title: "New AI reply"
+      in_context_title: "New AI reply in %{context}"
+      fallback_body: "Open the chat room to read the response."
+    ai_chat_failed:
+      title: "AI reply failed"
+      in_context_title: "AI reply failed in %{context}"
+      body: "Something went wrong while generating a reply. Open the chat room to retry."

@@ -58,7 +58,7 @@ module NotificationService
 
         notification
       rescue StandardError => exception
-        Rails.error.report(exception)
+        ErrorReporterService.report(exception)
         Rails.logger.error("#{LOG_PREFIX} transition failed: #{exception.class}: #{exception.message}")
         nil
       end

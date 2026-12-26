@@ -60,7 +60,7 @@ class Asset < ApplicationRecord
     )
     Rails.logger.info("#{LOG_PREFIX} Deleted from storage: #{storage_key}")
   rescue StandardError => e
-    Rails.error.report(e)
+    ErrorReporterService.report(e)
     Rails.logger.error("#{LOG_PREFIX} Failed to delete from storage: #{e.message}")
   end
 
@@ -83,6 +83,62 @@ class Asset < ApplicationRecord
 
   def uploaded_file?
     storage_key.present?
+  end
+
+  def self.clean_title(raw, type: nil, format: nil, storage_key: nil)
+    raw_str = raw.to_s.strip
+    return fallback_title(format: format, type: type) if File.basename(raw_str).match?(/\Aimage_picker_/i)
+
+    uuid_pattern = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i
+    looks_like_storage_key = raw_str.include?("/") ||
+      (storage_key.present? && raw_str == storage_key.to_s) ||
+      raw_str.match?(uuid_pattern) ||
+      raw_str.match?(/\A(prod|uat|dev|user|admin)\b/i)
+
+    if raw_str.present? && !looks_like_storage_key
+      base = File.basename(raw_str).sub(/\.[A-Za-z0-9]{1,8}\z/, "")
+      unless base.match?(/\A(general|attachment|audio|video|image|document|avatar|thumbnail|subtitle)_.*_\d{6,}\z/i)
+        return raw_str
+      end
+    end
+
+    base = File.basename(raw_str).sub(/\.[A-Za-z0-9]{1,8}\z/, "")
+    type_prefixes = (AssetConstants::AssetType::ALL + [ type.to_s, "document" ]).compact.uniq.reject(&:blank?)
+    type_prefixes.each do |prefix|
+      base = base.sub(/\A#{Regexp.escape(prefix)}_/i, "")
+    end
+    base = base.gsub(uuid_pattern, "").sub(/_\d{6,}\z/, "")
+    human = base.tr("_-", " ").squish
+
+    if human.present?
+      human.split.map { |word| word.match?(/\A[A-Z0-9]{2,}\z/) ? word : word.capitalize }.join(" ")
+    else
+      fallback_title(format: format, type: type)
+    end
+  end
+
+  def self.fallback_title(format: nil, type: nil)
+    case format.to_s.downcase
+    when AssetConstants::AssetFormat::AUDIO then "Audio Recording"
+    when AssetConstants::AssetFormat::DOC then "Document"
+    when AssetConstants::AssetFormat::VIDEO then "Video"
+    when AssetConstants::AssetFormat::IMAGE then "Image"
+    when AssetConstants::AssetFormat::ZIP then "Archive"
+    else
+      type_label = type.to_s.tr("_-", " ").squish
+      type_label.present? ? type_label.titleize : "Attachment"
+    end
+  end
+
+  def content_disposition(disposition = "inline")
+    filename = name.to_s.strip.presence || title.to_s.strip.presence
+    if filename.present? && extension.present? && !filename.downcase.end_with?(".#{extension.downcase}")
+      filename = "#{filename}.#{extension}"
+    end
+    return disposition if filename.blank?
+
+    sanitized = filename.gsub(/["\\\r\n]/, "_")
+    "#{disposition}; filename=\"#{sanitized}\""
   end
 
   def metadata
@@ -128,7 +184,7 @@ class Asset < ApplicationRecord
       mime = Rack::Mime.mime_type(".#{extension}", nil)
       opts[:response_content_type] = mime if mime
     end
-    opts[:response_content_disposition] ||= "inline"
+    opts[:response_content_disposition] ||= content_disposition("inline")
 
     StorageService::Client.url(storage_key, opts)
   end

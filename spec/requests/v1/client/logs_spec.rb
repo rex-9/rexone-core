@@ -29,6 +29,25 @@ RSpec.describe "V1 Client Logs API", type: :request do
       expect(response_data).to include("id")
     end
 
+    it "accepts client logs even when the platform session is expired" do
+      allow(CacheService).to receive(:read).and_return(nil)
+
+      expect do
+        post "/v1/client/logs",
+             params: {
+               log: {
+                 message: "WebSocket unauthorized disconnect",
+                 severity: "warning",
+                 platform: "android",
+                 environment: "production"
+               }
+             },
+             headers: headers
+      end.to change(Client::Log, :count).by(1)
+
+      expect(response).to have_http_status(:created)
+    end
+
     it "links version_id when app_version matches a kept version" do
       version = create(:version, number: "1.4.0")
 
@@ -51,6 +70,49 @@ RSpec.describe "V1 Client Logs API", type: :request do
 
       expect(response_data.dig("attributes", "version_id")).to eq(version.id)
       expect(response_data.dig("attributes", "app_version")).to eq("1.4.0")
+    end
+
+    it "preserves semver+build in app_version while linking version_id by semver and refreshes on repeat occurrences" do
+      version = create(:version, number: "1.4.0")
+
+      post "/v1/client/logs",
+           params: {
+             log: {
+               message: "Build tracked crash",
+               severity: "error",
+               platform: "android",
+               environment: "production",
+               app_version: "1.4.0+45",
+               stack_trace: [ "line 100" ]
+             }
+           }
+
+      expect(response).to have_http_status(:created)
+      log_id = response_data["id"]
+
+      get "/v1/client/logs/#{log_id}", headers: headers
+      expect(response_data.dig("attributes", "version_id")).to eq(version.id)
+      expect(response_data.dig("attributes", "app_version")).to eq("1.4.0+45")
+      expect(response_data.dig("attributes", "stack_trace")).to eq([ "line 100" ])
+
+      post "/v1/client/logs",
+           params: {
+             log: {
+               message: "Build tracked crash",
+               severity: "error",
+               platform: "android",
+               environment: "production",
+               app_version: "1.4.0+46",
+               stack_trace: [ "line 105" ]
+             }
+           }
+
+      expect(response).to have_http_status(:ok)
+      expect(response_data["occurrence_count"]).to eq(2)
+
+      get "/v1/client/logs/#{log_id}", headers: headers
+      expect(response_data.dig("attributes", "app_version")).to eq("1.4.0+46")
+      expect(response_data.dig("attributes", "stack_trace")).to eq([ "line 105" ])
     end
 
     it "leaves version_id null when app_version is unknown" do

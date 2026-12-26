@@ -419,3 +419,38 @@ end
 
 # To enable/disable features later:
 #    Edit config/initializers/rails_error_dashboard.rb
+
+# Bridges handled :warning reports emitted by SolidCable / SolidQueue /
+# ActionCable / ActiveJob into RED (which otherwise skips handled warnings).
+module SolidStackErrorBridge
+  INFRA_SOURCES = /\A(?:solid_cable|solid_queue|action_cable|active_job)\b/i
+  INFRA_BACKTRACE = %r{(?:solid_cable|solid_queue|action_cable)}i
+
+  class Subscriber
+    def report(error, handled:, severity:, context:, source: nil)
+      return unless handled && severity == :warning
+      return if Thread.current[:solid_stack_error_forwarding]
+      return if Thread.current[:rails_error_dashboard_logging]
+      return unless defined?(RailsErrorDashboard::Commands::LogError)
+      return unless infra_error?(error, source)
+
+      Thread.current[:solid_stack_error_forwarding] = true
+      error_context = RailsErrorDashboard::ValueObjects::ErrorContext.new(context || {}, source)
+      RailsErrorDashboard::Commands::LogError.call(error, error_context.to_h.merge(source: source || "solid_stack"))
+    rescue StandardError => bridge_error
+      Rails.logger.error("[SolidStackErrorBridge] Failed to forward error: #{bridge_error.class}: #{bridge_error.message}")
+    ensure
+      Thread.current[:solid_stack_error_forwarding] = false
+    end
+
+    private
+
+    def infra_error?(error, source)
+      return true if source.to_s.match?(INFRA_SOURCES)
+
+      Array(error&.backtrace).first(5).any? { |line| line.to_s.match?(INFRA_BACKTRACE) }
+    end
+  end
+end
+
+Rails.error.subscribe(SolidStackErrorBridge::Subscriber.new)

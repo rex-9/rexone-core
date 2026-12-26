@@ -34,7 +34,7 @@ class CreateAiProfilesAndRuns < ActiveRecord::Migration[8.1]
     add_reference :chat_messages, :ai_profile, type: :uuid, foreign_key: { to_table: :ai_profiles }
 
     create_table :ai_runs, id: :uuid, default: -> { "gen_random_uuid()" } do |t|
-      t.references :ai_profile, null: false, type: :uuid, foreign_key: { to_table: :ai_profiles }
+      t.references :ai_profile, null: true, type: :uuid, foreign_key: { to_table: :ai_profiles }
       t.references :user, null: false, type: :uuid, foreign_key: true
       t.references :chat_message, type: :uuid, foreign_key: { to_table: :chat_messages }
       t.string :feature, null: false

@@ -15,11 +15,12 @@ class V1::SpeechController < V1::ApplicationController
     stt = stt_params
     audio = stt[:audio]
     audio_url = stt[:audio_url]
+    language = stt[:language].presence
 
     if audio.present?
-      result = SpeechService::Client.speech_to_text_from_file(audio: audio)
+      result = SpeechService::Client.speech_to_text_from_file(audio: audio, language: language)
     elsif audio_url.present?
-      result = SpeechService::Client.speech_to_text_from_url(audio_url: audio_url)
+      result = SpeechService::Client.speech_to_text_from_url(audio_url: audio_url, language: language)
     else
       render_json_response(
         status_code: 422,
@@ -29,7 +30,22 @@ class V1::SpeechController < V1::ApplicationController
       return
     end
 
+    route = SpeechService::Client.batch_transcribe_route
+    Ai::RunService.record_direct_run!(
+      user: current_user,
+      feature: AiConstants::RunFeature::TRANSCRIBE,
+      provider: route[:provider],
+      model: result[:model].presence || route[:model],
+      status: result[:error].present? ? AiConstants::RunStatus::FAILED : AiConstants::RunStatus::COMPLETED,
+      output_chars: result[:text].to_s.length,
+      usage: result[:usage],
+      audio_seconds: result[:duration_seconds],
+      error: result[:error],
+      metadata: { endpoint: "speech_stt", language: language }.compact
+    )
+
     if result[:error]
+      ErrorReporterService.report(StandardError.new("STT failed: #{result[:error]}"))
       render_json_response(
         status_code: 500,
         message: speech_message(MessageService::Speech::SERVICE_ERROR),
@@ -70,7 +86,7 @@ class V1::SpeechController < V1::ApplicationController
       }
     )
   rescue SolidQueue::Job::EnqueueError, ActiveJob::EnqueueError => error
-    Rails.error.report(error)
+    ErrorReporterService.report(error)
     render_json_response(
       status_code: 503,
       message: speech_message(MessageService::Speech::QUEUE_FAILED),
@@ -96,6 +112,7 @@ class V1::SpeechController < V1::ApplicationController
     )
 
     if result[:error]
+      ErrorReporterService.report(StandardError.new("TTS failed: #{result[:error]}"))
       render_json_response(
         status_code: 500,
         message: speech_message(MessageService::Speech::SERVICE_ERROR),
@@ -121,7 +138,7 @@ class V1::SpeechController < V1::ApplicationController
   end
 
   def stt_params
-    params.permit(:audio, :audio_url)
+    params.permit(:audio, :audio_url, :language)
   end
 
   def speech_message(key, **options)

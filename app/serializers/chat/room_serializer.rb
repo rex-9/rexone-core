@@ -8,15 +8,27 @@ class Chat::RoomSerializer < ApplicationSerializer
   end
 
   attribute :message_count do |room|
-    room.messages.count
+    if room.respond_to?(:preloaded_message_count)
+      room.preloaded_message_count
+    else
+      room.messages.kept.count
+    end
   end
 
   attribute :last_message do |room|
-    room.last_message&.content
+    if room.respond_to?(:preloaded_last_message_content)
+      room.preloaded_last_message_content
+    else
+      room.last_message&.content
+    end
   end
 
   attribute :processing do |room|
-    room.processing?
+    if room.respond_to?(:preloaded_processing)
+      room.preloaded_processing
+    else
+      room.processing?
+    end
   end
 
   belongs_to :user, serializer: UserSerializer

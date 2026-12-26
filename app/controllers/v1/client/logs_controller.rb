@@ -1,6 +1,7 @@
 # app/controllers/v1/client/logs_controller.rb
 class V1::Client::LogsController < V1::ApplicationController
   skip_before_action :authenticate_user!, only: [ :create ]
+  skip_before_action :enforce_active_platform_session!, only: [ :create ]
   before_action :set_log_client, only: [ :show, :update_resolve, :update_unresolve, :discard ]
   before_action :set_log_client_including_discarded, only: [ :undiscard, :destroy ]
 
@@ -11,8 +12,17 @@ class V1::Client::LogsController < V1::ApplicationController
     if log_client.persisted?
       was_resolved = log_client.resolved?
       log_client.unresolve! if was_resolved
-      log_client.increment!(:occurrence_count)
-      log_client.touch(:last_occurred_at)
+      raw_version = log_client_params[:app_version].to_s.strip.presence
+      if raw_version
+        matched_version = Client::Version.lookup_by_number(raw_version)
+        log_client.version_id = matched_version.id if matched_version
+        log_client.metadata.app_version = raw_version
+      end
+      incoming_stack = Array(log_client_params[:stack_trace]).presence
+      log_client.stack_trace = incoming_stack if incoming_stack
+      log_client.occurrence_count = log_client.occurrence_count.to_i + 1
+      log_client.last_occurred_at = Time.current
+      log_client.save!
       NotificationService::Center.client_error_alert(log_client) if was_resolved
 
       render_json_response(
@@ -144,11 +154,11 @@ class V1::Client::LogsController < V1::ApplicationController
   end
 
   def set_log_client
-    @log_client = Client::Log.find(params.permit(:id)[:id])
+    @log_client = Client::Log.find(params[:id])
   end
 
   def set_log_client_including_discarded
-    @log_client = Client::Log.with_discarded.find(params.permit(:id)[:id])
+    @log_client = Client::Log.with_discarded.find(params[:id])
   end
 
   def log_client_params
@@ -212,7 +222,7 @@ end
 #       "action": "loadUserProfile",
 #       "user_id": "usr_123",
 #       "attempt": 3,
-#       "endpoint": "/api/v1/users/current"
+#       "endpoint": "/api/v1/users/me"
 #     },
 #     "stack_trace": [
 #       "Error: Network request failed",

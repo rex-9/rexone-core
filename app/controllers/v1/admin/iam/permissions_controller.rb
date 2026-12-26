@@ -128,11 +128,11 @@ class V1::Admin::Iam::PermissionsController < V1::ApplicationController
   end
 
   def set_active_permission
-    @permission = ::Iam::Permission.find(params.permit(:id)[:id])
+    @permission = ::Iam::Permission.find(params[:id])
   end
 
   def set_permission_including_discarded
-    @permission = ::Iam::Permission.with_discarded.find(params.permit(:id)[:id])
+    @permission = ::Iam::Permission.with_discarded.find(params[:id])
   end
 
   def permission_params

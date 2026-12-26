@@ -29,7 +29,7 @@ class V1::Admin::Payment::UserCouponsController < V1::ApplicationController
 
   # GET /v1/admin/payment/user_coupons/:id
   def show
-    user_coupon = ::Payment::UserCoupon.includes(:coupon, :user, :product).find(params.permit(:id)[:id])
+    user_coupon = ::Payment::UserCoupon.includes(:coupon, :user, :product).find(params[:id])
 
     render_json_response(
       status_code: 200,

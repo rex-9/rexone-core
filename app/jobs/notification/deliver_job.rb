@@ -7,7 +7,15 @@ class Notification::DeliverJob < ApplicationJob
            EmailService::Error,
            wait: :polynomially_longer,
            attempts: 5 do |job, error|
-    operation = job.arguments.first&.with_indifferent_access&.dig(:operation)
+    job_args = job.arguments.first&.with_indifferent_access || {}
+    operation = job_args[:operation]
+    ErrorReporterService.report(
+      error,
+      context: {
+        channel: job_args[:channel],
+        operation_id: operation&.dig(:operation_id)
+      }
+    )
     NotificationService::OperationTracker.transition(
       operation: operation,
       status: NotificationConstants::OperationStatus::FAILED,

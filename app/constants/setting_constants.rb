@@ -75,9 +75,16 @@ module SettingConstants
     AI_ANTHROPIC_MODEL     = "ai.anthropic_model".freeze
 
     # Speech
-    SPEECH_SERVICE_BASE_URL  = "speech.service_base_url".freeze
-    SPEECH_TTS_ENDPOINT_PATH = "speech.tts_endpoint_path".freeze
-    SPEECH_STT_ENDPOINT_PATH = "speech.stt_endpoint_path".freeze
+    SPEECH_SERVICE_BASE_URL                = "speech.service_base_url".freeze
+    SPEECH_TTS_ENDPOINT_PATH               = "speech.tts_endpoint_path".freeze
+    SPEECH_STT_ENDPOINT_PATH               = "speech.stt_endpoint_path".freeze
+    SPEECH_STT_PROVIDER                    = "speech.stt_provider".freeze
+    SPEECH_GEMINI_STT_MODEL                = "speech.gemini_stt_model".freeze
+    SPEECH_GEMINI_LIVE_MODEL               = "speech.gemini_live_model".freeze
+    SPEECH_GEMINI_LIVE_FALLBACK_MODEL      = "speech.gemini_live_fallback_model".freeze
+    SPEECH_GEMINI_FALLBACK_MODEL           = "speech.gemini_fallback_model".freeze
+    SPEECH_LIVE_IDLE_TIMEOUT_SECONDS       = "speech.live_idle_timeout_seconds".freeze
+    SPEECH_LIVE_MAX_SESSION_SECONDS        = "speech.live_max_session_seconds".freeze
     SPEECH_AZURE_REGION                    = "speech.azure_region".freeze
     SPEECH_AZURE_LANGUAGE                  = "speech.azure_language".freeze
     SPEECH_AZURE_VOICE                     = "speech.azure_voice".freeze
@@ -401,6 +408,73 @@ module SettingConstants
       value_type: ValueType::STRING,
       default_value: "/speech-to-text",
       required: true
+    },
+    {
+      key: Keys::SPEECH_STT_PROVIDER,
+      category: Category::SPEECH,
+      label: "Speech STT Provider",
+      description: "Active speech-to-text provider for live and batch transcription.",
+      value_type: ValueType::STRING,
+      default_value: "gemini",
+      allowed_values: %w[gemini azure]
+    },
+    {
+      key: Keys::SPEECH_GEMINI_STT_MODEL,
+      category: Category::SPEECH,
+      label: "Gemini Batch STT Model",
+      description: "Primary Gemini model used for batch audio transcription.",
+      value_type: ValueType::STRING,
+      default_value: "gemini-3.8-flash",
+      required: true
+    },
+    {
+      key: Keys::SPEECH_GEMINI_LIVE_MODEL,
+      category: Category::SPEECH,
+      label: "Gemini Live STT Model",
+      description: "Primary Gemini Live model used for streaming transcription.",
+      value_type: ValueType::STRING,
+      default_value: "gemini-transcribe-live-1",
+      required: true
+    },
+    {
+      key: Keys::SPEECH_GEMINI_LIVE_FALLBACK_MODEL,
+      category: Category::SPEECH,
+      label: "Gemini Live STT Fallback Model",
+      description: "Fallback Gemini Live model used when the primary live model disconnects.",
+      value_type: ValueType::STRING,
+      default_value: "gemini-3.5-transcribe-live",
+      required: true
+    },
+    {
+      key: Keys::SPEECH_GEMINI_FALLBACK_MODEL,
+      category: Category::SPEECH,
+      label: "Gemini Batch STT Fallback Model",
+      description: "Fallback Gemini model used when the primary batch STT model fails.",
+      value_type: ValueType::STRING,
+      default_value: "gemini-3.6-flash",
+      required: true
+    },
+    {
+      key: Keys::SPEECH_LIVE_IDLE_TIMEOUT_SECONDS,
+      category: Category::SPEECH,
+      label: "Live STT Idle Timeout (seconds)",
+      description: "Close idle live STT sessions after this many seconds without audio.",
+      value_type: ValueType::INTEGER,
+      default_value: "30",
+      required: true,
+      min: 5,
+      max: 600
+    },
+    {
+      key: Keys::SPEECH_LIVE_MAX_SESSION_SECONDS,
+      category: Category::SPEECH,
+      label: "Live STT Max Session Duration (seconds)",
+      description: "Rotate upstream live STT sockets proactively after this duration.",
+      value_type: ValueType::INTEGER,
+      default_value: "480",
+      required: true,
+      min: 60,
+      max: 3600
     },
     {
       key: Keys::SPEECH_AZURE_REGION,
@@ -775,6 +849,21 @@ module SettingConstants
       env_keys: %w[GOOGLE_PLAY_PACKAGE_NAME GOOGLE_PLAY_SERVICE_ACCOUNT_JSON],
       setting_keys: [ Keys::PAYMENT_IAP_ANDROID_ENABLED ],
       active_when: { key: Keys::PAYMENT_IAP_ANDROID_ENABLED, value: "true" }
+    },
+    {
+      key: "speech.gemini",
+      category: Category::SPEECH,
+      label: "Gemini Speech",
+      env_keys: %w[GEMINI_API_KEY],
+      setting_keys: [
+        Keys::SPEECH_STT_PROVIDER,
+        Keys::SPEECH_GEMINI_STT_MODEL,
+        Keys::SPEECH_GEMINI_LIVE_MODEL,
+        Keys::SPEECH_GEMINI_LIVE_FALLBACK_MODEL,
+        Keys::SPEECH_GEMINI_FALLBACK_MODEL,
+        Keys::SPEECH_GEMINI_LIVE_AUDIO_USD_PER_MINUTE
+      ],
+      active_when: { key: Keys::SPEECH_STT_PROVIDER, value: "gemini" }
     },
     {
       key: "speech.azure",

@@ -6,7 +6,7 @@ class Payment::Subscription < ApplicationRecord
 
   # ===== ASSOCIATIONS =====
   belongs_to :user
-  belongs_to :product, class_name: "Payment::Product", inverse_of: :subscriptions
+  belongs_to :product, -> { with_discarded }, class_name: "Payment::Product", inverse_of: :subscriptions
   has_one :user_coupon, -> { where(payment_type: :subscription) },
           class_name: "Payment::UserCoupon",
           foreign_key: :payment_id,

@@ -9,6 +9,10 @@ module Ai
   # Synchronizes tracked model pricing from the configured LiteLLM registry URL
   # and produces a transparent report of every change and active profile audit.
   class PriceSyncService
+    IGNORED_MODES = %w[decisions image_generation embedding rerank moderation responses completion].freeze
+    SPEECH_MODES = %w[audio_transcription realtime audio_speech].freeze
+    SPEECH_MODEL_PATTERN = /(?:^|[-_.])(?:transcribe|live|tts|stt|whisper|speech|audio|realtime)(?:$|[-_.])/i
+
     class << self
       def sync!
         sync_with_report![:synced_count]
@@ -142,6 +146,18 @@ module Ai
           end
 
           clean_model = model_key.sub(%r{^[^/]+/}, "")
+          mode = info["mode"].to_s.downcase
+          if IGNORED_MODES.include?(mode)
+            skipped += 1
+            next
+          end
+
+          is_speech_model = SPEECH_MODES.include?(mode) || clean_model.match?(SPEECH_MODEL_PATTERN)
+          unless is_speech_model || AiConstants::Provider.chat_model?(clean_model)
+            skipped += 1
+            next
+          end
+
           if Ai::ModelDeprecationService.deprecated?(provider, clean_model)
             skipped += 1
             next

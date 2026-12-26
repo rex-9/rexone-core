@@ -19,7 +19,7 @@ class CreateAiPrices < ActiveRecord::Migration[8.1]
       t.timestamps
     end
 
-    add_index :ai_prices, [ :provider, :model ], unique: true, where: "discarded_at IS NULL", name: "index_ai_prices_on_provider_and_model"
+    add_index :ai_prices, [ :provider, :model ], unique: true, name: "index_ai_prices_on_provider_and_model"
     add_index :ai_prices, :discarded_at
     add_foreign_key :ai_prices, :users, column: :created_by_id
     add_foreign_key :ai_prices, :users, column: :updated_by_id

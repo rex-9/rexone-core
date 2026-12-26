@@ -46,7 +46,8 @@ RSpec.describe Payment::Product, type: :model do
     expect(described_class.for_provider("stripe")).to contain_exactly(stripe_only, hybrid)
     expect(described_class.for_provider("google_play")).to contain_exactly(play_only, hybrid)
     expect(described_class.for_provider("app_store")).to contain_exactly(apple_only, hybrid)
-    expect(described_class.for_provider("in_app")).to contain_exactly(play_only, apple_only, hybrid)
+    expect(described_class.for_in_app).to contain_exactly(play_only, apple_only, hybrid)
+    expect(described_class.for_provider("google_play,app_store")).to contain_exactly(play_only, apple_only, hybrid)
     expect(described_class.for_provider("stripe,app_store")).to contain_exactly(stripe_only, apple_only, hybrid)
     expect(described_class.for_provider("unknown_provider")).to be_empty
   end

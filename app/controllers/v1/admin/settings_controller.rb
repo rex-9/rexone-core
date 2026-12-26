@@ -89,7 +89,7 @@ class V1::Admin::SettingsController < V1::ApplicationController
   private
 
   def set_setting
-    @setting = Setting.find(params.permit(:id)[:id])
+    @setting = Setting.find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render_json_response(
       status_code: 404,

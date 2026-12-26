@@ -131,11 +131,11 @@ class V1::Admin::UsersController < V1::ApplicationController
   end
 
   def set_active_user
-    @user = User.find(params.permit(:id)[:id])
+    @user = User.find(params[:id])
   end
 
   def set_user_including_discarded
-    @user = User.with_discarded.find(params.permit(:id)[:id])
+    @user = User.with_discarded.find(params[:id])
   end
 
   def search_users(scope, search_term: nil)

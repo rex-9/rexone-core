@@ -66,6 +66,7 @@ class Webhooks::StripeController < ActionController::API
     Rails.logger.warn(
       "#{STRIPE_LOG_PREFIX} Invalid webhook signature: #{error.message}"
     )
+    ErrorReporterService.report(error)
     render json: {
       received: false,
       error: payment_message(MessageService::Payment::INVALID_STRIPE_SIGNATURE)
@@ -75,13 +76,14 @@ class Webhooks::StripeController < ActionController::API
     Rails.logger.warn(
       "#{STRIPE_LOG_PREFIX} Invalid webhook payload: #{error.message}"
     )
+    ErrorReporterService.report(error)
     render json: {
       received: false,
       error: payment_message(MessageService::Payment::INVALID_JSON_PAYLOAD)
     }, status: :bad_request
 
   rescue SolidQueue::Job::EnqueueError => error
-    Rails.error.report(error)
+    ErrorReporterService.report(error)
     Rails.logger.error(
       "#{STRIPE_LOG_PREFIX} Failed to enqueue webhook: #{error.message}"
     )
@@ -92,7 +94,7 @@ class Webhooks::StripeController < ActionController::API
     }, status: :service_unavailable
 
   rescue ActiveRecord::ActiveRecordError => error
-    Rails.error.report(error)
+    ErrorReporterService.report(error)
     Rails.logger.error(
       "#{STRIPE_LOG_PREFIX} Failed to persist webhook: #{error.message}"
     )
@@ -102,7 +104,7 @@ class Webhooks::StripeController < ActionController::API
     }, status: :internal_server_error
 
   rescue StandardError => error
-    Rails.error.report(error)
+    ErrorReporterService.report(error)
     Rails.logger.error(
       "#{STRIPE_LOG_PREFIX} Unexpected webhook error: " \
       "#{error.class}: #{error.message}"

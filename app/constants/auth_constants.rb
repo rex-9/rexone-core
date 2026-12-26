@@ -18,6 +18,7 @@ module AuthConstants
     FORWARDED_PROTO  = "X-Forwarded-Proto".freeze
     STRIPE_SIGNATURE = "Stripe-Signature".freeze
     CONTENT_TYPE     = "Content-Type".freeze
+    ACCEPT           = "Accept".freeze
     HOST             = "Host".freeze
   end
 

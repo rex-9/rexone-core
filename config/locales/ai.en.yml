@@ -54,4 +54,6 @@ en:
     message_fetched: "Chat message"
     message_updated: "Chat message updated"
     message_deleted: "Chat message deleted"
+    response_cancelled: "AI response stopped"
+    presets_fetched: "AI presets"
     not_found: "Record not found"

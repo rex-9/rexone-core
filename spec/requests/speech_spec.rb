@@ -153,7 +153,7 @@ RSpec.describe "Speech synthesis", type: :request do
 
     it "returns transcribed text for an uploaded audio file" do
       expect(SpeechService::Client).to receive(:speech_to_text_from_file)
-        .with(audio: kind_of(ActionDispatch::Http::UploadedFile))
+        .with(audio: kind_of(ActionDispatch::Http::UploadedFile), language: nil)
         .and_return(text: "hello")
       expect(SpeechService::Client).not_to receive(:speech_to_text_from_url)
 
@@ -163,9 +163,20 @@ RSpec.describe "Speech synthesis", type: :request do
       expect(response_data).to eq("text" => "hello")
     end
 
+    it "forwards explicit language parameter for STT" do
+      expect(SpeechService::Client).to receive(:speech_to_text_from_file)
+        .with(audio: kind_of(ActionDispatch::Http::UploadedFile), language: "my-MM")
+        .and_return(text: "မင်္ဂလာပါ")
+
+      post "/v1/speech/stt", params: { audio: audio, language: "my-MM" }, headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(response_data).to eq("text" => "မင်္ဂလာပါ")
+    end
+
     it "returns transcribed text for a valid audio_url" do
       expect(SpeechService::Client).to receive(:speech_to_text_from_url)
-        .with(audio_url: "https://cdn.example.com/audio.wav")
+        .with(audio_url: "https://cdn.example.com/audio.wav", language: nil)
         .and_return(text: "hello")
       expect(SpeechService::Client).not_to receive(:speech_to_text_from_file)
 
@@ -180,7 +191,7 @@ RSpec.describe "Speech synthesis", type: :request do
 
     it "prefers an uploaded file when audio_url is also sent" do
       expect(SpeechService::Client).to receive(:speech_to_text_from_file)
-        .with(audio: kind_of(ActionDispatch::Http::UploadedFile))
+        .with(audio: kind_of(ActionDispatch::Http::UploadedFile), language: nil)
         .and_return(text: "from file")
       expect(SpeechService::Client).not_to receive(:speech_to_text_from_url)
 

@@ -7,8 +7,42 @@ module Chat
     RoomBusyError = Class.new(Error)
 
     class << self
-      def list(user)
-        user.rooms.kept.recent.includes(:messages)
+      def list(user, search: nil)
+        scope = user.rooms.kept
+        if search.present?
+          pattern = "%#{::ActiveRecord::Base.sanitize_sql_like(search.to_s.strip)}%"
+          scope = scope.where("chat_rooms.title ILIKE ?", pattern)
+        end
+        scope.recent
+      end
+
+      def preload_summary_stats(rooms)
+        records = Array(rooms)
+        return records if records.empty?
+
+        room_ids = records.map(&:id)
+        counts = ::Chat::Message.kept.where(room_id: room_ids).group(:room_id).count
+
+        latest_rows = ::Chat::Message.kept
+                                     .where(room_id: room_ids)
+                                     .select("DISTINCT ON (chat_messages.room_id) chat_messages.room_id, chat_messages.content")
+                                     .order("chat_messages.room_id, chat_messages.created_at DESC")
+        last_by_room = latest_rows.each_with_object({}) { |row, acc| acc[row.room_id] = row.content }
+
+        active_ids = ::Chat::Message.kept
+                                    .where(room_id: room_ids)
+                                    .ai_processing_active
+                                    .distinct
+                                    .pluck(:room_id)
+                                    .to_set
+
+        records.each do |room|
+          room.define_singleton_method(:preloaded_message_count) { counts[room.id] || 0 }
+          room.define_singleton_method(:preloaded_last_message_content) { last_by_room[room.id] }
+          room.define_singleton_method(:preloaded_processing) { active_ids.include?(room.id) }
+        end
+
+        records
       end
 
       def admin_list(params = {})

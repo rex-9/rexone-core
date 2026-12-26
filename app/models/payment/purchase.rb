@@ -9,7 +9,7 @@ class Payment::Purchase < ApplicationRecord
 
   # ===== ASSOCIATIONS =====
   belongs_to :user
-  belongs_to :product, class_name: "Payment::Product", optional: true, inverse_of: :purchases
+  belongs_to :product, -> { with_discarded }, class_name: "Payment::Product", optional: true, inverse_of: :purchases
   has_one :user_coupon, -> { where(payment_type: :purchase) },
           class_name: "Payment::UserCoupon",
           foreign_key: :payment_id,

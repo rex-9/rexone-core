@@ -104,6 +104,7 @@ class V1::Admin::AssetsController < V1::ApplicationController
     end
   rescue StorageService::Error => e
     Rails.logger.error("[AssetsController] Failed to rename storage object: #{e.message}")
+    ErrorReporterService.report(e, context: { asset_id: @asset&.id })
     render_json_response(
       status_code: 500,
       message: admin_asset_message(MessageService::Admin::Asset::UPDATE_FAILED),
@@ -528,7 +529,7 @@ class V1::Admin::AssetsController < V1::ApplicationController
 
     StorageService::Client.delete(previous_key, resource_type: resource_type)
   rescue StandardError => error
-    Rails.error.report(error)
+    ErrorReporterService.report(error)
     Rails.logger.error("[AssetsController] Failed to delete replaced storage object #{previous_key}: #{error.message}")
   end
 
@@ -537,7 +538,7 @@ class V1::Admin::AssetsController < V1::ApplicationController
   end
 
   def set_active_asset
-    @asset = Asset.kept.find(params.permit(:id)[:id])
+    @asset = Asset.kept.find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render_json_response(
       status_code: 404,
@@ -546,7 +547,7 @@ class V1::Admin::AssetsController < V1::ApplicationController
   end
 
   def set_asset_including_discarded
-    @asset = Asset.with_discarded.find(params.permit(:id)[:id])
+    @asset = Asset.with_discarded.find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render_json_response(
       status_code: 404,

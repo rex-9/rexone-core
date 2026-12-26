@@ -64,7 +64,7 @@ class AdminAuthService
 
         if user
           controller.instance_variable_set(:@current_user, user) if controller.respond_to?(:instance_variable_set)
-          Current.auditor = user
+          Current.user = user
           true
         else
           false

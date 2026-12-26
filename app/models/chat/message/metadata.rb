@@ -44,6 +44,18 @@ module Chat
       # Unique correlation identifier binding all split chunks together.
       attribute :split_id, :string
 
+      # ISO8601 timestamp recorded when the user cancelled an in-flight AI reply.
+      attribute :cancelled_at, :string
+
+      # Optional slash command invoked for this turn (e.g. "summarize").
+      attribute :slash_command, :string
+
+      # Requested UI/AI locale captured when the turn was queued (e.g. "en", "my").
+      attribute :locale, :string
+
+      # Optional structured context hash attached to the turn.
+      attribute :context
+
       validates :status, inclusion: { in: AiConstants::ChatStatus::ALL }, allow_nil: true
       validates :chunk_index, :total_chunks, numericality: { only_integer: true, greater_than_or_equal_to: 0 }, allow_nil: true
     end

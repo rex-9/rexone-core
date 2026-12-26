@@ -10,7 +10,7 @@ class Client::LogSerializer < ApplicationSerializer
 
   # ===== CUSTOM ATTRIBUTES =====
   attribute :app_version do |log_client|
-    log_client.version&.number
+    log_client.metadata&.app_version.presence || log_client.version&.number
   end
 
   attribute :formatted_metadata, &:formatted_metadata

@@ -9,3 +9,6 @@ en:
       too_many_requests: "Too many requests. Please slow down."
       exceeded: "Rate limit exceeded"
       request_blocked: "Request blocked."
+    request:
+      bad_request: "Bad request"
+      invalid_pagination: "Invalid pagination parameters"

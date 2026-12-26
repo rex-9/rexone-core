@@ -4,6 +4,10 @@
 module Ai
   class RunService
     Error = Class.new(StandardError)
+    MAX_TRANSIENT_FALLBACKS = 6
+    MAX_DEPRECATION_RECOVERIES = 10
+    MAX_FALLBACK_CANDIDATE_SKIPS = 5
+    MODEL_INCOMPATIBLE_HTTP_STATUSES = [ 400, 403, 404, 410 ].freeze
 
     class << self
       def list(params = {})
@@ -15,9 +19,10 @@ module Ai
         scope = scope.where(ai_profile_id: params[:profile_id]) if params[:profile_id].present?
         scope = scope.where(user_id: params[:user_id]) if params[:user_id].present?
         if params[:search].present?
+          pattern = "%#{::ActiveRecord::Base.sanitize_sql_like(params[:search].to_s.strip)}%"
           scope = scope.left_joins(:profile).where(
             "ai_runs.model ILIKE :q OR ai_runs.feature ILIKE :q OR ai_runs.provider ILIKE :q OR ai_profiles.key ILIKE :q",
-            q: "%#{params[:search]}%"
+            q: pattern
           )
         end
         scope
@@ -71,7 +76,122 @@ module Ai
         raise
       end
 
+      def start_transcribe(user:, provider:, model:, metadata: {})
+        return nil if user.nil?
+
+        Ai::Run.create!(
+          user: user,
+          feature: AiConstants::RunFeature::TRANSCRIBE,
+          provider: provider.to_s.downcase,
+          model: model.to_s,
+          status: AiConstants::RunStatus::PROCESSING,
+          metadata: metadata
+        )
+      rescue StandardError => error
+        Rails.logger.warn("[Ai::RunService] start_transcribe failed: #{error.message}")
+        nil
+      end
+
+      def finish_transcribe(run, status:, output_chars: 0, usage: nil, audio_seconds: nil, latency_ms: nil, error: nil, model: nil)
+        return nil if run.nil?
+
+        resolved_model = model.presence || run.model
+        normalized = extract_usage(usage)
+        cost = if normalized[:prompt_tokens].positive? || normalized[:completion_tokens].positive?
+          Ai::CostCalculator.calculate(
+            provider: run.provider,
+            model: resolved_model,
+            prompt_tokens: normalized[:prompt_tokens],
+            completion_tokens: normalized[:completion_tokens],
+            cached_tokens: normalized[:cached_tokens],
+            cache_creation_tokens: normalized[:cache_creation_tokens]
+          )
+        elsif audio_seconds.to_f.positive?
+          Ai::CostCalculator.calculate_transcription(provider: run.provider, model: resolved_model, audio_seconds: audio_seconds.to_f)
+        else
+          0.0
+        end
+
+        run.metadata.cached_tokens = normalized[:cached_tokens] if normalized[:cached_tokens].positive?
+        run.metadata.audio_seconds = audio_seconds.to_f.round(2) if audio_seconds.to_f.positive?
+        run.update!(
+          model: resolved_model,
+          status: status,
+          output_chars: output_chars.to_i,
+          prompt_tokens: normalized[:prompt_tokens],
+          completion_tokens: normalized[:completion_tokens],
+          total_tokens: normalized[:total_tokens],
+          cost: cost,
+          latency_ms: latency_ms,
+          error: error
+        )
+      rescue StandardError => update_error
+        Rails.logger.warn("[Ai::RunService] finish_transcribe failed: #{update_error.message}")
+        nil
+      end
+
+      def record_direct_run!(user:, feature:, provider:, model:, status:, input_chars: 0, output_chars: 0, usage: nil, audio_seconds: nil, latency_ms: nil, error: nil, metadata: {})
+        return nil if user.nil?
+
+        normalized_provider = provider.to_s.downcase
+        normalized_model = model.to_s
+        normalized = extract_usage(usage)
+        cost = if feature == AiConstants::RunFeature::TTS
+          Ai::CostCalculator.calculate_tts(provider: normalized_provider, characters: input_chars)
+        elsif normalized[:prompt_tokens].positive? || normalized[:completion_tokens].positive?
+          Ai::CostCalculator.calculate(
+            provider: normalized_provider,
+            model: normalized_model,
+            prompt_tokens: normalized[:prompt_tokens],
+            completion_tokens: normalized[:completion_tokens],
+            cached_tokens: normalized[:cached_tokens],
+            cache_creation_tokens: normalized[:cache_creation_tokens]
+          )
+        elsif audio_seconds.to_f.positive?
+          Ai::CostCalculator.calculate_transcription(provider: normalized_provider, model: normalized_model, audio_seconds: audio_seconds.to_f)
+        else
+          0.0
+        end
+
+        run_meta = metadata.is_a?(Hash) ? metadata.dup : {}
+        run_meta[:cached_tokens] = normalized[:cached_tokens] if normalized[:cached_tokens].positive?
+        run_meta[:audio_seconds] = audio_seconds.to_f.round(2) if audio_seconds.to_f.positive?
+
+        Ai::Run.create!(
+          user: user,
+          feature: feature,
+          provider: normalized_provider,
+          model: normalized_model,
+          status: status,
+          input_chars: input_chars.to_i,
+          output_chars: output_chars.to_i,
+          prompt_tokens: normalized[:prompt_tokens],
+          completion_tokens: normalized[:completion_tokens],
+          total_tokens: normalized[:total_tokens],
+          cost: cost,
+          latency_ms: latency_ms,
+          error: error,
+          metadata: run_meta
+        )
+      rescue StandardError => record_error
+        Rails.logger.warn("[Ai::RunService] record_direct_run! failed: #{record_error.message}")
+        nil
+      end
+
       private
+
+      def message_text_length(msg)
+        content = msg[:content] || msg[AiConstants::ResponseKeys::CONTENT]
+        return content.to_s.length unless content.is_a?(Array)
+
+        content.sum do |part|
+          if part.is_a?(Hash) && (part[:type] || part["type"]).to_s == "text"
+            (part[:text] || part["text"]).to_s.length
+          else
+            0
+          end
+        end
+      end
 
       def with_system_prompt(profile, messages, prompt_values)
         prompt = Ai::ProfileService.prompt_for(profile, **prompt_values)
@@ -91,7 +211,7 @@ module Ai
           model: profile.model,
           status: AiConstants::RunStatus::PROCESSING,
           input_messages_count: messages.size,
-          input_chars: messages.sum { |msg| msg[:content].to_s.length + msg[AiConstants::ResponseKeys::CONTENT].to_s.length },
+          input_chars: messages.sum { |msg| message_text_length(msg) },
           metadata: metadata
         )
       end
@@ -114,7 +234,7 @@ module Ai
         run.metadata.cached_tokens = normalized[:cached_tokens] if normalized[:cached_tokens].positive?
         if result.is_a?(Hash)
           run.metadata.http_status = result[:http_status] if result[:http_status].present?
-          run.metadata.provider_error = result[:raw_error].to_s.truncate(500) if result[:raw_error].present?
+          run.metadata.provider_error = result[:raw_error].to_s.truncate(1_000) if result[:raw_error].present?
         end
         run.update!(
           status: AiConstants::RunStatus::COMPLETED,
@@ -147,7 +267,7 @@ module Ai
         run.metadata.cached_tokens = normalized[:cached_tokens] if normalized[:cached_tokens].positive?
         if result.is_a?(Hash)
           run.metadata.http_status = result[:http_status] if result[:http_status].present?
-          run.metadata.provider_error = result[:raw_error].to_s.truncate(500) if result[:raw_error].present?
+          run.metadata.provider_error = result[:raw_error].to_s.truncate(1_000) if result[:raw_error].present?
         end
         run.update!(
           status: AiConstants::RunStatus::FAILED,
@@ -162,15 +282,14 @@ module Ai
       end
 
       def invoke_chat_with_recovery(profile:, run:, messages:, temperature:, max_tokens:, timeout_seconds:)
-        max_attempts = (AiConstants::Provider::FALLBACK_MODELS[profile.provider]&.size || 0) + 1
         active_model = profile.model
-        attempts = 0
 
-        if Ai::ModelDeprecationService.deprecated?(profile.provider, active_model)
+        if Ai::ModelDeprecationService.deprecated?(profile.provider, active_model) || !AiConstants::Provider.chat_model?(active_model)
+          reason = Ai::ModelDeprecationService.deprecated?(profile.provider, active_model) ? "is marked deprecated" : "is not a general chat model"
           replacement = Ai::ModelDeprecationService.recover!(
             profile: profile,
             failed_model: active_model,
-            raw_error: "Configured model '#{active_model}' is marked deprecated"
+            raw_error: "Configured model '#{active_model}' #{reason}"
           )
           if replacement.present? && replacement != active_model
             active_model = replacement
@@ -178,8 +297,35 @@ module Ai
           end
         end
 
+        primary_model = active_model
+        tried_models = [ active_model ]
+        transient_queue = nil
+        transient_fallbacks_used = 0
+        deprecation_recoveries = 0
+        fallback_skips = 0
+
+        if Ai::ModelDeprecationService.in_quota_cooldown?(profile.provider, active_model)
+          transient_queue = Ai::ModelDeprecationService.fallback_candidates(
+            provider: profile.provider,
+            current_model: primary_model
+          )
+          healthy_candidate = transient_queue.find do |model|
+            !Ai::ModelDeprecationService.in_quota_cooldown?(profile.provider, model) &&
+              !tried_models.include?(model)
+          end
+          if healthy_candidate.present?
+            transient_queue.delete(healthy_candidate)
+            Rails.logger.warn(
+              "[Ai::RunService] Model #{profile.provider}/#{active_model} is in quota cooldown; " \
+              "skipping directly to #{healthy_candidate}"
+            )
+            tried_models << healthy_candidate
+            active_model = healthy_candidate
+            run.update!(model: active_model)
+          end
+        end
+
         loop do
-          attempts += 1
           result = Ai::Providers::Client.chat(
             provider: profile.provider,
             messages: messages,
@@ -188,18 +334,81 @@ module Ai
             max_tokens: max_tokens,
             timeout_seconds: timeout_seconds
           )
-          return result unless result[:deprecated_model] && attempts < max_attempts
 
-          replacement = Ai::ModelDeprecationService.recover!(
-            profile: profile,
-            failed_model: active_model,
-            raw_error: result[:raw_error]
-          )
-          return result if replacement.blank? || replacement == active_model
+          if result[:quota_exceeded] || result[:http_status] == 429
+            Ai::ModelDeprecationService.mark_quota_cooldown!(
+              provider: profile.provider,
+              model: active_model
+            )
+          end
 
-          active_model = replacement
-          run.update!(model: replacement)
+          run.metadata.tried_models = tried_models.uniq
+          incompatible_fallback = active_model != primary_model &&
+            (result[:deprecated_model] || MODEL_INCOMPATIBLE_HTTP_STATUSES.include?(result[:http_status]))
+
+          if result[:deprecated_model] && active_model == primary_model
+            return result if deprecation_recoveries >= MAX_DEPRECATION_RECOVERIES
+
+            deprecation_recoveries += 1
+            replacement = Ai::ModelDeprecationService.recover!(
+              profile: profile,
+              failed_model: active_model,
+              raw_error: result[:raw_error]
+            )
+            return result if replacement.blank? || tried_models.include?(replacement)
+
+            primary_model = active_model = replacement
+            tried_models << replacement
+            run.metadata.tried_models = tried_models.uniq
+            transient_queue = nil
+            transient_fallbacks_used = 0
+            fallback_skips = 0
+            run.update!(model: replacement)
+          elsif incompatible_fallback && fallback_skips < MAX_FALLBACK_CANDIDATE_SKIPS
+            Ai::ModelDeprecationService.mark_deprecated!(provider: profile.provider, model: active_model) if result[:deprecated_model]
+            fallback_skips += 1
+            next_candidate = shift_untried_fallback(transient_queue, profile.provider, tried_models)
+            return result if next_candidate.blank?
+
+            tried_models << next_candidate
+            run.metadata.tried_models = tried_models.uniq
+            active_model = next_candidate
+            run.update!(model: active_model)
+          elsif result[:transient_error] && transient_fallbacks_used < MAX_TRANSIENT_FALLBACKS
+            transient_queue ||= Ai::ModelDeprecationService.fallback_candidates(
+              provider: profile.provider,
+              current_model: primary_model
+            )
+            fallback_model = shift_untried_fallback(transient_queue, profile.provider, tried_models)
+            return result if fallback_model.blank?
+
+            transient_fallbacks_used += 1
+            tried_models << fallback_model
+            run.metadata.tried_models = tried_models.uniq
+            Rails.logger.warn(
+              "[Ai::RunService] Transient error on #{profile.provider}/#{active_model} " \
+              "(#{result[:http_status] || result[:raw_error]}); retrying with fallback model #{fallback_model} " \
+              "(#{transient_fallbacks_used}/#{MAX_TRANSIENT_FALLBACKS})"
+            )
+            active_model = fallback_model
+            run.update!(model: fallback_model)
+          else
+            return result
+          end
         end
+      end
+
+      def shift_untried_fallback(queue, provider, tried_models)
+        return nil if queue.nil?
+
+        while (candidate = queue.shift)
+          next if tried_models.include?(candidate)
+          next if Ai::ModelDeprecationService.deprecated?(provider, candidate)
+
+          return candidate
+        end
+
+        nil
       end
 
       def extract_usage(usage)

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "uuid-ossp"
@@ -60,7 +60,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["discarded_at"], name: "index_ai_prices_on_discarded_at"
-    t.index ["provider", "model"], name: "index_ai_prices_on_provider_and_model", unique: true, where: "(discarded_at IS NULL)"
+    t.index ["provider", "model"], name: "index_ai_prices_on_provider_and_model", unique: true
   end
 
   create_table "ai_profiles", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -90,7 +90,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
   end
 
   create_table "ai_runs", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "ai_profile_id", null: false
+    t.uuid "ai_profile_id"
     t.uuid "user_id", null: false
     t.uuid "chat_message_id"
     t.string "feature", null: false
@@ -149,6 +149,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
     t.datetime "undiscarded_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "extracted_text"
     t.index ["assetable_type", "assetable_id"], name: "index_assets_on_assetable_type_and_assetable_id"
     t.index ["created_by_id"], name: "index_assets_on_created_by_id"
     t.index ["discarded_at"], name: "index_assets_on_discarded_at"
@@ -160,7 +161,64 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
     t.index ["type"], name: "index_assets_on_type"
     t.index ["undiscarded_by_id"], name: "index_assets_on_undiscarded_by_id"
     t.index ["updated_by_id"], name: "index_assets_on_updated_by_id"
-    t.index ["url"], name: "index_assets_on_url", unique: true
+    t.index ["url"], name: "index_assets_on_url"
+  end
+
+  create_table "atoms", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "title", null: false
+    t.string "source", default: "note", null: false
+    t.string "status", default: "draft", null: false
+    t.integer "duration_secs"
+    t.integer "participants_count"
+    t.jsonb "summary_blocks", default: []
+    t.jsonb "transcript_segments", default: []
+    t.text "note"
+    t.uuid "room_id"
+    t.string "recording_status"
+    t.jsonb "metadata", default: {}
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_atoms_on_created_by_id"
+    t.index ["discarded_at"], name: "index_atoms_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_atoms_on_discarded_by_id"
+    t.index ["room_id"], name: "index_atoms_on_room_id"
+    t.index ["status"], name: "index_atoms_on_status"
+    t.index ["undiscarded_by_id"], name: "index_atoms_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_atoms_on_updated_by_id"
+    t.index ["user_id", "created_at"], name: "index_atoms_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_atoms_on_user_id"
+  end
+
+  create_table "calendar_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "title", null: false
+    t.datetime "start_at"
+    t.datetime "end_at"
+    t.text "description"
+    t.string "status", default: "scheduled", null: false
+    t.jsonb "metadata", default: {}
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_calendar_events_on_created_by_id"
+    t.index ["discarded_at"], name: "index_calendar_events_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_calendar_events_on_discarded_by_id"
+    t.index ["undiscarded_by_id"], name: "index_calendar_events_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_calendar_events_on_updated_by_id"
+    t.index ["user_id", "start_at"], name: "index_calendar_events_on_user_id_and_start_at"
+    t.index ["user_id"], name: "index_calendar_events_on_user_id"
   end
 
   create_table "chat_messages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -354,6 +412,74 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
     t.check_constraint "amount > 0 AND used_count >= 0 AND COALESCE(max_usage, 0) >= 0 AND COALESCE(max_usage_per_user, 0) >= 0", name: "chk_coupons_valid_amounts_and_limits"
   end
 
+  create_table "danas", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "monastery_id", null: false
+    t.bigint "amount_cents", null: false
+    t.string "currency", limit: 3, default: "usd", null: false
+    t.string "period_month", limit: 7, null: false
+    t.datetime "disbursed_at", null: false
+    t.string "recipient_name", null: false
+    t.string "purpose", null: false
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_danas_on_created_by_id"
+    t.index ["disbursed_at"], name: "index_danas_on_disbursed_at"
+    t.index ["discarded_at"], name: "index_danas_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_danas_on_discarded_by_id"
+    t.index ["monastery_id"], name: "index_danas_on_monastery_id"
+    t.index ["period_month"], name: "index_danas_on_period_month"
+    t.index ["undiscarded_by_id"], name: "index_danas_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_danas_on_updated_by_id"
+  end
+
+  create_table "disciplines", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "path_id", null: false
+    t.integer "style", default: 0, null: false
+    t.integer "schedule_mode", default: 0, null: false
+    t.integer "daily_sit_target"
+    t.integer "fixed_sit_duration_mins"
+    t.boolean "full_sit_completion_required", default: false, null: false
+    t.boolean "pre_sit_alarm_enabled", default: false, null: false
+    t.integer "pre_sit_alarm_minutes", default: 5, null: false
+    t.boolean "camera_monitoring_enabled", default: false, null: false
+    t.boolean "camera_consent_required", default: false, null: false
+    t.boolean "posture_framing_required", default: false, null: false
+    t.boolean "record_full_session", default: false, null: false
+    t.text "disclosure_summary"
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.boolean "offline_retreat_required", default: false, null: false
+    t.boolean "no_electrical_device", default: false, null: false
+    t.boolean "noble_silence", default: false, null: false
+    t.integer "daily_meal_limit"
+    t.integer "daily_sit_hours_target"
+    t.integer "daily_teaching_minutes"
+    t.jsonb "sit_schedule_windows", default: [], null: false
+    t.boolean "wake_up_alarm_enabled", default: false, null: false
+    t.string "wake_up_alarm_time"
+    t.string "tracked_movements", default: [], null: false, array: true
+    t.index ["created_by_id"], name: "index_disciplines_on_created_by_id"
+    t.index ["discarded_at"], name: "index_disciplines_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_disciplines_on_discarded_by_id"
+    t.index ["path_id"], name: "index_disciplines_on_path_id", unique: true
+    t.index ["schedule_mode"], name: "index_disciplines_on_schedule_mode"
+    t.index ["style"], name: "index_disciplines_on_style"
+    t.index ["undiscarded_by_id"], name: "index_disciplines_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_disciplines_on_updated_by_id"
+  end
+
   create_table "feedbacks", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id"
     t.uuid "version_id"
@@ -474,6 +600,129 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
     t.index ["user_id"], name: "index_iam_user_roles_on_user_id"
   end
 
+  create_table "masters", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id"
+    t.uuid "tradition_id"
+    t.uuid "monastery_id"
+    t.string "name", null: false
+    t.string "tag", null: false
+    t.string "title"
+    t.text "bio"
+    t.boolean "monastic", default: true, null: false
+    t.integer "priority", default: 1, null: false
+    t.integer "status", default: 0, null: false
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_masters_on_created_by_id"
+    t.index ["discarded_at"], name: "index_masters_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_masters_on_discarded_by_id"
+    t.index ["monastery_id"], name: "index_masters_on_monastery_id"
+    t.index ["priority"], name: "index_masters_on_priority"
+    t.index ["status"], name: "index_masters_on_status"
+    t.index ["tag"], name: "index_masters_on_tag", unique: true
+    t.index ["tradition_id"], name: "index_masters_on_tradition_id"
+    t.index ["undiscarded_by_id"], name: "index_masters_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_masters_on_updated_by_id"
+    t.index ["user_id"], name: "index_masters_on_user_id", unique: true
+  end
+
+  create_table "meditators", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "timezone", default: "UTC", null: false
+    t.string "dawn", default: "04:00", null: false
+    t.integer "total_sits", default: 0, null: false
+    t.integer "total_duration_secs", default: 0, null: false
+    t.integer "merits", default: 0, null: false
+    t.integer "current_streak", default: 0, null: false
+    t.integer "longest_streak", default: 0, null: false
+    t.datetime "last_sit_at"
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_meditators_on_created_by_id"
+    t.index ["current_streak"], name: "index_meditators_on_current_streak"
+    t.index ["discarded_at"], name: "index_meditators_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_meditators_on_discarded_by_id"
+    t.index ["last_sit_at"], name: "index_meditators_on_last_sit_at"
+    t.index ["merits"], name: "index_meditators_on_merits"
+    t.index ["total_duration_secs"], name: "index_meditators_on_total_duration_secs"
+    t.index ["total_sits"], name: "index_meditators_on_total_sits"
+    t.index ["undiscarded_by_id"], name: "index_meditators_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_meditators_on_updated_by_id"
+    t.index ["user_id"], name: "index_meditators_on_user_id", unique: true
+  end
+
+  create_table "monasteries", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "tradition_id"
+    t.string "name", null: false
+    t.string "tag", null: false
+    t.text "about"
+    t.string "city"
+    t.string "state"
+    t.string "country", limit: 2
+    t.decimal "latitude", precision: 10, scale: 7
+    t.decimal "longitude", precision: 10, scale: 7
+    t.integer "priority", default: 1, null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["country"], name: "index_monasteries_on_country"
+    t.index ["created_by_id"], name: "index_monasteries_on_created_by_id"
+    t.index ["discarded_at"], name: "index_monasteries_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_monasteries_on_discarded_by_id"
+    t.index ["priority"], name: "index_monasteries_on_priority"
+    t.index ["tag"], name: "index_monasteries_on_tag", unique: true
+    t.index ["tradition_id"], name: "index_monasteries_on_tradition_id"
+    t.index ["undiscarded_by_id"], name: "index_monasteries_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_monasteries_on_updated_by_id"
+  end
+
+  create_table "nights", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "path_id", null: false
+    t.integer "night", default: 1, null: false
+    t.integer "nature", default: 0, null: false
+    t.string "title"
+    t.boolean "milestone", default: false, null: false
+    t.text "about_milestone"
+    t.boolean "published", default: false, null: false
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "teaching_title"
+    t.text "teaching_notes"
+    t.index ["created_by_id"], name: "index_nights_on_created_by_id"
+    t.index ["discarded_at"], name: "index_nights_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_nights_on_discarded_by_id"
+    t.index ["milestone"], name: "index_nights_on_milestone"
+    t.index ["nature"], name: "index_nights_on_nature"
+    t.index ["path_id", "night"], name: "index_nights_on_path_id_and_night"
+    t.index ["path_id"], name: "index_nights_on_path_id"
+    t.index ["undiscarded_by_id"], name: "index_nights_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_nights_on_updated_by_id"
+  end
+
   create_table "notifications", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "event", null: false
     t.string "name", null: false
@@ -510,6 +759,67 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
     t.index ["event"], name: "index_notifications_on_event"
     t.index ["undiscarded_by_id"], name: "index_notifications_on_undiscarded_by_id"
     t.index ["updated_by_id"], name: "index_notifications_on_updated_by_id"
+  end
+
+  create_table "path_masters", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "path_id", null: false
+    t.uuid "master_id", null: false
+    t.integer "seat", default: 0, null: false
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_path_masters_on_created_by_id"
+    t.index ["discarded_at"], name: "index_path_masters_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_path_masters_on_discarded_by_id"
+    t.index ["master_id"], name: "index_path_masters_on_master_id"
+    t.index ["path_id", "master_id"], name: "index_path_masters_on_path_id_and_master_id", unique: true
+    t.index ["path_id"], name: "index_path_masters_on_path_id"
+    t.index ["undiscarded_by_id"], name: "index_path_masters_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_path_masters_on_updated_by_id"
+  end
+
+  create_table "paths", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "tradition_id"
+    t.string "title", default: ""
+    t.string "tag", null: false
+    t.string "subtitle"
+    t.text "summary"
+    t.text "about"
+    t.boolean "moonlit", default: false, null: false
+    t.jsonb "natures", default: [], null: false
+    t.integer "nights", default: 1, null: false
+    t.boolean "published", default: false, null: false
+    t.integer "priority", default: 1, null: false
+    t.integer "duration_secs", default: 0, null: false
+    t.integer "enrolled_users_count", default: 0, null: false
+    t.integer "completed_users_count", default: 0, null: false
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "language", default: "en", null: false
+    t.uuid "assistant_ids", default: [], null: false, array: true
+    t.index ["assistant_ids"], name: "index_paths_on_assistant_ids", using: :gin
+    t.index ["created_by_id"], name: "index_paths_on_created_by_id"
+    t.index ["discarded_at"], name: "index_paths_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_paths_on_discarded_by_id"
+    t.index ["language"], name: "index_paths_on_language"
+    t.index ["moonlit"], name: "index_paths_on_moonlit"
+    t.index ["priority"], name: "index_paths_on_priority"
+    t.index ["published"], name: "index_paths_on_published"
+    t.index ["tag"], name: "index_paths_on_tag", unique: true
+    t.index ["tradition_id"], name: "index_paths_on_tradition_id"
+    t.index ["undiscarded_by_id"], name: "index_paths_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_paths_on_updated_by_id"
   end
 
   create_table "payment_products", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -672,6 +982,26 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
     t.index ["status"], name: "index_payment_webhook_events_on_status"
     t.index ["undiscarded_by_id"], name: "index_payment_webhook_events_on_undiscarded_by_id"
     t.index ["updated_by_id"], name: "index_payment_webhook_events_on_updated_by_id"
+  end
+
+  create_table "quotes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "author", null: false
+    t.text "content", null: false
+    t.string "source"
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author"], name: "index_quotes_on_author"
+    t.index ["created_by_id"], name: "index_quotes_on_created_by_id"
+    t.index ["discarded_at"], name: "index_quotes_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_quotes_on_discarded_by_id"
+    t.index ["undiscarded_by_id"], name: "index_quotes_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_quotes_on_updated_by_id"
   end
 
   create_table "rails_error_dashboard_applications", force: :cascade do |t|
@@ -1097,6 +1427,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
     t.index ["summarizable_type", "summarizable_id"], name: "index_rails_pulse_summaries_on_summarizable"
   end
 
+  create_table "recordings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "title", null: false
+    t.string "status", default: "recording", null: false
+    t.integer "duration_secs"
+    t.datetime "started_at"
+    t.datetime "ended_at"
+    t.uuid "atom_id"
+    t.jsonb "metadata", default: {}
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["atom_id"], name: "index_recordings_on_atom_id"
+    t.index ["created_by_id"], name: "index_recordings_on_created_by_id"
+    t.index ["discarded_at"], name: "index_recordings_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_recordings_on_discarded_by_id"
+    t.index ["status"], name: "index_recordings_on_status"
+    t.index ["undiscarded_by_id"], name: "index_recordings_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_recordings_on_updated_by_id"
+    t.index ["user_id", "created_at"], name: "index_recordings_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_recordings_on_user_id"
+  end
+
   create_table "settings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "key", null: false
     t.string "category", null: false
@@ -1119,6 +1477,143 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
     t.index ["discarded_at"], name: "index_settings_on_discarded_at"
     t.index ["is_public"], name: "index_settings_on_is_public"
     t.index ["key"], name: "index_settings_on_key", unique: true
+  end
+
+  create_table "sit_insights", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "master_id", null: false
+    t.uuid "sit_id", null: false
+    t.string "title"
+    t.text "content", null: false
+    t.boolean "featured", default: false, null: false
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_sit_insights_on_created_by_id"
+    t.index ["discarded_at"], name: "index_sit_insights_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_sit_insights_on_discarded_by_id"
+    t.index ["featured"], name: "index_sit_insights_on_featured"
+    t.index ["master_id"], name: "index_sit_insights_on_master_id"
+    t.index ["sit_id"], name: "index_sit_insights_on_sit_id"
+    t.index ["undiscarded_by_id"], name: "index_sit_insights_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_sit_insights_on_updated_by_id"
+  end
+
+  create_table "sit_note_insights", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "sit_note_id", null: false
+    t.uuid "sit_insight_id", null: false
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_sit_note_insights_on_created_by_id"
+    t.index ["discarded_at"], name: "index_sit_note_insights_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_sit_note_insights_on_discarded_by_id"
+    t.index ["sit_insight_id"], name: "index_sit_note_insights_on_sit_insight_id"
+    t.index ["sit_note_id", "sit_insight_id"], name: "index_sit_note_insights_on_sit_note_id_and_sit_insight_id", unique: true
+    t.index ["sit_note_id"], name: "index_sit_note_insights_on_sit_note_id"
+    t.index ["undiscarded_by_id"], name: "index_sit_note_insights_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_sit_note_insights_on_updated_by_id"
+  end
+
+  create_table "sit_notes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "sit_id", null: false
+    t.uuid "sit_record_id"
+    t.integer "note_type", default: 0, null: false
+    t.text "content", null: false
+    t.boolean "anonymous", default: false, null: false
+    t.boolean "featured", default: false, null: false
+    t.datetime "insighted_at"
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "meditator_id", null: false
+    t.string "client_event_id"
+    t.index ["created_by_id"], name: "index_sit_notes_on_created_by_id"
+    t.index ["discarded_at"], name: "index_sit_notes_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_sit_notes_on_discarded_by_id"
+    t.index ["featured"], name: "index_sit_notes_on_featured"
+    t.index ["insighted_at"], name: "index_sit_notes_on_insighted_at"
+    t.index ["meditator_id", "client_event_id"], name: "index_sit_notes_on_meditator_id_and_client_event_id", unique: true
+    t.index ["meditator_id"], name: "index_sit_notes_on_meditator_id"
+    t.index ["note_type"], name: "index_sit_notes_on_note_type"
+    t.index ["sit_id"], name: "index_sit_notes_on_sit_id"
+    t.index ["sit_record_id"], name: "index_sit_notes_on_sit_record_id"
+    t.index ["undiscarded_by_id"], name: "index_sit_notes_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_sit_notes_on_updated_by_id"
+  end
+
+  create_table "sit_records", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_path_id", null: false
+    t.uuid "sit_id", null: false
+    t.integer "sat_duration_secs", null: false
+    t.integer "mood"
+    t.datetime "completed_at", null: false
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "meditator_id", null: false
+    t.boolean "camera_monitored", default: false, null: false
+    t.string "client_event_id"
+    t.jsonb "movements", default: {}, null: false
+    t.index ["created_by_id"], name: "index_sit_records_on_created_by_id"
+    t.index ["discarded_at"], name: "index_sit_records_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_sit_records_on_discarded_by_id"
+    t.index ["meditator_id", "client_event_id"], name: "index_sit_records_on_meditator_id_and_client_event_id", unique: true
+    t.index ["meditator_id", "completed_at"], name: "index_sit_records_on_meditator_id_and_completed_at"
+    t.index ["meditator_id", "sit_id"], name: "index_sit_records_on_meditator_id_and_sit_id"
+    t.index ["meditator_id"], name: "index_sit_records_on_meditator_id"
+    t.index ["sit_id"], name: "index_sit_records_on_sit_id"
+    t.index ["undiscarded_by_id"], name: "index_sit_records_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_sit_records_on_updated_by_id"
+    t.index ["user_path_id"], name: "index_sit_records_on_user_path_id"
+  end
+
+  create_table "sits", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "path_id", null: false
+    t.uuid "night_id", null: false
+    t.string "title", default: ""
+    t.integer "sit", default: 1, null: false
+    t.integer "duration_secs", default: 0, null: false
+    t.text "preparation"
+    t.jsonb "instructions", default: [], null: false
+    t.boolean "published", default: true, null: false
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "chime_sound", default: "temple_bell", null: false
+    t.index ["created_by_id"], name: "index_sits_on_created_by_id"
+    t.index ["discarded_at"], name: "index_sits_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_sits_on_discarded_by_id"
+    t.index ["night_id", "sit"], name: "index_sits_on_night_id_and_sit"
+    t.index ["night_id"], name: "index_sits_on_night_id"
+    t.index ["path_id"], name: "index_sits_on_path_id"
+    t.index ["published"], name: "index_sits_on_published"
+    t.index ["undiscarded_by_id"], name: "index_sits_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_sits_on_updated_by_id"
   end
 
   create_table "solid_cable_messages", force: :cascade do |t|
@@ -1292,6 +1787,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
     t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
   end
 
+  create_table "traditions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "name", null: false
+    t.string "tag", null: false
+    t.text "about"
+    t.string "origin"
+    t.integer "priority", default: 1, null: false
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_traditions_on_created_by_id"
+    t.index ["discarded_at"], name: "index_traditions_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_traditions_on_discarded_by_id"
+    t.index ["name"], name: "index_traditions_on_name", unique: true
+    t.index ["priority"], name: "index_traditions_on_priority"
+    t.index ["tag"], name: "index_traditions_on_tag", unique: true
+    t.index ["undiscarded_by_id"], name: "index_traditions_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_traditions_on_updated_by_id"
+  end
+
   create_table "user_coupons", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coupon_id", null: false
     t.uuid "user_id", null: false
@@ -1357,6 +1876,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
     t.index ["user_id"], name: "index_user_notifications_on_user_id"
   end
 
+  create_table "user_paths", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "path_id", null: false
+    t.integer "status", default: 0, null: false
+    t.integer "present_night", default: 1, null: false
+    t.integer "max_night_reached", default: 1, null: false
+    t.datetime "completed_at"
+    t.datetime "returned_at"
+    t.datetime "begin_anew_at"
+    t.uuid "created_by_id"
+    t.uuid "updated_by_id"
+    t.uuid "discarded_by_id"
+    t.uuid "undiscarded_by_id"
+    t.datetime "discarded_at"
+    t.datetime "undiscarded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "meditator_id", null: false
+    t.datetime "progress_floor_at"
+    t.index ["created_by_id"], name: "index_user_paths_on_created_by_id"
+    t.index ["discarded_at"], name: "index_user_paths_on_discarded_at"
+    t.index ["discarded_by_id"], name: "index_user_paths_on_discarded_by_id"
+    t.index ["meditator_id", "path_id"], name: "index_user_paths_on_meditator_id_and_path_id", unique: true
+    t.index ["meditator_id", "status"], name: "index_user_paths_on_meditator_id_and_status"
+    t.index ["meditator_id"], name: "index_user_paths_on_meditator_id"
+    t.index ["path_id"], name: "index_user_paths_on_path_id"
+    t.index ["undiscarded_by_id"], name: "index_user_paths_on_undiscarded_by_id"
+    t.index ["updated_by_id"], name: "index_user_paths_on_updated_by_id"
+  end
+
   create_table "users", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "username", null: false
     t.string "name"
@@ -1389,12 +1937,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "stripe_customer_id"
+    t.boolean "profile_public", default: true, null: false
     t.index ["confirmation_token"], name: "index_users_on_confirmation_token", unique: true
     t.index ["created_by_id"], name: "index_users_on_created_by_id"
     t.index ["discarded_at"], name: "index_users_on_discarded_at"
     t.index ["discarded_by_id"], name: "index_users_on_discarded_by_id"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["jti"], name: "index_users_on_jti", unique: true
+    t.index ["profile_public"], name: "index_users_on_profile_public"
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
     t.index ["undiscarded_by_id"], name: "index_users_on_undiscarded_by_id"
     t.index ["unlock_token"], name: "index_users_on_unlock_token", unique: true
@@ -1428,6 +1978,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
   add_foreign_key "assets", "users", column: "discarded_by_id"
   add_foreign_key "assets", "users", column: "undiscarded_by_id"
   add_foreign_key "assets", "users", column: "updated_by_id"
+  add_foreign_key "atoms", "chat_rooms", column: "room_id"
+  add_foreign_key "atoms", "users"
+  add_foreign_key "atoms", "users", column: "created_by_id"
+  add_foreign_key "atoms", "users", column: "discarded_by_id"
+  add_foreign_key "atoms", "users", column: "undiscarded_by_id"
+  add_foreign_key "atoms", "users", column: "updated_by_id"
+  add_foreign_key "calendar_events", "users"
+  add_foreign_key "calendar_events", "users", column: "created_by_id"
+  add_foreign_key "calendar_events", "users", column: "discarded_by_id"
+  add_foreign_key "calendar_events", "users", column: "undiscarded_by_id"
+  add_foreign_key "calendar_events", "users", column: "updated_by_id"
   add_foreign_key "chat_messages", "ai_profiles"
   add_foreign_key "chat_messages", "chat_rooms", column: "room_id"
   add_foreign_key "chat_messages", "users", column: "created_by_id"
@@ -1459,6 +2020,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
   add_foreign_key "coupons", "users", column: "referrer_id"
   add_foreign_key "coupons", "users", column: "undiscarded_by_id"
   add_foreign_key "coupons", "users", column: "updated_by_id"
+  add_foreign_key "danas", "monasteries"
+  add_foreign_key "danas", "users", column: "created_by_id"
+  add_foreign_key "danas", "users", column: "discarded_by_id"
+  add_foreign_key "danas", "users", column: "undiscarded_by_id"
+  add_foreign_key "danas", "users", column: "updated_by_id"
+  add_foreign_key "disciplines", "paths"
+  add_foreign_key "disciplines", "users", column: "created_by_id"
+  add_foreign_key "disciplines", "users", column: "discarded_by_id"
+  add_foreign_key "disciplines", "users", column: "undiscarded_by_id"
+  add_foreign_key "disciplines", "users", column: "updated_by_id"
   add_foreign_key "feedbacks", "client_versions", column: "version_id", on_delete: :nullify
   add_foreign_key "feedbacks", "users"
   add_foreign_key "iam_permissions", "users", column: "created_by_id"
@@ -1481,10 +2052,43 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
   add_foreign_key "iam_user_roles", "users", column: "discarded_by_id"
   add_foreign_key "iam_user_roles", "users", column: "undiscarded_by_id"
   add_foreign_key "iam_user_roles", "users", column: "updated_by_id"
+  add_foreign_key "masters", "monasteries"
+  add_foreign_key "masters", "traditions"
+  add_foreign_key "masters", "users"
+  add_foreign_key "masters", "users", column: "created_by_id"
+  add_foreign_key "masters", "users", column: "discarded_by_id"
+  add_foreign_key "masters", "users", column: "undiscarded_by_id"
+  add_foreign_key "masters", "users", column: "updated_by_id"
+  add_foreign_key "meditators", "users"
+  add_foreign_key "meditators", "users", column: "created_by_id"
+  add_foreign_key "meditators", "users", column: "discarded_by_id"
+  add_foreign_key "meditators", "users", column: "undiscarded_by_id"
+  add_foreign_key "meditators", "users", column: "updated_by_id"
+  add_foreign_key "monasteries", "traditions"
+  add_foreign_key "monasteries", "users", column: "created_by_id"
+  add_foreign_key "monasteries", "users", column: "discarded_by_id"
+  add_foreign_key "monasteries", "users", column: "undiscarded_by_id"
+  add_foreign_key "monasteries", "users", column: "updated_by_id"
+  add_foreign_key "nights", "paths"
+  add_foreign_key "nights", "users", column: "created_by_id"
+  add_foreign_key "nights", "users", column: "discarded_by_id"
+  add_foreign_key "nights", "users", column: "undiscarded_by_id"
+  add_foreign_key "nights", "users", column: "updated_by_id"
   add_foreign_key "notifications", "users", column: "created_by_id"
   add_foreign_key "notifications", "users", column: "discarded_by_id"
   add_foreign_key "notifications", "users", column: "undiscarded_by_id"
   add_foreign_key "notifications", "users", column: "updated_by_id"
+  add_foreign_key "path_masters", "masters"
+  add_foreign_key "path_masters", "paths"
+  add_foreign_key "path_masters", "users", column: "created_by_id"
+  add_foreign_key "path_masters", "users", column: "discarded_by_id"
+  add_foreign_key "path_masters", "users", column: "undiscarded_by_id"
+  add_foreign_key "path_masters", "users", column: "updated_by_id"
+  add_foreign_key "paths", "traditions"
+  add_foreign_key "paths", "users", column: "created_by_id"
+  add_foreign_key "paths", "users", column: "discarded_by_id"
+  add_foreign_key "paths", "users", column: "undiscarded_by_id"
+  add_foreign_key "paths", "users", column: "updated_by_id"
   add_foreign_key "payment_products", "users", column: "created_by_id"
   add_foreign_key "payment_products", "users", column: "discarded_by_id"
   add_foreign_key "payment_products", "users", column: "undiscarded_by_id"
@@ -1505,6 +2109,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
   add_foreign_key "payment_webhook_events", "users", column: "discarded_by_id"
   add_foreign_key "payment_webhook_events", "users", column: "undiscarded_by_id"
   add_foreign_key "payment_webhook_events", "users", column: "updated_by_id"
+  add_foreign_key "quotes", "users", column: "created_by_id"
+  add_foreign_key "quotes", "users", column: "discarded_by_id"
+  add_foreign_key "quotes", "users", column: "undiscarded_by_id"
+  add_foreign_key "quotes", "users", column: "updated_by_id"
   add_foreign_key "rails_error_dashboard_cascade_patterns", "rails_error_dashboard_error_logs", column: "child_error_id"
   add_foreign_key "rails_error_dashboard_cascade_patterns", "rails_error_dashboard_error_logs", column: "parent_error_id"
   add_foreign_key "rails_error_dashboard_diagnostic_dumps", "rails_error_dashboard_applications", column: "application_id"
@@ -1517,10 +2125,48 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
   add_foreign_key "rails_pulse_operations", "rails_pulse_queries", column: "query_id"
   add_foreign_key "rails_pulse_operations", "rails_pulse_requests", column: "request_id"
   add_foreign_key "rails_pulse_requests", "rails_pulse_routes", column: "route_id"
+  add_foreign_key "recordings", "atoms"
+  add_foreign_key "recordings", "users"
+  add_foreign_key "recordings", "users", column: "created_by_id"
+  add_foreign_key "recordings", "users", column: "discarded_by_id"
+  add_foreign_key "recordings", "users", column: "undiscarded_by_id"
+  add_foreign_key "recordings", "users", column: "updated_by_id"
   add_foreign_key "settings", "users", column: "created_by_id"
   add_foreign_key "settings", "users", column: "discarded_by_id"
   add_foreign_key "settings", "users", column: "undiscarded_by_id"
   add_foreign_key "settings", "users", column: "updated_by_id"
+  add_foreign_key "sit_insights", "masters"
+  add_foreign_key "sit_insights", "sits"
+  add_foreign_key "sit_insights", "users", column: "created_by_id"
+  add_foreign_key "sit_insights", "users", column: "discarded_by_id"
+  add_foreign_key "sit_insights", "users", column: "undiscarded_by_id"
+  add_foreign_key "sit_insights", "users", column: "updated_by_id"
+  add_foreign_key "sit_note_insights", "sit_insights"
+  add_foreign_key "sit_note_insights", "sit_notes"
+  add_foreign_key "sit_note_insights", "users", column: "created_by_id"
+  add_foreign_key "sit_note_insights", "users", column: "discarded_by_id"
+  add_foreign_key "sit_note_insights", "users", column: "undiscarded_by_id"
+  add_foreign_key "sit_note_insights", "users", column: "updated_by_id"
+  add_foreign_key "sit_notes", "meditators"
+  add_foreign_key "sit_notes", "sit_records"
+  add_foreign_key "sit_notes", "sits"
+  add_foreign_key "sit_notes", "users", column: "created_by_id"
+  add_foreign_key "sit_notes", "users", column: "discarded_by_id"
+  add_foreign_key "sit_notes", "users", column: "undiscarded_by_id"
+  add_foreign_key "sit_notes", "users", column: "updated_by_id"
+  add_foreign_key "sit_records", "meditators"
+  add_foreign_key "sit_records", "sits"
+  add_foreign_key "sit_records", "user_paths"
+  add_foreign_key "sit_records", "users", column: "created_by_id"
+  add_foreign_key "sit_records", "users", column: "discarded_by_id"
+  add_foreign_key "sit_records", "users", column: "undiscarded_by_id"
+  add_foreign_key "sit_records", "users", column: "updated_by_id"
+  add_foreign_key "sits", "nights"
+  add_foreign_key "sits", "paths"
+  add_foreign_key "sits", "users", column: "created_by_id"
+  add_foreign_key "sits", "users", column: "discarded_by_id"
+  add_foreign_key "sits", "users", column: "undiscarded_by_id"
+  add_foreign_key "sits", "users", column: "updated_by_id"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
@@ -1529,6 +2175,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
   add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "traditions", "users", column: "created_by_id"
+  add_foreign_key "traditions", "users", column: "discarded_by_id"
+  add_foreign_key "traditions", "users", column: "undiscarded_by_id"
+  add_foreign_key "traditions", "users", column: "updated_by_id"
   add_foreign_key "user_coupons", "coupons"
   add_foreign_key "user_coupons", "payment_products", column: "product_id"
   add_foreign_key "user_coupons", "users"
@@ -1542,6 +2192,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_130000) do
   add_foreign_key "user_notifications", "users", column: "discarded_by_id"
   add_foreign_key "user_notifications", "users", column: "undiscarded_by_id"
   add_foreign_key "user_notifications", "users", column: "updated_by_id"
+  add_foreign_key "user_paths", "meditators"
+  add_foreign_key "user_paths", "paths"
+  add_foreign_key "user_paths", "users", column: "created_by_id"
+  add_foreign_key "user_paths", "users", column: "discarded_by_id"
+  add_foreign_key "user_paths", "users", column: "undiscarded_by_id"
+  add_foreign_key "user_paths", "users", column: "updated_by_id"
   add_foreign_key "users", "users", column: "created_by_id"
   add_foreign_key "users", "users", column: "discarded_by_id"
   add_foreign_key "users", "users", column: "undiscarded_by_id"

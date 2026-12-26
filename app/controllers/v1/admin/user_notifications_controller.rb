@@ -179,7 +179,7 @@ class V1::Admin::UserNotificationsController < V1::ApplicationController
   private
 
   def set_active_user_notification
-    @user_notification = UserNotification.kept.find(params.permit(:id)[:id])
+    @user_notification = UserNotification.kept.find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render_json_response(
       status_code: 404,
@@ -188,7 +188,7 @@ class V1::Admin::UserNotificationsController < V1::ApplicationController
   end
 
   def set_user_notification_including_discarded
-    @user_notification = UserNotification.with_discarded.find(params.permit(:id)[:id])
+    @user_notification = UserNotification.with_discarded.find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render_json_response(
       status_code: 404,

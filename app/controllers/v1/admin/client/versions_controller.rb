@@ -112,11 +112,11 @@ class V1::Admin::Client::VersionsController < V1::ApplicationController
   end
 
   def set_active_version
-    @version = Client::Version.find(params.permit(:id)[:id])
+    @version = Client::Version.find(params[:id])
   end
 
   def set_version_including_discarded
-    @version = Client::Version.with_discarded.find(params.permit(:id)[:id])
+    @version = Client::Version.with_discarded.find(params[:id])
   end
 
   def version_params

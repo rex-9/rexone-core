@@ -24,7 +24,7 @@ class V1::Admin::FeedbacksController < V1::ApplicationController
 
   # GET /v1/admin/feedbacks/:id
   def show
-    feedback = Feedback.find(params.permit(:id)[:id])
+    feedback = Feedback.find(params[:id])
 
     render_json_response(
       status_code: 200,
@@ -42,7 +42,7 @@ class V1::Admin::FeedbacksController < V1::ApplicationController
 
   # PUT/PATCH /v1/admin/feedbacks/:id
   def update
-    feedback = Feedback.find(params.permit(:id)[:id])
+    feedback = Feedback.find(params[:id])
 
     if feedback.update(admin_feedback_params)
       render_json_response(
@@ -67,7 +67,7 @@ class V1::Admin::FeedbacksController < V1::ApplicationController
 
   # DELETE /v1/admin/feedbacks/:id
   def destroy
-    feedback = Feedback.find(params.permit(:id)[:id])
+    feedback = Feedback.find(params[:id])
     feedback.destroy!
 
     render_json_response(

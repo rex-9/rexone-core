@@ -94,7 +94,7 @@ class V1::Admin::Chat::RoomsController < V1::ApplicationController
   end
 
   def set_active_room
-    @room = Chat::RoomService.admin_find(params.permit(:id)[:id], with_discarded: false)
+    @room = Chat::RoomService.admin_find(params[:id], with_discarded: false)
   rescue ActiveRecord::RecordNotFound
     render_json_response(
       status_code: 404,
@@ -104,7 +104,7 @@ class V1::Admin::Chat::RoomsController < V1::ApplicationController
   end
 
   def set_room_including_discarded
-    @room = Chat::RoomService.admin_find(params.permit(:id)[:id], with_discarded: true)
+    @room = Chat::RoomService.admin_find(params[:id], with_discarded: true)
   rescue ActiveRecord::RecordNotFound
     render_json_response(
       status_code: 404,

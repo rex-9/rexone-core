@@ -13,7 +13,7 @@ RSpec.describe "V1 IAM Permissions API", type: :request do
     grant_permissions(user, IamConstants::Resource::IAM_PERMISSIONS, :read)
   end
 
-  describe "GET /v1/iam/permissions/current" do
+  describe "GET /v1/iam/permissions/me" do
     it "returns the authenticated user's paginated permissions" do
       grant_super_admin_role(user)
       assigned_permission = create(:permission, action: "read", resource: "ai_profiles")
@@ -22,7 +22,7 @@ RSpec.describe "V1 IAM Permissions API", type: :request do
       Iam::RolePermission.find_or_create_by!(role: role, permission: assigned_permission)
       Iam::UserRole.find_or_create_by!(user: user, role: role)
 
-      get "/v1/iam/permissions/current", params: { limit: 10 }, headers: headers
+      get "/v1/iam/permissions/me", params: { limit: 10 }, headers: headers
 
       expect(response).to have_http_status(:ok)
       expect(response_status["message"]).to eq(I18n.t("user.iam_fetched"))
@@ -33,7 +33,7 @@ RSpec.describe "V1 IAM Permissions API", type: :request do
     it "requires read permissions permission" do
       user.user_roles.destroy_all
 
-      get "/v1/iam/permissions/current", headers: headers
+      get "/v1/iam/permissions/me", headers: headers
 
       expect(response).to have_http_status(:forbidden)
       expect(response_status["error"]).to include("read")

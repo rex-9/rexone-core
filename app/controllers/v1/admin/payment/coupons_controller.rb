@@ -258,11 +258,11 @@ class V1::Admin::Payment::CouponsController < V1::ApplicationController
   private
 
   def set_active_coupon
-    @coupon = ::Payment::Coupon.find(params.permit(:id)[:id])
+    @coupon = ::Payment::Coupon.find(params[:id])
   end
 
   def set_coupon_including_discarded
-    @coupon = ::Payment::Coupon.with_discarded.find(params.permit(:id)[:id])
+    @coupon = ::Payment::Coupon.with_discarded.find(params[:id])
   end
 
   def filter_params

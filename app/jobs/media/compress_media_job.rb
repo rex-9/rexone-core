@@ -115,7 +115,7 @@ module Media
 
     def mark_failed!(error)
       @asset&.mark_failed! if @asset&.persisted?
-      Rails.error.report(error)
+      ErrorReporterService.report(error)
       broadcast_status_change(MediaConstants::Status::FAILED) if @explicit_notification_user_id.present?
       Rails.logger.error("#{LOG_PREFIX} Failed for asset #{@asset&.id}: #{error.message}")
     end
@@ -279,7 +279,7 @@ module Media
         resource_type: AssetConstants::AssetFormat.storage_resource_type(File.extname(@previous_storage_key).delete("."))
       )
     rescue StorageService::Error => e
-      Rails.error.report(e)
+      ErrorReporterService.report(e)
       Rails.logger.error("#{LOG_PREFIX} Failed to delete replaced object #{@previous_storage_key}: #{e.message}")
     end
 

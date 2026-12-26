@@ -61,3 +61,11 @@ my:
       title: "AI Model သက်တမ်းကုန်၍ အလိုအလျောက် ပြောင်းလဲပြီး"
       migrated_body: "%{provider} ၏ '%{deprecated_model}' model သည် '%{profile}' တွင် သက်တမ်းကုန်သွားသဖြင့် '%{replacement_model}' သို့ အလိုအလျောက် ပြောင်းလဲပြီးပါပြီ။"
       no_fallback_body: "%{provider} ၏ '%{deprecated_model}' model သည် '%{profile}' တွင် သက်တမ်းကုန်သွားပြီး အစားထိုး model မရှိပါ။"
+    ai_chat_reply:
+      title: "AI အဖြေအသစ်"
+      in_context_title: "%{context} တွင် AI အဖြေအသစ်"
+      fallback_body: "အဖြေကို ဖတ်ရန် စကားဝိုင်းကို ဖွင့်ပါ။"
+    ai_chat_failed:
+      title: "AI အဖြေ မရပါ"
+      in_context_title: "%{context} တွင် AI အဖြေ မရပါ"
+      body: "အဖြေထုတ်နေစဉ် အမှားဖြစ်ပွားပါသည်။ ထပ်စမ်းရန် စကားဝိုင်းကို ဖွင့်ပါ။"

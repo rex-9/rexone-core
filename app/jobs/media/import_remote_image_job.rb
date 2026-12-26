@@ -45,7 +45,7 @@ module Media
     rescue StorageService::Error, RestClient::Exception
       raise
     rescue StandardError => error
-      Rails.error.report(error)
+      ErrorReporterService.report(error)
       asset&.mark_failed!
       raise
     end
