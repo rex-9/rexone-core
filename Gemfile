@@ -56,7 +56,7 @@ gem "ruby-vips", "~> 2.3"
 gem "administrate", "~> 1.0"
 gem "sprockets-rails", "~> 3.5"
 gem "sassc-rails", "~> 2.1"
-gem "csv", "~> 3.3"
+gem "csv", "~> 3.4"
 
 gem "rails_pulse", "~> 0.5.0"
 gem "rails_error_dashboard", "~> 0.18.1" # Alternatives: rails_error_dashboard, faultline, https://github.com/dkam/splat
