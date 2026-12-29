@@ -101,7 +101,7 @@ gem "aws-sdk-s3", "~> 1.249.0" # need only when STORAGE_PROVIDER=garage
 # Utilities
 # ============================================================
 
-gem "pagy", "~> 43.8"
+gem "pagy", "~> 43.9"
 
 # ============================================================
 # Development / Test
